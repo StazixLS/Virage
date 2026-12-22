@@ -1,0 +1,128 @@
+// Export : mise en page, encodage, écriture des formats que le navigateur ne sait pas faire.
+import * as M from './math.js';
+import { remote } from './formats.js';
+import { stamp } from './layers.js';
+import { pack } from './project.js';
+
+export const FORMATS = {
+  jpg: { name: 'JPEG', mime: 'image/jpeg', lossy: true, about: 'Lisible partout.' },
+  png: { name: 'PNG', mime: 'image/png', about: 'Sans perte, garde la transparence. Fichier lourd.' },
+  webp: { name: 'WebP', mime: 'image/webp', lossy: true, about: 'Plus léger que le JPEG, bien pour le web.' },
+  avif: { name: 'AVIF', mime: 'image/avif', lossy: true, about: 'Très léger, mais long à créer.' },
+  jxl: { name: 'JPEG XL', mime: 'image/jxl', lossy: true, about: 'Léger et fidèle, encore peu de logiciels le lisent.' },
+  tif: { name: 'TIFF 16 bits', mime: 'image/tiff', about: "Pour l'impression ou un autre logiciel. Très lourd." },
+  bmp: { name: 'BMP', mime: 'image/bmp', about: 'Sans compression, pour de vieux logiciels.' },
+  virage: { name: 'Projet Virage', mime: 'application/x-virage', about: "Garde la photo d'origine et chaque réglage. Rouvre-le ici, ou sur un autre appareil, pour continuer la retouche." },
+  pdf: { name: 'PDF', mime: 'application/pdf', lossy: true, about: 'Une page par photo, prête à imprimer à 300 ppp.' },
+};
+
+// Taille de la photo et du fond. frame : largeur / hauteur voulue (0 : aucune), margin : part du grand côté, size : grand côté maximum, up : agrandissement (2, 4).
+export function layout(w, h, { size = 0, frame = 0, margin = 0, up = 0 }) {
+  const m = margin * Math.max(w, h); let tw = w + 2 * m, th = h + 2 * m;
+  if (frame) tw / th < frame ? tw = th * frame : th = tw / frame;
+  const s = up || (size ? Math.min(1, size / Math.max(tw, th)) : 1), r = v => Math.max(1, Math.round(v * s));
+  const W = r(w), H = r(h), TW = Math.max(W, r(tw)), TH = Math.max(H, r(th));
+  return { W, H, TW, TH, x: (TW - W) >> 1, y: (TH - H) >> 1 };
+}
+
+// ---------- Formats écrits à la main ----------
+// strips : tableaux Uint16 RVB, chacun de `rows` lignes (sauf le dernier).
+export function tiff(w, h, rows, strips) {
+  const n = strips.length, tags = 12, at = 8 + 2 + tags * 12 + 4, bits = at, res = at + 8, offs = at + 16, lens = offs + 4 * n, head = new DataView(new ArrayBuffer(lens + 4 * n));
+  head.setUint32(0, 0x49492a00); head.setUint32(4, 8, true); head.setUint16(8, tags, true);
+  [[256, 4, 1, w], [257, 4, 1, h], [258, 3, 3, bits], [259, 3, 1, 1], [262, 3, 1, 2], [273, 4, n, n > 1 ? offs : head.byteLength], [277, 3, 1, 3], [278, 4, 1, rows],
+    [279, 4, n, n > 1 ? lens : strips[0].byteLength], [282, 5, 1, res], [283, 5, 1, res], [296, 3, 1, 2]].forEach(([t, ty, c, v], i) => {
+    const o = 10 + i * 12; head.setUint16(o, t, true); head.setUint16(o + 2, ty, true); head.setUint32(o + 4, c, true); head.setUint32(o + 8, v, true);
+  });
+  for (let i = 0; i < 3; i++) head.setUint16(bits + 2 * i, 16, true);
+  head.setUint32(res, 300, true); head.setUint32(res + 4, 1, true);
+  let pos = head.byteLength;
+  strips.forEach((s, i) => { head.setUint32(offs + 4 * i, pos, true); head.setUint32(lens + 4 * i, s.byteLength, true); pos += s.byteLength; });
+  return new Blob([head, ...strips], { type: 'image/tiff' });
+}
+export function bmp({ data, width: w, height: h }) {
+  const line = (w * 3 + 3) & ~3, b = new Uint8Array(54 + line * h), v = new DataView(b.buffer);
+  v.setUint16(0, 0x424d); v.setUint32(2, b.length, true); v.setUint32(10, 54, true); v.setUint32(14, 40, true); v.setInt32(18, w, true); v.setInt32(22, h, true);
+  v.setUint16(26, 1, true); v.setUint16(28, 24, true); v.setUint32(34, line * h, true); v.setInt32(38, 11811, true); v.setInt32(42, 11811, true);
+  for (let y = 0; y < h; y++) for (let x = 0, o = 54 + (h - 1 - y) * line, i = y * w * 4; x < w; x++, o += 3, i += 4) { b[o] = data[i + 2]; b[o + 1] = data[i + 1]; b[o + 2] = data[i]; }
+  return new Blob([b], { type: 'image/bmp' });
+}
+export function pdf(jpeg, w, h) {
+  const [pw, ph] = [w, h].map(v => +(v * 72 / 300).toFixed(2)), draw = `q ${pw} 0 0 ${ph} 0 0 cm /I Do Q`, enc = s => new TextEncoder().encode(s);
+  const parts = [enc('%PDF-1.4\n')], at = []; let pos = parts[0].length;
+  const put = (...p) => { for (const q of p) { parts.push(q); pos += q.length; } };
+  [[`<</Type/Catalog/Pages 2 0 R>>`], [`<</Type/Pages/Kids[3 0 R]/Count 1>>`], [`<</Type/Page/Parent 2 0 R/MediaBox[0 0 ${pw} ${ph}]/Resources<</XObject<</I 4 0 R>>>>/Contents 5 0 R>>`],
+    [`<</Type/XObject/Subtype/Image/Width ${w}/Height ${h}/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode/Length ${jpeg.length}>>stream\n`, jpeg, '\nendstream'],
+    [`<</Length ${draw.length}>>stream\n${draw}\nendstream`]].forEach((o, i) => { at.push(pos); put(enc(`${i + 1} 0 obj`), ...o.map(q => (typeof q === 'string' ? enc(q) : q)), enc('\nendobj\n')); });
+  const xref = pos;
+  put(enc(`xref\n0 6\n0000000000 65535 f \n${at.map(o => String(o).padStart(10, '0') + ' 00000 n \n').join('')}trailer<</Size 6/Root 1 0 R>>\nstartxref\n${xref}\n%%EOF`));
+  return new Blob(parts, { type: 'application/pdf' });
+}
+
+// ---------- Rendu et encodage ----------
+const codec = remote(() => new Worker(new URL('codec.worker.js', import.meta.url), { type: 'module' }));
+const breathe = () => new Promise(r => setTimeout(r)); // laisse respirer l'interface
+const rgb = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
+
+async function deepTiff(engine, e, { W, H, TW, TH, x, y }, back, tick) {
+  const rows = 256, strips = [];
+  for (let top = 0; top < TH; top += rows) {
+    const h = Math.min(rows, TH - top), s = new Uint16Array(TW * h * 3);
+    for (let i = 0; i < s.length; i++) s[i] = back[i % 3] * 257;
+    const from = Math.max(top, y), to = Math.min(top + h, y + H);
+    for (let i = 0; i < W && to > from; i += 1024) {
+      const w = Math.min(1024, W - i), f = engine.region(e, W, H, i, from - y, w, to - from, true);
+      for (let r = 0; r < to - from; r++) for (let c = 0; c < w; c++) {
+        const a = (r * w + c) * 4, o = ((from - top + r) * TW + x + i + c) * 3;
+        for (let k = 0; k < 3; k++) s[o + k] = Math.round((M.clamp(f[a + k], 0, 1) * f[a + 3] + back[k] / 255 * (1 - f[a + 3])) * 65535);
+      }
+    }
+    if (e.layers?.length) { // textes et images, posés sur la bande en cours
+      const c = Object.assign(document.createElement('canvas'), { width: TW, height: h }), q = c.getContext('2d'); stamp(q, e, engine.size, W, H, x, y - top);
+      const d = q.getImageData(0, 0, TW, h).data; for (let i = 0, o = 0; i < d.length; i += 4, o += 3) if (d[i + 3]) for (let k = 0, a = d[i + 3] / 255; k < 3; k++) s[o + k] = Math.round(s[o + k] * (1 - a) + d[i + k] * 257 * a);
+    }
+    strips.push(s); await breathe(); tick(top / TH);
+    if (engine.lost()) throw new Error("Le GPU a lâché pendant l'export. Réessaie avec une taille plus petite.");
+  }
+  return tiff(TW, TH, rows, strips);
+}
+
+// tick(part faite, 0 à 1) est appelé entre deux morceaux ; s'il lève une erreur, l'export s'arrête.
+export async function renderFile(engine, p, opt, tick = () => {}) {
+  if (opt.type === 'virage') return new File([await pack(p)], p.file.name.replace(/\.[^.]*$/, '') + '.virage', { type: FORMATS.virage.mime });
+  const { type } = opt, form = FORMATS[type], L = layout(...M.cropSize(p.e.crop, ...engine.size), opt), { W, H, TW, TH } = L, back = rgb(opt.color), framed = TW !== W || TH !== H;
+  const file = blob => new File([blob], p.file.name.replace(/\.[^.]*$/, '') + '-virage.' + type, { type: form.mime });
+  if (type === 'tif') return file(await deepTiff(engine, p.e, L, back, tick));
+  const c = Object.assign(document.createElement('canvas'), { width: TW, height: TH }), x = c.getContext('2d');
+  const fail = () => new Error(`${TW} × ${TH} px, c'est trop grand pour cet appareil. Choisis une taille plus petite.`);
+  if (!x) throw fail();
+  for (let j = 0; j < H; j += 1024) {
+    for (let i = 0; i < W; i += 1024) x.putImageData(engine.region(p.e, W, H, i, j, Math.min(1024, W - i), Math.min(1024, H - j)), L.x + i, L.y + j);
+    await breathe(); tick(.7 * (j + 1024) / (H + 1024));
+    if (engine.lost()) throw new Error("Le GPU a lâché pendant l'export. Réessaie avec une taille plus petite.");
+  }
+  stamp(x, p.e, engine.size, W, H, L.x, L.y);
+  if (framed || ['jpg', 'bmp', 'pdf'].includes(type)) { x.globalCompositeOperation = 'destination-over'; x.fillStyle = opt.color; x.fillRect(0, 0, TW, TH); }
+  // Au-delà de la limite d'un appareil (iPhone surtout), le canvas reste vide sans erreur : on vérifie.
+  if (engine.region(p.e, W, H, W - 1, H - 1, 1, 1).data[3] && !x.getImageData(L.x + W - 1, L.y + H - 1, 1, 1).data[3]) throw fail();
+  const encode = async q => {
+    if (type === 'bmp') return bmp(x.getImageData(0, 0, TW, TH));
+    const mime = type === 'pdf' ? 'image/jpeg' : form.mime;
+    if (type !== 'avif' && type !== 'jxl') {
+      const b = await new Promise(r => c.toBlob(r, mime, q / 100)); if (!b) throw fail();
+      if (type === 'pdf') return pdf(new Uint8Array(await b.arrayBuffer()), TW, TH);
+      if (b.type === mime) return b; // Safari ne sait pas écrire le WebP et rend un PNG à la place
+    }
+    const { data } = x.getImageData(0, 0, TW, TH);
+    return new Blob([await codec({ kind: type, data, width: TW, height: TH, quality: q }, [data.buffer])], { type: mime });
+  };
+  tick(.75); let blob = await encode(opt.quality); tick(.9);
+  const max = opt.maxMb * 1e6;
+  if (form.lossy && max && blob.size > max) { // la meilleure qualité qui tient dans le poids demandé
+    let lo = 5, hi = opt.quality; blob = null;
+    while (hi - lo > 1) { const q = (lo + hi) >> 1, b = await encode(q); tick(.9); if (b.size <= max) { blob = b; lo = q; } else hi = q; }
+    if (!blob) throw new Error(`« ${p.file.name} » ne tient pas dans ${opt.maxMb} Mo. Choisis aussi une taille plus petite.`);
+  }
+  c.width = c.height = 0;
+  return file(blob);
+}

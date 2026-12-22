@@ -1,0 +1,104 @@
+// node test.mjs
+import assert from 'node:assert/strict';
+import * as M from './math.js';
+const near = (a, b, e = 1e-6) => assert.ok(Math.abs(a - b) < e, `${a} ≠ ${b}`);
+
+// Recadrage : quel que soit l'angle, les coins restent dans l'image.
+for (const a of [-45, -10, 0, 3, 45]) for (const r of [0, 1, 2, 3]) for (const f of [0, 1]) for (const ratio of [0, 1, 1.5]) {
+  const c0 = { ...M.newCrop(), a, r, f, ratio }, [ow, oh] = M.oriented(c0, 600, 400);
+  const c = M.autoCrop(c0, ow, oh), m = M.frameToSrc(c, 600, 400);
+  if (ratio) near(c.w * ow / (c.h * oh), ratio);
+  for (const i of [-1, 1]) for (const j of [-1, 1]) {
+    const fx = (c.cx + i * c.w / 2) * ow, fy = (c.cy + j * c.h / 2) * oh;
+    for (const q of M.apply(m, fx, fy)) assert.ok(q > -1e-9 && q < 1 + 1e-9);
+    M.apply(M.frameToCrop(c, 600, 400), fx, fy).forEach((q, k) => near(q, k ? (j + 1) / 2 : (i + 1) / 2));
+  }
+}
+assert.deepEqual(M.cropSize(M.autoCrop(M.newCrop(), 601, 401), 601, 401), [601, 401]);
+// Un quart de tour horaire amène le coin bas-gauche en haut à gauche.
+M.apply(M.frameToSrc({ ...M.newCrop(), r: 1 }, 600, 400), -200, -300).forEach((q, i) => near(q, [0, 1][i]));
+// Glisser hors de l'image s'arrête au bord.
+const s = M.slide({ ...M.newCrop(), w: .5, h: .5 }, { ...M.newCrop(), w: .5, h: .5, cx: 1 }, 600, 400);
+near(s.cx, .25, 1e-3);
+
+// Courbes : identité exacte, passage par les points, monotonie.
+M.curveLut([[0, 0], [1, 1]]).forEach((v, i) => near(v, i / 1023));
+const l = M.curveLut([[0, 0], [.25, .1], [.3, .8], [1, 1]], 1001);
+near(l[250], .1); near(l[300], .8);
+for (let i = 1; i < l.length; i++) assert.ok(l[i] >= l[i - 1] - 1e-6);
+
+// La pipette rend bien le pixel gris.
+const px = [.4, .3, .25], { temp, tint } = M.wbFromPixel(px), g = M.wbGains(temp, tint).map((x, i) => x * px[i]);
+near(g[0], g[1], .003); near(g[1], g[2], .003);
+M.wbGains(0, 0).forEach(x => near(x, 1));
+
+// Demi-flottants et gamma.
+[[0x3c00, 1], [0x3800, .5], [0xc000, -2], [0x0001, 2 ** -24], [0, 0]].forEach(([b, v]) => assert.equal(M.half(b), v));
+for (const v of [0, .002, .2, 1]) near(M.toLinear(M.toGamma(v)), v);
+
+// Auto : éclaircit une photo sombre, assombrit une photo claire.
+const ramp = (a, b) => Float32Array.from({ length: 500 }, (_, i) => a + (b - a) * i / 499);
+assert.ok(M.autoTone(ramp(0, .3)).exp > .3 && M.autoTone(ramp(.6, 1)).exp < -.2);
+// ---------- tools.js ----------
+const T = await import('./tools.js');
+const image = (w, h, f) => { const data = new Uint8ClampedArray(w * h * 4); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) data.set([...f(x, y), 255], (y * w + x) * 4); return { data, width: w, height: h }; };
+// Horizon penché de 3° (descend vers la droite) : il faut tourner de -3°. Rien à redresser dans du bruit.
+for (const a of [-7, -1.5, 0, 3, 8]) {
+  const slope = Math.tan(a * Math.PI / 180);
+  near(T.horizon(image(300, 200, (x, y) => (y > 90 + (x - 150) * slope ? [40, 60, 80] : [200, 210, 230]))), -a, .16);
+  near(T.horizon(image(200, 300, (x, y) => (x > 90 - (y - 150) * slope ? [40, 60, 80] : [200, 210, 230]))), -a, .16);
+}
+let seed = 1; const noise = () => (seed = seed * 16807 % 2147483647) % 256;
+assert.equal(T.horizon(image(300, 200, () => { const v = noise(); return [v, v, v]; })), null);
+// Le cadrage garde le sujet et coupe le vide.
+const [c1] = T.suggestCrops(image(96, 64, (x, y) => (Math.hypot(x - 66, y - 34) < 9 ? [230, 60, 40] : [120, 125, 130])), 1.5);
+assert.ok(c1.w < .95 && c1.x < 57 / 96 && c1.x + c1.w > 75 / 96 && c1.y < 25 / 64 && c1.y + c1.h > 43 / 64, JSON.stringify(c1));
+assert.deepEqual(T.palette(image(20, 20, x => (x < 10 ? [255, 0, 0] : [0, 0, 255])), 2), ['#0000ff', '#ff0000']);
+// Ambiance : retrouve une image rendue plus claire.
+const gray = e => image(16, 16, (x, y) => { const v = Math.min(255, (40 + x * 6 + y * 3) * 2 ** ((e.exp ?? 0) / 2)); return [v, v, v]; });
+assert.ok(T.matchMood(gray, T.mood(gray({ exp: 1 }))).exp > .5);
+// Lien piégé : clés inconnues, valeurs folles et courbe invalide sont écartées.
+const def = { exp: ['', -5, 5], sat: ['', -100, 100] };
+assert.deepEqual(T.cleanLook(JSON.parse('{"exp":99,"sat":"x","__proto__":{"a":1},"crop":{},"curve":{"rgb":[[0,0]]}}'), def), { exp: 5 });
+const flat = { sat: 0, gsS: 0, gsH: 0, gmS: 0, gmH: 0, ghS: 0, ghH: 0, curve: { rgb: [[0, 0], [1, 1]] } }, half = T.blend(flat, { ...flat, sat: -100, gsH: 200, gsS: 40, curve: { rgb: [[0, .1], [1, 1]] } }, .5);
+assert.deepEqual([half.sat, half.gsH, half.gsS], [-50, 200, 20]); near(half.curve.rgb[0][1], .05);
+// Dominante : une scène grise bleutée est réchauffée, une scène très colorée reste telle quelle.
+const M2 = await import('./math.js'), blue = T.cast(image(20, 20, (x, y) => { const v = 60 + x * 6 + y * 2; return [v * .85, v, Math.min(255, v * 1.15)]; }));
+assert.ok(M2.wbFromPixel(blue).temp > 15);
+{ const w = M2.wbFromPixel(T.cast(image(40, 40, (x, y) => (y < 14 ? [225, 226, 228] : [86 + x, 100 + x, 50 + x])))); assert.ok(Math.abs(w.tint) < 25 && Math.abs(w.temp) < 30, 'jardin sous ciel gris ' + JSON.stringify(w)); } assert.equal(T.cast(image(20, 20, () => [220, 30, 20])), null);
+// ---------- export.js ----------
+globalThis.matchMedia ??= () => ({ matches: false });
+const X = await import('./export.js');
+assert.deepEqual(X.layout(3000, 2000, { size: 1500 }), { W: 1500, H: 1000, TW: 1500, TH: 1000, x: 0, y: 0 });
+assert.deepEqual(X.layout(3000, 2000, { size: 1080, frame: 1 }), { W: 1080, H: 720, TW: 1080, TH: 1080, x: 0, y: 180 });
+const td = new DataView(await X.tiff(2, 3, 2, [new Uint16Array(12).fill(7), new Uint16Array(6).fill(9)]).arrayBuffer());
+const entry = tag => { for (let o = 10; ; o += 12) if (td.getUint16(o, true) === tag) return td.getUint32(o + 8, true); };
+assert.deepEqual([td.getUint32(4, true), entry(256), entry(257), td.getUint16(td.getUint32(entry(273), true), true), td.getUint16(td.getUint32(entry(273) + 4, true), true)], [8, 2, 3, 7, 9]);
+const pd = new TextDecoder('latin1').decode(await X.pdf(new Uint8Array([1, 2, 3]), 300, 600).arrayBuffer()), first = +pd.match(/xref\n0 6\n.*\n(\d{10})/)[1];
+assert.ok(pd.startsWith('1 0 obj', first) && pd.startsWith('xref', +pd.match(/startxref\n(\d+)/)[1]));
+// ---------- presets.js : fichiers Lightroom, Photoshop, .cube ----------
+const Z = await import('./presets.js');
+const x1 = Z.readAdobe(`<rdf:Description crs:Exposure2012="+0.35" crs:Shadows2012="-20" crs:SplitToningShadowHue="120"><crs:Name><rdf:Alt><rdf:li xml:lang="x-default">Été &amp; mer</rdf:li></rdf:Alt></crs:Name><crs:ToneCurvePV2012Red><rdf:Seq><rdf:li>0, 0</rdf:li><rdf:li>128, 150</rdf:li><rdf:li>255, 255</rdf:li></rdf:Seq></crs:ToneCurvePV2012Red>`, 'x');
+assert.deepEqual([x1.name, x1.e.exp, x1.e.sh, x1.e.gsH, x1.e.curve.r.length], ['Été & mer', .35, -20, 142, 3]);
+const x2 = Z.readAdobe('s = {\n title = "Doux",\n value = { settings = {\n Contrast2012 = -15,\n ToneCurvePV2012 = { 0, 10, 255, 240 },\n Temperature = 5200,\n} } }', 'x');
+assert.deepEqual([x2.name, x2.e.con, x2.e.curve.rgb.length, x2.lost.length], ['Doux', -15, 2, 1]);
+const acv = new DataView(new ArrayBuffer(4 + 2 + 12)); [4, 1, 3, 0, 0, 160, 128, 255, 255].forEach((v, i) => acv.setUint16(i * 2, v)); assert.deepEqual(Z.readAcv(acv.buffer, 'c').e.curve.rgb[1], [128 / 255, 160 / 255]);
+const cube = 'TITLE "Froid"\nLUT_3D_SIZE 2\n' + Array.from({ length: 8 }, (_, i) => `${i & 1} ${(i >> 1) & 1} ${(i >> 2) & 1}`).join('\n'); assert.deepEqual([Z.readCube(cube, 'x').name, ...Z.readCube(cube, 'x').data.slice(3, 6)], ['Froid', 1, 0, 0]);
+assert.throws(() => Z.readCube(cube + '\n0 0 0', 'x')); assert.throws(() => Z.readCube('LUT_3D_SIZE 900', 'x'));
+near(Z.readCube('LUT_1D_SIZE 2\n1 0 0\n0 1 1', 'x').data[0], 1);
+// ---------- fill.js ----------
+const F = await import('./fill.js'), stripes = (x, y) => [((x >> 2) + (y >> 2)) % 2 ? 200 : 60, 120, 90], pic = image(96, 72, stripes), hole = new Uint8Array(96 * 72);
+for (let y = 30; y < 42; y++) for (let x = 40; x < 54; x++) { hole[y * 96 + x] = 1; pic.data.set([255, 0, 255], (y * 96 + x) * 4); }
+const fh = F.fillHole(pic, hole); let good = 0, seen = 0;
+for (let i = 0; i < fh.w * fh.h; i++) { const x = fh.x + i % fh.w, y = fh.y + ((i / fh.w) | 0); if (!hole[y * 96 + x]) { assert.ok(!fh.off[i * 2] && !fh.off[i * 2 + 1]); continue; } const X = x + fh.off[i * 2], Y = y + fh.off[i * 2 + 1]; assert.ok(!hole[Y * 96 + X]); seen++; good += pic.data[(Y * 96 + X) * 4] === stripes(x, y)[0]; }
+assert.ok(seen === 168 && good / seen > .85, `motif prolongé : ${good}/${seen}`); assert.throws(() => F.fillHole(pic, new Uint8Array(96 * 72).fill(1)));
+const two = image(40, 20, x => (x < 20 ? [60, 60, 60] : [180, 180, 180])), touch = new Uint8ClampedArray(3200); touch.set([255, 0, 0, 255], (10 * 40 + 4) * 4); touch.set([0, 0, 255, 255], (10 * 40 + 35) * 4);
+const sp = F.spread(two, touch); assert.ok(sp[(3 * 40 + 18) * 4] > 240 && sp[(3 * 40 + 21) * 4 + 2] > 240, 'la couleur s\'arrête au contour');
+// ---------- project.js, layers.js, perspective ----------
+const J = await import('./project.js'), bad = J.cleanEdit({ exp: 99, lut: '../x', crop: { r: 9, w: 'a' }, zones: [{ exp: 50, col: 'red' }], strokes: [{ p: [0, 0, NaN] }, { p: [.1, .1, 1], c: 'x"y' }], layers: [{ t: 'img', id: 'f:e:1' }, { t: 'text', text: 'a', c: 'url()' }], heals: [{ id: 'a', x: 0, y: 0, w: 2000, h: 1, gw: 10, gh: 10 }] }, { exp: ['', -5, 5] });
+assert.deepEqual([bad.exp, bad.lut, bad.crop.r, bad.crop.w, bad.zones[0].exp, bad.zones[0].col, bad.strokes.length, bad.strokes[0].c, bad.layers.length, bad.layers[0].c, bad.heals.length], [5, '', 3, 1, 3, 0, 1, undefined, 1, '#ffffff', 0]);
+await assert.rejects(J.read(new Blob(['VIRAGE01\xff\xff\xff\xff'])));
+const Y = await import('./layers.js'); for (const k in Y.LAYOUTS) for (const n of [1, 2, 3, 5, 12]) { const a = Y.arrange(k, n, 1080, 1350); assert.equal(a.length, n); if (k !== 'loose') for (const o of a) { const hw = o.s * 1350 / 1080 / 2, hh = o.s / o.ar / 2; assert.ok(o.x - hw >= -.5 && o.x + hw <= .5 && o.y - hh >= -.5 && o.y + hh <= .5); } }
+for (const persV of [-100, 40, 100]) for (const persH of [-100, 0, 100]) for (const dist of [-100, 0, 100]) for (const p of [[0, 0], [1, 0], [0, 1], [1, 1], [.5, 0], [.3, .9]]) for (const q of M.warp({ persV, persH, dist }, p, 600, 400)) assert.ok(q > -1e-9 && q < 1 + 1e-9);
+M.warp({}, [.2, .7], 6, 4).forEach((q, i) => near(q, [.2, .7][i]));
+console.log('ok');

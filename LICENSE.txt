@@ -1,0 +1,22 @@
+Virage
+Copyright (c) 2026 StazixLS. Tous droits réservés.
+
+1. Utilisation. Toute personne peut utiliser gratuitement l'application Virage
+   telle que l'éditeur la publie, à titre privé ou professionnel. Les images
+   créées ou retouchées avec Virage appartiennent à leurs auteurs.
+
+2. Interdictions. Sauf accord écrit de StazixLS, il est interdit de copier,
+   modifier, publier, redistribuer, vendre ou héberger ailleurs tout ou partie
+   du code, de l'interface, du nom ou du logo de Virage. Rendre le code visible
+   n'accorde aucun autre droit que ceux prévus ici, par la loi ou par les
+   conditions du site qui l'héberge.
+
+3. Composants tiers. Les dossiers "vendor" et "fonts" contiennent des
+   composants soumis à leurs propres licences, jointes à chacun d'eux. Ces
+   licences passent avant le présent texte. En particulier, rien ici n'empêche
+   de remplacer ou de modifier libheif (LGPL 3.0), ni l'ingénierie inverse
+   nécessaire pour mettre au point ces modifications.
+
+4. Garantie. L'application est fournie "telle quelle", sans garantie. Dans les
+   limites permises par la loi, StazixLS n'est pas responsable des dommages
+   liés à son utilisation, dont la perte de photos.
