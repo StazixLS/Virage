@@ -2027,7 +2027,7 @@ async function shared() { // photos reçues par « Partager », gardées par sw.
   const c = await caches.open('virage-partage'), files = await Promise.all((await c.keys()).map(async k => { const r = await c.match(k); return new File([await r.blob()], decodeURIComponent(r.headers.get('x-nom') || 'photo.jpg'), { type: r.headers.get('content-type') ?? '' }); })); await caches.delete('virage-partage'); if (files.length) await addFiles(files);
 }
 // ---------- Installer l'app ----------
-const inApp = matchMedia('(display-mode: standalone)').matches || navigator.standalone; let installer = null; // installer : la fenêtre du navigateur, quand il en propose une
+const shell = window.chrome?.webview, inApp = matchMedia('(display-mode: standalone)').matches || navigator.standalone || !!shell; let installer = null; // installer : la fenêtre du navigateur, quand il en propose une
 addEventListener('beforeinstallprompt', ev => { ev.preventDefault(); installer = ev; });
 async function install() {
   if (installer) { const q = installer; installer = null; q.prompt(); if ((await q.userChoice).outcome === 'accepted') toast("Virage s'installe. Tu le retrouveras avec tes autres applis."); return; }
@@ -2037,4 +2037,8 @@ async function install() {
 for (const b of document.querySelectorAll('[data-install]')) { b.hidden = inApp; b.onclick = install; }
 resumed.then(() => { const go = { '#partage': () => shared().catch(err => console.warn(err)), '#creer': openNew, '#montage': () => openNew('mont'), '#detourer': () => cur && ACTIONS.subject[1](), '#effacer': () => cur && ACTIONS.heal[1]() }[location.hash]; if (go) { history.replaceState(null, '', location.pathname); go(); } });
 if (engine) window.launchQueue?.setConsumer(async q => { await resumed; if (q.files?.length) addFiles(await Promise.all(q.files.map(h => h.getFile()))); }); // double-clic sur un fichier, app installée
+if (engine && shell) { // appli Windows (apps/windows) : elle passe les fichiers double-cliqués une fois qu'on lui a dit « prêt »
+  shell.addEventListener('message', async ev => { const l = await Promise.all([...ev.additionalObjects ?? []].filter(h => h?.getFile).map(h => h.getFile())); await resumed; if (l.length) addFiles(l); });
+  shell.postMessage('pret');
+}
 if ('serviceWorker' in navigator && isSecureContext) navigator.serviceWorker.register('sw.js');
