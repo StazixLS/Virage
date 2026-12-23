@@ -1294,4 +1294,5 @@ export default {
   "Ouvre le fichier téléchargé pour l'installer.": "Open the downloaded file to install it.",
   "RAW, JPEG, PNG, HEIC, TIFF, WebP, AVIF, JPEG XL": "RAW, JPEG, PNG, HEIC, TIFF, WebP, AVIF, JPEG XL",
   "Exporter ({0})": "Export ({0})",
+  "Enregistré dans tes téléchargements. Dans Drive, touche +, Importer, puis choisis ce fichier.": "Saved to your downloads. In Drive, tap +, Upload, then pick this file.",
 };

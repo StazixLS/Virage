@@ -1627,8 +1627,9 @@ quit.onclick = () => { if (busy) { stopExport = true; quit.textContent = I.t('Ar
 dlg.oncancel = ev => { if (busy) { ev.preventDefault(); stopExport = true; } };
 dlg.onclick = ev => { if (ev.target === dlg && !busy) dlg.close(); };
 dlg.onclose = () => { ready = null; paint(); };
+// Chrome sur Android dit pouvoir partager un .virage, puis le refuse : on n'essaie pas.
 // Partager : l'appli du téléphone quand elle existe ; sinon copier, ou Google Drive. Sur PC, le partage de Windows échoue souvent.
-const canSend = () => { try { return !!navigator.canShare?.({ files: ready }); } catch { return false; } };
+const canSend = () => { try { return !(android && opt.type === 'virage') && !!navigator.canShare?.({ files: ready }); } catch { return false; } };
 async function send() { try { await navigator.share({ files: ready }); toast('Partagé.'); return true; } catch (err) { if (err.name === 'AbortError') return true; console.warn(err); return false; } }
 $('#outShare').onclick = async () => {
   if (!ready) { await makeFiles(); if (!ready) return; }
@@ -1636,7 +1637,7 @@ $('#outShare').onclick = async () => {
   const files = ready, close = () => $('#shareDlg').close(), one = files.length === 1 && opt.type !== 'virage';
   $('#shareBody').replaceChildren(tools(
     ...(one && navigator.clipboard?.write && self.ClipboardItem ? [['copy', "Copier l'image", async () => { try { await navigator.clipboard.write([new ClipboardItem({ 'image/png': opt.type === 'png' ? files[0] : renderFile(engine, toSign(cur), { ...opt, cut: null, type: 'png' }) })]); close(); toast('Image copiée. Colle-la dans Discord, WhatsApp, un mail…'); } catch (err) { console.warn(err); toast('Le navigateur refuse la copie. Utilise « Enregistrer ».'); } }]] : []),
-    ['drive', 'Google Drive', async () => { window.open('https://drive.google.com/drive/my-drive', '_blank', 'noopener'); await save(files); close(); toast("Photo enregistrée. Glisse-la dans l'onglet Google Drive qui vient de s'ouvrir."); }],
+    ['drive', 'Google Drive', async () => { window.open('https://drive.google.com/drive/my-drive', '_blank', 'noopener'); await save(files); close(); toast(matchMedia('(pointer: coarse)').matches ? "Enregistré dans tes téléchargements. Dans Drive, touche +, Importer, puis choisis ce fichier." : "Photo enregistrée. Glisse-la dans l'onglet Google Drive qui vient de s'ouvrir."); }],
     ...(canSend() ? [['send', 'Une autre appli', async () => { if (await send()) close(); else toast("Cet appareil n'a pas voulu partager. Copie l'image ou enregistre-la."); }]] : []),
     ['save', 'Enregistrer', async () => { await save(files); close(); toast('Enregistré dans tes téléchargements.'); }])); $('#shareDlg').showModal();
 };
@@ -1649,7 +1650,7 @@ go.onclick = async () => {
     if (!many) spot = await showSaveFilePicker({ suggestedName: name }); else if (self.showDirectoryPicker) spot = await showDirectoryPicker({ mode: 'readwrite' });
   } catch (err) { if (err.name === 'AbortError') return; console.warn(err); }
   if (!ready) await makeFiles(); if (!ready) { if (spot?.kind === 'file') spot.remove?.().catch(() => {}); return; }
-  if (dest === 'pick' && !spot && canSend()) { $('#outShare').click(); return; } // iPhone : « Enregistrer dans Fichiers » et Drive sont dans le menu Partager
+  if (dest === 'pick' && !spot) { $('#outShare').click(); return; } // iPhone : « Enregistrer dans Fichiers » et Drive sont dans le menu Partager
   const files = ready; let put = false;
   if (spot) try { for (const f of files) { const h = spot.kind === 'file' ? spot : await spot.getFileHandle(f.name, { create: true }), w = await h.createWritable(); await w.write(f); await w.close(); } put = true; } catch (err) { console.warn(err); toast("Impossible d'écrire à cet endroit. Je l'enregistre dans tes téléchargements."); }
   if (!put) await save(files); if (ready !== files) return;
@@ -1734,11 +1735,7 @@ const android = /Android/.test(navigator.userAgent);
 // Android : sans type précis, Chrome propose seulement appareil photo, caméscope ou fichiers. Un seul type à la fois mène droit à la galerie, ou aux fichiers (avec Drive).
 if (android) for (const id of ['#layerFile', '#modelFile', '#moodFile']) $(id).accept = 'image/*';
 function pickWith(accept, capture) { const i = $('#file'); i.accept = accept; i.toggleAttribute('capture', !!capture); if (capture) i.setAttribute('capture', 'environment'); i.click(); }
-async function pickAny() {
-  if (!self.showOpenFilePicker) return pickWith('application/octet-stream');
-  try { const l = await showOpenFilePicker({ multiple: true }); gotFiles(await Promise.all(l.map(h => h.getFile()))); } catch (err) { if (err.name === 'AbortError') awaiting = false; else { console.warn(err); pickWith('application/octet-stream'); } }
-}
-const PICKS = [['image', 'Galerie', () => pickWith('image/*')], ['camera', 'Prendre une photo', () => pickWith('image/*', true)], ['open', 'Fichiers ou Google Drive', pickAny]];
+const PICKS = [['image', 'Galerie', () => pickWith('image/*')], ['camera', 'Prendre une photo', () => pickWith('image/*', true)], ['open', 'Fichiers ou Google Drive', () => pickWith('application/octet-stream')]];
 function pickFiles() { // ailleurs, la fenêtre du système propose déjà tout
   if (!android || !$('#spot').showPopover) return pickWith(''); const b = $(cur && !home ? '#open' : '#open2').getBoundingClientRect(); popMenu(PICKS, Math.max(8, b.left), b.width ? b.top + 8 : innerHeight / 2);
 }
