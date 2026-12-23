@@ -3,3 +3,5 @@
   Referrer-Policy: strict-origin-when-cross-origin
   Cross-Origin-Opener-Policy: same-origin
   Cross-Origin-Embedder-Policy: require-corp
+/telecharger/*
+  Cache-Control: no-cache

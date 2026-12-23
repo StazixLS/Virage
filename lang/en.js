@@ -1276,4 +1276,8 @@ export default {
   "Une icône sur ton appareil, et tout marche sans connexion": "An icon on your device, and everything works offline",
   "Il s'installe sur Windows, Mac, Android, iPhone et iPad, sans boutique. Ensuite, il marche sans connexion.": "It installs on Windows, Mac, Android, iPhone and iPad, no store needed. After that, it works offline.",
   "Textes, formes, images et dégradés en calques. Ombres, contours, modes de fusion. Montages en treize dispositions, ou la tienne case par case. Fusion d'une rafale, vidéos avec musique.": "Text, shapes, images and gradients in layers. Shadows, outlines, blend modes. Collages in thirteen layouts, or your own cell by cell. Burst merging, videos with music.",
+  "Installer Virage": "Install Virage",
+  "Installer": "Install",
+  "Un petit installateur pour Windows 10 et 11 (1 Mo). Un double-clic sur tes projets .virage les ouvrira ici. Si Windows affiche « Windows a protégé votre ordinateur », clique sur « Informations complémentaires », puis « Exécuter quand même ».": "A small installer for Windows 10 and 11 (1 MB). Double-clicking your .virage projects will open them here. If Windows shows “Windows protected your PC”, click “More info”, then “Run anyway”.",
+  "installer.html": "install.html",
 };

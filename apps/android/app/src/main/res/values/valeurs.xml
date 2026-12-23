@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <color name="fond">#202020</color>
+  <string name="retoucher">Ouvrir dans Virage</string>
+  <string name="premiere">Virage se prépare. Rouvre ton fichier dans un instant.</string>
+  <string name="inconnu">Virage ne sait pas ouvrir ce fichier.</string>
+  <string name="navigateur">Installe Chrome pour utiliser Virage.</string>
+  <string name="liens" translatable="false">[{\"relation\":[\"delegate_permission/common.handle_all_urls\"],\"target\":{\"namespace\":\"web\",\"site\":\"https://virage-photo.pages.dev\"}}]</string>
+  <style name="Virage" parent="@android:style/Theme.Material.NoActionBar"><item name="android:windowBackground">@color/fond</item><item name="android:statusBarColor">@color/fond</item><item name="android:navigationBarColor">@color/fond</item></style>
+</resources>

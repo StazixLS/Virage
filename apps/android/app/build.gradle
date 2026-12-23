@@ -1,0 +1,13 @@
+plugins { id 'com.android.application' }
+// La clé vit hors du projet : sans elle, plus aucune mise à jour possible de l'appli installée.
+def key = new Properties()
+new File(System.getenv('VIRAGE_CLE') ?: "${System.getProperty('user.home')}/Documents/Virage-cle-android", 'cle.properties').withInputStream { key.load(it) }
+android {
+  namespace 'com.stazixls.virage'
+  compileSdk 35
+  defaultConfig { applicationId 'com.stazixls.virage'; minSdk 26; targetSdk 35; versionCode 1; versionName '1.0.0' }
+  signingConfigs { release { storeFile file(key.storeFile); storePassword key.password; keyAlias 'virage'; keyPassword key.password } }
+  buildTypes { release { signingConfig signingConfigs.release; minifyEnabled true; shrinkResources true; proguardFiles getDefaultProguardFile('proguard-android-optimize.txt') } }
+  compileOptions { sourceCompatibility 17; targetCompatibility 17 }
+}
+dependencies { implementation 'androidx.browser:browser:1.8.0' }

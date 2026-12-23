@@ -1,0 +1,5 @@
+[{
+  "relation": ["delegate_permission/common.handle_all_urls"],
+  "target": { "namespace": "android_app", "package_name": "com.stazixls.virage",
+    "sha256_cert_fingerprints": ["0E:86:00:C5:17:35:B4:45:60:07:00:37:C9:5A:7F:D7:D6:6C:75:F1:48:91:72:DE:BB:93:42:79:C3:BD:F1:66"] }
+}]

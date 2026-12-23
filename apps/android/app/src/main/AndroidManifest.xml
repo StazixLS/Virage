@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <queries>
+    <intent><action android:name="android.support.customtabs.action.CustomTabsService" /></intent>
+    <intent><action android:name="android.intent.action.VIEW" /><category android:name="android.intent.category.BROWSABLE" /><data android:scheme="https" /></intent>
+  </queries>
+  <application android:label="Virage" android:icon="@mipmap/icone" android:theme="@style/Virage" android:allowBackup="false">
+    <!-- Avec /.well-known/assetlinks.json sur le site : prouve que l'appli et le site vont ensemble, donc pas de barre d'adresse. -->
+    <meta-data android:name="asset_statements" android:resource="@string/liens" />
+    <activity android:name=".Ouvrir" android:exported="true" android:documentLaunchMode="never">
+      <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+      <intent-filter android:label="@string/retoucher">
+        <action android:name="android.intent.action.VIEW" /><action android:name="android.intent.action.EDIT" /><category android:name="android.intent.category.DEFAULT" />
+        <data android:scheme="content" /><data android:mimeType="image/*" /><data android:mimeType="application/x-virage" /><data android:mimeType="application/octet-stream" />
+      </intent-filter>
+      <intent-filter android:label="@string/retoucher">
+        <action android:name="android.intent.action.SEND" /><action android:name="android.intent.action.SEND_MULTIPLE" /><category android:name="android.intent.category.DEFAULT" />
+        <data android:mimeType="image/*" /><data android:mimeType="application/x-virage" /><data android:mimeType="application/octet-stream" />
+      </intent-filter>
+    </activity>
+  </application>
+</manifest>

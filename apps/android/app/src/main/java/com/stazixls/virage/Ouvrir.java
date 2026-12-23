@@ -1,0 +1,97 @@
+package com.stazixls.virage;
+
+import android.app.Activity;
+import android.content.ActivityNotFoundException;
+import android.content.ComponentName;
+import android.content.Intent;
+import android.content.pm.ResolveInfo;
+import android.database.Cursor;
+import android.graphics.Color;
+import android.net.Uri;
+import android.os.Bundle;
+import android.provider.OpenableColumns;
+import android.widget.Toast;
+import androidx.browser.customtabs.CustomTabColorSchemeParams;
+import androidx.browser.customtabs.CustomTabsClient;
+import androidx.browser.customtabs.CustomTabsService;
+import androidx.browser.customtabs.CustomTabsServiceConnection;
+import androidx.browser.customtabs.CustomTabsSession;
+import androidx.browser.trusted.TrustedWebActivityIntentBuilder;
+import androidx.browser.trusted.sharing.ShareData;
+import androidx.browser.trusted.sharing.ShareTarget;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
+import java.util.Locale;
+
+/** Ouvre le site en plein écran dans le navigateur du téléphone (Trusted Web Activity) et lui passe les fichiers reçus. */
+public class Ouvrir extends Activity {
+  private static final Uri SITE = Uri.parse("https://virage-photo.pages.dev/");
+  private static final String TWA = "androidx.browser.trusted.category.TrustedWebActivities";
+  private static final List<String> TYPES = Arrays.asList("virage", "vbug", "dng", "cr2", "cr3", "nef", "arw", "raf", "orf", "rw2", "jpg", "jpeg", "png", "webp", "avif", "heic", "heif", "tif", "tiff", "jxl");
+  private CustomTabsServiceConnection link;
+
+  @Override protected void onCreate(Bundle state) {
+    super.onCreate(state);
+    ArrayList<Uri> files = received(getIntent());
+    // Le site reçoit les fichiers par son service worker, posé à la première visite. Avant ça, ils partiraient sur le réseau : on ne les donne pas.
+    if (!files.isEmpty() && !getPreferences(MODE_PRIVATE).getBoolean("deja", false)) { files.clear(); say(R.string.premiere); }
+    String browser = browser();
+    link = new CustomTabsServiceConnection() {
+      @Override public void onCustomTabsServiceConnected(ComponentName name, CustomTabsClient client) { client.warmup(0); open(client.newSession(null), files); }
+      @Override public void onServiceDisconnected(ComponentName name) { }
+    };
+    if (browser == null || !CustomTabsClient.bindCustomTabsService(this, browser, link)) { link = null; plain(); }
+  }
+
+  private void open(CustomTabsSession session, List<Uri> files) {
+    if (isFinishing()) return;
+    if (session == null) { plain(); return; }
+    int dark = Color.rgb(0x20, 0x20, 0x20);
+    TrustedWebActivityIntentBuilder b = new TrustedWebActivityIntentBuilder(SITE).setDefaultColorSchemeParams(new CustomTabColorSchemeParams.Builder().setToolbarColor(dark).setNavigationBarColor(dark).build());
+    if (!files.isEmpty()) b.setShareParams(new ShareTarget(SITE + "partage", ShareTarget.METHOD_POST, ShareTarget.ENCODING_TYPE_MULTIPART,
+        new ShareTarget.Params(null, null, Collections.singletonList(new ShareTarget.FileFormField("photos", Arrays.asList("image/*", "application/x-virage", "application/octet-stream"))))), new ShareData(null, null, files));
+    b.build(session).launchTrustedWebActivity(this);
+    getPreferences(MODE_PRIVATE).edit().putBoolean("deja", true).apply();
+    finish();
+  }
+
+  private void plain() { // aucun navigateur compatible : le site s'ouvre dans une page ordinaire
+    try { startActivity(new Intent(Intent.ACTION_VIEW, SITE)); } catch (ActivityNotFoundException e) { say(R.string.navigateur); }
+    finish();
+  }
+
+  private String browser() {
+    String usual = CustomTabsClient.getPackageName(this, null); // le navigateur par défaut d'abord
+    List<ResolveInfo> l = getPackageManager().queryIntentServices(new Intent(CustomTabsService.ACTION_CUSTOM_TABS_CONNECTION), android.content.pm.PackageManager.GET_RESOLVED_FILTER);
+    String found = null;
+    for (ResolveInfo r : l) if (r.filter != null && r.filter.hasCategory(TWA)) { if (r.serviceInfo.packageName.equals(usual)) return usual; if (found == null) found = r.serviceInfo.packageName; }
+    return found;
+  }
+
+  private ArrayList<Uri> received(Intent i) {
+    ArrayList<Uri> all = new ArrayList<>(), good = new ArrayList<>();
+    if (Intent.ACTION_SEND_MULTIPLE.equals(i.getAction())) { ArrayList<Uri> l = i.getParcelableArrayListExtra(Intent.EXTRA_STREAM); if (l != null) all.addAll(l); }
+    else if (Intent.ACTION_SEND.equals(i.getAction())) all.add(i.getParcelableExtra(Intent.EXTRA_STREAM));
+    else if (i.getData() != null) all.add(i.getData());
+    for (Uri u : all) if (u != null && "content".equals(u.getScheme()) && known(u) && good.size() < 20) good.add(u);
+    if (good.isEmpty() && !all.isEmpty()) say(R.string.inconnu);
+    return good;
+  }
+
+  private boolean known(Uri u) {
+    try {
+      String type = getContentResolver().getType(u);
+      if (type != null && type.startsWith("image/")) return true;
+      try (Cursor c = getContentResolver().query(u, new String[] {OpenableColumns.DISPLAY_NAME}, null, null, null)) {
+        String n = c != null && c.moveToFirst() ? c.getString(0) : null;
+        return n != null && TYPES.contains(n.substring(n.lastIndexOf('.') + 1).toLowerCase(Locale.ROOT));
+      }
+    } catch (RuntimeException e) { return false; } // fichier disparu ou accès refusé
+  }
+
+  private void say(int text) { Toast.makeText(this, text, Toast.LENGTH_LONG).show(); }
+
+  @Override protected void onDestroy() { super.onDestroy(); if (link != null) unbindService(link); }
+}
