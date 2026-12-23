@@ -6,7 +6,7 @@ Tout part d'une seule chose : l'app en ligne, en HTTPS. Les boutiques emballent 
 
 Prends Cloudflare Pages plutôt que GitHub Pages. Raisons : la fonction « Ton avis » (Discord) y marche, et le fichier `/.well-known/assetlinks.json` demandé par Android doit être à la racine du domaine, ce qu'une page de projet GitHub ne permet pas.
 
-Ensuite, corrige « L'hébergeur » dans `confidentialite.html` et `privacy.html` : ces pages citent encore GitHub Pages.
+Pour publier ou mettre à jour : `sh publier.sh nom-du-site`, depuis le dossier du projet, après avoir enregistré avec git.
 
 Dès cette étape, tout le monde peut installer Virage sans boutique, avec le bouton « Installer l'app ».
 
