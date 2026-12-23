@@ -76,6 +76,8 @@ globalThis.matchMedia ??= () => ({ matches: false });
 const X = await import('./export.js');
 assert.deepEqual(X.layout(3000, 2000, { size: 1500 }), { W: 1500, H: 1000, TW: 1500, TH: 1000, x: 0, y: 0 });
 assert.deepEqual(X.layout(3000, 2000, { size: 1080, frame: 1 }), { W: 1080, H: 720, TW: 1080, TH: 1080, x: 0, y: 180 });
+{ const l = [new File(['un'], 'été à la plage.txt'), new File([new Uint8Array(70000).fill(9)], 'b.bin')], z = await X.zip(l, 'photos.zip'), v = new DataView(await z.arrayBuffer()), { crc32 } = await import('node:zlib'), first = Buffer.byteLength(l[0].name);
+  assert.equal(z.name, 'photos.zip'); assert.equal(v.getUint32(14, true), crc32('un')); assert.equal(v.getUint32(z.size - 12 + 2, true) - 0, v.getUint32(z.size - 10, true)); assert.equal(v.getUint32(v.getUint32(z.size - 6, true), false), 0x504b0102, "l'index commence là où la fin le dit"); assert.equal(v.getUint32(30 + first + 2, false), 0x504b0304, 'le deuxième fichier suit le premier'); await assert.rejects(X.zip([{ size: 5e9 }], 'x')); }
 const td = new DataView(await X.tiff(2, 3, 2, [new Uint16Array(12).fill(7), new Uint16Array(6).fill(9)]).arrayBuffer());
 const entry = tag => { for (let o = 10; ; o += 12) if (td.getUint16(o, true) === tag) return td.getUint32(o + 8, true); };
 assert.deepEqual([td.getUint32(4, true), entry(256), entry(257), td.getUint16(td.getUint32(entry(273), true), true), td.getUint16(td.getUint32(entry(273) + 4, true), true)], [8, 2, 3, 7, 9]);

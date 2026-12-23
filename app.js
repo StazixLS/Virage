@@ -3,7 +3,7 @@ import * as M from './math.js';
 import { openPhoto, thumb, isRaw, remote } from './formats.js';
 import { readExif, facts } from './exif.js';
 import * as T from './tools.js';
-import { FORMATS, layout, renderFile, sheet } from './export.js';
+import { FORMATS, layout, renderFile, sheet, zip } from './export.js';
 import { isPreset, readPreset } from './presets.js';
 import * as L from './layers.js';
 import * as H from './heal.js';
@@ -1675,9 +1675,11 @@ const sign = { on: false, text: '', f: 'Moderne', c: '#ffffff', at: 8, s: 5, o: 
 let meta = store.get('meta', 'shot'); // infos recopiées : '' aucune, 'shot' date et appareil, 'all' avec le lieu
 let dest = store.get('dest', ''); // où enregistrer : '' téléchargements, 'pick' demander à chaque fois (dossier, Google Drive…)
 let outName = ''; // nom choisi pour les fichiers exportés ; vide : celui de la photo
-const rename = l => { const n = outName.replace(/[\\/:*?"<>|\x00-\x1f]/g, '').trim().slice(0, 80); return n ? l.map((f, i) => new File([f], n + (l.length > 1 ? '-' + String(i + 1).padStart(2, '0') : '') + /\.\w+$/.exec(f.name)[0], { type: f.type })) : l; };
+const rename = l => { const n = outName.replace(/[\\/:*?"<>|\x00-\x1f]/g, '').trim().slice(0, 80); const seen = new Set();
+  return l.map((f, i) => { const ext = /\.\w+$/.exec(f.name)[0], base = n ? n + (l.length > 1 ? '-' + String(i + 1).padStart(2, '0') : '') : f.name.slice(0, -ext.length); let name = base + ext; for (let k = 2; seen.has(name.toLowerCase()); k++) name = `${base} (${k})${ext}`; seen.add(name.toLowerCase()); return name === f.name ? f : new File([f], name, { type: f.type }); }); }; // deux photos du même nom ne doivent pas s'écraser
 const toSign = p => ({ ...p, e: L.signed(p.e, sign, engine.size) });
-const dlg = $('#exportDlg'); let opt = { ...PLAIN, goal: 'share', ...GOALS.share[2] }, sendAll = false, moreOpen = false, weigh = 0;
+const dlg = $('#exportDlg'); let opt = { ...PLAIN, goal: 'share', ...GOALS.share[2] }, picked = new Set(), moreOpen = false, weigh = 0;
+const shelf = () => photos.filter(p => p === cur || starsOf(p) >= least), chosen = () => shelf().filter(p => picked.has(p)); // photos proposées à l'export, et celles qui sont cochées
 const bytes = n => (n >= 1e6 ? tr`${(n / 1e6).toLocaleString(I.lang, { maximumFractionDigits: n < 1e7 ? 1 : 0 })} Mo` : tr`${Math.max(1, Math.round(n / 1e3))} ko`);
 function signBox() { // la signature, posée sur toutes les photos exportées
   const again = q => { keepSign(q); ready = null; exportPanel(); }, live = q => { keepSign(q); preview(); }, pick = (l, k) => el('div', { className: 'chips' }, ...l.map(([t, v]) => btn(t, () => again({ [k]: v }), { type: 'button', attrs: { 'aria-pressed': sign[k] === v } })));
@@ -1703,11 +1705,14 @@ function exportPanel() {
     chips(...[['Blanc', '#ffffff'], ['Noir', '#000000'], ['Gris', '#808080']].map(([t, v]) => chip(t, opt.color === v, { color: v }))), (() => { const d = el('details', { open: !!opened.outc, ontoggle: ev => { opened.outc = ev.target.open; } }, el('summary', { textContent: 'Cercle des couleurs' }), colorWheel(opt.color, c => { opt.color = c; preview(); }, () => {})); return d; })(),
     ...(f.lossy ? [T2('Poids maximum'), chips(...[['Aucun', 0], ['200 ko', .2], ['500 ko', .5], ['1 Mo', 1], ['2 Mo', 2]].map(([t, v]) => chip(t, opt.maxMb === v, { maxMb: v }))), text('Autre poids (Mo)', () => opt.maxMb, v => set({ maxMb: v }), 'Aucun')] : []));
   const y = $('#outOpts').scrollTop;
-  $('#outOpts').replaceChildren(el('h2', { id: 'exportTitle', textContent: "C'est pour quoi ?" }), el('div', { className: 'goals' }, ...goals),
-    ...(visible().length > 1 ? [T2('Photos'), chips(...[['Celle-ci', false], [least ? tr`Les ${visible().length} affichées` : tr`Les ${photos.length} ouvertes`, true]].map(([t, v]) => btn(t, () => { sendAll = v; exportPanel(); }, { type: 'button', attrs: { 'aria-pressed': sendAll === v } })))] : []),
+  const all = visible(), only = l => all.length && l.length === picked.size && l.every(p => picked.has(p)), choose = l => { picked = new Set(l); exportPanel(); };
+  const which = shelf().length < 2 ? [] : [T2('Quelles photos ?'), chips(btn('Celle-ci', () => choose([cur]), { type: 'button', attrs: { 'aria-pressed': only([cur]) } }), btn(least ? tr`Les ${all.length} affichées` : tr`Les ${photos.length} ouvertes`, () => choose(all), { type: 'button', disabled: !all.length, attrs: { 'aria-pressed': only(all) } })),
+    el('div', { className: 'ticks', attrs: { role: 'group', 'aria-label': 'Photos à envoyer' } }, ...shelf().map(p => { const c = el('canvas', { width: p.thumb.width, height: p.thumb.height }); if (c.width) c.getContext('2d').drawImage(p.thumb, 0, 0); return el('button', { type: 'button', title: I.raw(p.file.name), onclick: () => { picked.has(p) ? picked.delete(p) : picked.add(p); exportPanel(); [...document.querySelectorAll('.ticks button')][shelf().indexOf(p)]?.focus({ preventScroll: true }); }, attrs: { 'aria-pressed': picked.has(p), 'aria-label': p.file.name } }, c, icon('check')); }))];
+  const x = $('.ticks')?.scrollLeft; $('#outOpts').replaceChildren(...which, el('h2', { id: 'exportTitle', textContent: "C'est pour quoi ?" }), el('div', { className: 'goals' }, ...goals),
     ...cuts, ...where, T2('Format'), chips(...Object.entries(FORMATS).filter(([k]) => !opt.sheet || ['jpg', 'png', 'pdf'].includes(k)).map(([k, q]) => chip(q.name, opt.type === k, { type: k }))), el('p', { textContent: f.about }),
     ...(f.lossy ? [slider('', { def: ['Qualité', 1, 100, 1, 92], get: () => opt.quality, set: v => { opt.quality = v; opt.goal = null; }, done: exportPanel, redraw: preview })] : []), ...(opt.type === 'virage' ? [] : [signBox(), more]), ...(opt.type === 'jpg' ? [T2('Infos de la photo'), chips(...[['Date et appareil', 'shot'], ['Avec le lieu', 'all'], ['Aucune', '']].map(([t, v]) => btn(t, () => { meta = v; store.set('meta', v); exportPanel(); }, { type: 'button', attrs: { 'aria-pressed': meta === v } })))] : []), el('p', { textContent: opt.type === 'virage' ? "Ce fichier contient la photo d'origine, avec sa date et sa position GPS si elle en a." : opt.type !== 'jpg' ? "La date, l'appareil et la position GPS ne sont pas recopiés dans ce format." : meta === 'all' ? "La position GPS de la photo sera dans le fichier : fais attention avant de le publier." : meta ? "La position GPS n'est jamais recopiée avec ce choix." : "Rien de la photo d'origine ne suit : ni date, ni appareil, ni lieu." }));
-  $('#outOpts').scrollTop = y; ready = null; if (dlg.dataset.state === 'done') exportState('choose'); $('#outGo').textContent = sendAll && visible().length > 1 ? (slim.matches ? tr`Exporter (${visible().length})` : tr`Exporter les ${visible().length} photos`) : slim.matches ? I.t('Exporter') : tr`Exporter en ${f.name}`;
+  $('#outOpts').scrollTop = y; ready = null; if (dlg.dataset.state === 'done') exportState('choose'); if (x) $('.ticks').scrollLeft = x; const n = chosen().length; $('#outGo').disabled = $('#outShare').disabled = !n;
+  $('#outGo').textContent = !n ? I.t('Coche une photo') : n > 1 ? (slim.matches ? tr`Exporter (${n})` : tr`Exporter les ${n} photos`) : slim.matches ? I.t('Exporter') : tr`Exporter en ${f.name}`;
   preview();
 }
 // Aperçu fidèle : même mise en page que le fichier. Le poids vient d'un vrai encodage d'un morceau du centre, à la bonne échelle.
@@ -1733,31 +1738,43 @@ function exportState(state) { // choose, work, done
   dlg.dataset.state = state; go.disabled = state === 'work'; quit.textContent = I.t(state === 'done' ? 'Fermer' : 'Annuler'); quit.hidden = state === 'done'; go.style.setProperty('--done', 0);
   $('#outShare').hidden = state === 'work';
 }
-$('#export').onclick = () => { if (!cur || busy) return; ready = null; if (visible().length < 2) sendAll = false; if (sign.id) L.loadImages([{ t: 'img', id: sign.id }], f => createImageBitmap(f)).then(lost => { if (lost) keepSign({ id: undefined, on: !!sign.text.trim() }); if (dlg.open && !busy) exportPanel(); }); dlg.showModal(); exportState('choose'); exportPanel(); };
+$('#export').onclick = () => { if (!cur || busy) return; ready = null; if (!picked.has(cur) || chosen().length < 2) picked = new Set([cur]); if (sign.id) L.loadImages([{ t: 'img', id: sign.id }], f => createImageBitmap(f)).then(lost => { if (lost) keepSign({ id: undefined, on: !!sign.text.trim() }); if (dlg.open && !busy) exportPanel(); }); dlg.showModal(); exportState('choose'); exportPanel(); };
 quit.onclick = () => { if (busy) { stopExport = true; quit.textContent = I.t('Arrêt…'); } else dlg.close(); };
 dlg.oncancel = ev => { if (busy) { ev.preventDefault(); stopExport = true; } };
 dlg.onclick = ev => { if (ev.target === dlg && !busy) dlg.close(); };
 dlg.onclose = () => { ready = null; paint(); };
 // Chrome sur Android dit pouvoir partager un .virage, puis le refuse : on n'essaie pas.
 // Partager : l'appli du téléphone quand elle existe ; sinon copier, ou Google Drive. Sur PC, le partage de Windows échoue souvent.
-const canSend = () => { try { return !(android && opt.type === 'virage') && !!navigator.canShare?.({ files: ready }); } catch { return false; } };
-async function send() { try { await navigator.share({ files: ready }); toast('Partagé.'); return true; } catch (err) { if (err.name === 'AbortError') return true; console.warn(err); return false; } }
+const canSend = files => { try { return !(android && opt.type === 'virage') && !!navigator.canShare?.({ files }); } catch { return false; } };
+async function send(files) { try { await navigator.share({ files }); toast('Partagé.'); return true; } catch (err) { if (err.name === 'AbortError') return null; console.warn(err); return false; } }
+// Chrome refuse plus de 10 fichiers ou 50 Mo par partage, sans le dire d'avance : on envoie par paquets. L'iPhone n'a pas cette limite.
+const packs = files => { if (onApple) return [files]; const out = [[]]; let n = 0; for (const f of files) { if (out.at(-1).length && (out.at(-1).length >= 10 || n + f.size > 50 * 2 ** 20)) { out.push([]); n = 0; } out.at(-1).push(f); n += f.size; } return out; };
 $('#outShare').onclick = async () => {
   if (!ready) { await makeFiles(); if (!ready) return; }
-  if (matchMedia('(pointer: coarse)').matches && canSend() && navigator.userActivation?.isActive !== false && await send()) return;
-  const files = ready, close = () => $('#shareDlg').close(), one = files.length === 1 && opt.type !== 'virage';
-  $('#shareBody').replaceChildren(tools(
-    ...(one && navigator.clipboard?.write && self.ClipboardItem ? [['copy', "Copier l'image", async () => { try { await navigator.clipboard.write([new ClipboardItem({ 'image/png': opt.type === 'png' ? files[0] : renderFile(engine, toSign(cur), { ...opt, cut: null, type: 'png' }) })]); close(); toast('Image copiée. Colle-la dans Discord, WhatsApp, un mail…'); } catch (err) { console.warn(err); toast('Le navigateur refuse la copie. Utilise « Enregistrer ».'); } }]] : []),
-    ['drive', 'Google Drive', async () => { window.open('https://drive.google.com/drive/my-drive', '_blank', 'noopener'); await save(files); close(); toast(matchMedia('(pointer: coarse)').matches ? "Enregistré dans tes téléchargements. Dans Drive, touche +, Importer, puis choisis ce fichier." : "Photo enregistrée. Glisse-la dans l'onglet Google Drive qui vient de s'ouvrir."); }],
-    ...(canSend() ? [['send', 'Une autre appli', async () => { if (await send()) close(); else toast("Cet appareil n'a pas voulu partager. Copie l'image ou enregistre-la."); }]] : []),
-    ['save', 'Enregistrer', async () => { await save(files); close(); toast('Enregistré dans tes téléchargements.'); }])); $('#shareDlg').showModal();
+  const files = ready, touch = matchMedia('(pointer: coarse)').matches, many = files.length > 1, close = () => $('#shareDlg').close(), one = !many && opt.type !== 'virage' && (opt.type === 'png' || chosen()[0] === cur);
+  if (touch && !many && canSend(files) && navigator.userActivation?.isActive !== false && await send(files) !== false) return;
+  const groups = packs(files); let k = 0, box = null; const off = navigator.onLine ? {} : { off: true, title: 'Il faut une connexion' }, single = () => (many ? (box ??= zip(files, (rename([new File([], 'x.zip')])[0].name.replace(/^x\.zip$/, 'photos-virage.zip')))) : files[0]);
+  const guard = f => async () => { try { await f(); } catch (err) { console.warn(err); toast(err.message); } };
+  // Un site où déposer les photos : on explique avant, parce que son onglet passe devant.
+  const site = (name, url, text, get) => guard(async () => { if (!await ask(name, text, 'Continuer')) return; window.open(url, '_blank', 'noopener'); await save([].concat(await get())); close(); });
+  const got = many ? tr`Un onglet s'ouvre, et tes ${files.length} photos arrivent dans tes téléchargements.` : I.t("Un onglet s'ouvre, et ta photo arrive dans tes téléchargements."), drop = I.t(touch ? 'Dans le site, touche le bouton pour ajouter des fichiers et choisis-les dans tes téléchargements.' : 'Glisse-les dans la page.');
+  const body = () => { const g = groups[k], from = groups.slice(0, k).reduce((n, q) => n + q.length, 1), app = canSend(g) ? [['send', groups.length > 1 ? tr`Une appli : ${from} à ${from + g.length - 1}` : 'Une autre appli', async () => { const r = await send(g); if (r === false) toast(g.some(f => f.size > 50 * 2 ** 20) ? 'Trop lourd pour ce partage. Choisis une taille plus petite, ou enregistre.' : "Cet appareil n'a pas voulu partager. Copie l'image ou enregistre-la."); else if (r) { if (++k < groups.length) body(); else close(); } }]] : [];
+    $('#shareBody').replaceChildren(...(many ? [el('p', { textContent: tr`${files.length} photos, ${weight(files)}` })] : []), tools(...(touch ? app : []),
+      ...(one && navigator.clipboard?.write && self.ClipboardItem ? [['copy', "Copier l'image", async () => { try { await navigator.clipboard.write([new ClipboardItem({ 'image/png': opt.type === 'png' ? files[0] : renderFile(engine, toSign(cur), { ...opt, cut: null, type: 'png' }) })]); close(); toast('Image copiée. Colle-la dans Discord, WhatsApp, un mail…'); } catch (err) { console.warn(err); toast('Le navigateur refuse la copie. Utilise « Enregistrer ».'); } }]] : []),
+      ['cloud', 'SwissTransfer', site('SwissTransfer', 'https://www.swisstransfer.com/', (many ? tr`Un onglet s'ouvre, et tes ${files.length} photos arrivent dans tes téléchargements, dans un seul fichier .zip.` : got) + ' ' + I.t(touch ? 'Dans le site, ajoute ce fichier depuis tes téléchargements : tu auras un lien à envoyer.' : 'Glisse ce fichier dans la page : tu auras un lien à envoyer.'), single), off],
+      ['folder', 'Dropbox', site('Dropbox', 'https://www.dropbox.com/home', got + ' ' + drop, () => files), off],
+      ['drive', 'Google Drive', site('Google Drive', 'https://drive.google.com/drive/my-drive', got + ' ' + drop, () => files), off],
+      ...(touch ? [] : app),
+      ...(many ? [['merge', 'Un seul .zip', guard(async () => { await save([await single()]); close(); toast('Enregistré dans tes téléchargements.'); })]] : []),
+      ['save', many ? 'Séparées' : 'Enregistrer', async () => { await save(files); close(); toast('Enregistré dans tes téléchargements.'); }]), ...(app.length && groups.length > 1 ? [el('p', { className: 'hint', textContent: 'Le téléphone prend 10 photos à la fois. Touche une fois par paquet.' })] : [])); };
+  body(); if (!$('#shareDlg').open) $('#shareDlg').showModal();
 };
 // Un seul clic : le fichier se fabrique puis s'enregistre. Le bouton dit ensuite ce qui s'est passé et ferme la fenêtre.
 go.onclick = async () => {
   if (dlg.dataset.state === 'done') return dlg.close();
   let spot = null; // la fenêtre du système doit s'ouvrir dans la foulée du clic, donc avant de fabriquer le fichier
   if (dest === 'pick' && self.showSaveFilePicker) try {
-    const many = (sendAll && visible().length > 1) || (opt.cut && opt.type !== 'pdf'), k = opt.type, name = (outName ? rename([new File([], 'x.' + k)])[0].name.replace(/\.\w+$/, '') : cur.file.name.replace(/\.[^.]*$/, '') + (k === 'virage' ? '' : '-virage')) + '.' + k;
+    const list = chosen(), many = list.length > 1 || (opt.cut && opt.type !== 'pdf'), k = opt.type, name = (outName ? rename([new File([], 'x.' + k)])[0].name.replace(/\.\w+$/, '') : list[0].file.name.replace(/\.[^.]*$/, '') + (k === 'virage' ? '' : '-virage')) + '.' + k;
     if (!many) spot = await showSaveFilePicker({ suggestedName: name }); else if (self.showDirectoryPicker) spot = await showDirectoryPicker({ mode: 'readwrite' });
   } catch (err) { if (err.name === 'AbortError') return; console.warn(err); }
   if (!ready) await makeFiles(); if (!ready) { if (spot?.kind === 'file') spot.remove?.().catch(() => {}); return; }
@@ -1770,14 +1787,14 @@ go.onclick = async () => {
 };
 const weight = files => bytes(files.reduce((n, f) => n + f.size, 0));
 async function makeFiles() {
-  const list = sendAll && visible().length ? visible() : [cur], done = [], errors = []; let stopped = false;
+  const list = chosen(), away = list.length > 1 || list[0] !== cur; if (!list.length) return; const done = [], errors = []; let stopped = false;
   busy = true; stopExport = false; loadId++; exportState('work');
   try {
     for (const [i, p] of list.entries()) {
       const tick = f => { if (stopExport) { stopped = true; throw new Error('arrêt'); } const all = (i + f) / list.length; go.style.setProperty('--done', all); go.textContent = list.length > 1 ? tr`Photo ${i + 1} sur ${list.length}` : `${Math.round(all * 100)} %`; };
-      try { tick(0); if (list.length > 1 && opt.type !== 'virage') await loadInEngine(p); await washColors(p.e); done.push(...[].concat(await renderFile(engine, opt.type === 'virage' ? p : toSign(p), { ...opt, meta }, tick))); } catch (err) { if (stopped) break; console.warn(err); errors.push(err.message); }
+      try { tick(0); if (away && opt.type !== 'virage') await loadInEngine(p); await washColors(p.e); done.push(...[].concat(await renderFile(engine, opt.type === 'virage' ? p : toSign(p), { ...opt, meta }, tick))); } catch (err) { if (stopped) break; console.warn(err); errors.push(err.message); }
     }
-    if (list.length > 1) await loadInEngine(cur);
+    if (away) await loadInEngine(cur);
   } catch (err) { errors.push(err.message); }
   busy = false; paint();
   if (errors.length) toast(errors.length > 1 ? tr`${errors.length} photos en échec. ${I.t(errors[0])}` : errors[0]);
@@ -2022,7 +2039,7 @@ const WORDS = [
   ['enlever retirer supprimer effacer gommer objet personne gens passant fil poubelle bouton remove delete erase object people wire', ['Effacer un objet', 'Effacer le sujet']], ['detourer decouper fond transparent png cutout cut out transparent background', ['Isoler le sujet', 'Image détourée']],
   ['yeux rouges flash oeil red eye eyes pupil', ['Yeux rouges']], ['pipette teinte precise vetement changer couleur point color', ['Prendre une couleur']], ['droit penche tordu horizon incline tilted straight level', ['Horizon', 'Redresser']], ['couper recadrer taille format carre rogner crop square trim resize', ['Recadrer', 'Cadrage auto']], ['tourner pivoter rotation retourner miroir rotate flip mirror', ['Recadrer', 'Tourner', 'Miroir']],
   ['ecrire titre legende mot write title caption word', ['Ajouter un texte', 'Texte derrière']], ['collage plusieurs photos mosaique assembler combine several photos', ['Faire un montage']], ['passant touriste foule gens tourist crowd remove people median', ['Enlever les passants']], ['hdr bracketing exposition contre jour exposure', ['Ciel et ombres (HDR)']], ['macro focus stacking nettete sharp', ['Tout net']], ['nuit rafale bruit night burst noise', ['Moins de bruit']], ['etoile feu artifice phare star trail fireworks', ['Traînées de lumière', 'Pose longue']], ['filigrane signature logo copyright watermark', ['Exporter']], ['diaporama slideshow musique music chanson song video film animer bouger reel tiktok mouvement 3d parallaxe parallax animate move', ['Faire une vidéo']], ['instagram grille carrousel decouper split', ['Exporter']], ['coller deux trois bulles polaroid pile grille grid stack', ['Faire un montage']], ['deplacer bouger decaler decoller morceau selection move shift', ['Déplacer un morceau de la photo']], ['autocollant sticker contour blanc whatsapp', ['Autocollant', 'Isoler le sujet']], ['neige pluie etoiles meteo snow rain weather', ['Neige', 'Pluie', 'Étoiles']], ['hasard idee inspiration random idea', ['Surprends-moi']], ['brouillard brume voile fog haze mist', ['Correction du voile']],
-  ['ancienne vieille photo restaurer coloriser old restore', ['Coloriser']], ['grande agrandir resolution enlarge upscale bigger', ['Agrandir ×2']], ['petit leger poids compresser reduire enregistrer telecharger partager compress smaller save download share', ['Exporter']], ['logo image calque superposer overlay layer', ['Ajouter une image']],
+  ['ancienne vieille photo restaurer coloriser old restore', ['Coloriser']], ['grande agrandir resolution enlarge upscale bigger', ['Agrandir ×2']], ['petit leger poids compresser reduire enregistrer telecharger partager compress smaller save download compress smaller save download share plusieurs photos lien zip swisstransfer dropbox drive send several link', ['Exporter']], ['logo image calque superposer overlay layer', ['Ajouter une image']],
   ['style filtre ambiance preset filter mood look', ['Styles', 'Surprends-moi']], ['revenir arriere erreur back mistake', ['Annuler']], ['peindre dessiner colorier crayon draw paint', ['Pinceau']], ['entourer zone partie selection select area', ['Lasso']], ['police fonte font', ['Ajouter une police', 'Ajouter un texte']],
 ];
 const simple = s => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9×]+/g, ' ').trim(), SMALL = new Set('je j le la les l un une des de du d a au aux ma mon mes ce cette ca est c et en sur dans pour plus trop tres faire fais mettre mets veux voudrais photo photos image images the to of is it my an i want make on in too very'.split(' '));
