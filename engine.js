@@ -62,6 +62,8 @@ vec3 A(vec2 q, float r){ return A4(q,r).rgb; }
 float Y(vec2 q, float r){ return dot(A(q,r),W); }
 float hash(vec2 q){ uvec2 k = uvec2(ivec2(floor(q)))*uvec2(1597334673u,3812015801u); return float((k.x^k.y)*1597334673u)/4294967295.; }
 float noise(vec2 q){ vec2 i = floor(q), f = q-i; f = f*f*(3.-2.*f); return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y)-.5; }
+// Aplats : on arrondit la lumière, jamais rouge, vert et bleu séparément (un fond sombre virait au vert ou au bordeaux). Pas plus serrés dans les ombres, bords un peu fondus.
+float flat_(float v, float n){ float q = sqrt(v)*n; q = (floor(q)+smoothstep(.4,.6,fract(q)))/n; return q*q; }
 float edges(vec2 q, float r){ float t = r*.7; return length(vec2(Y(q-r,t)-Y(q+r,t),Y(q+vec2(r,-r),t)-Y(q+vec2(-r,r),t))); }
 void main(){
   vec4 here = texelFetch(uHere,ivec2(gl_FragCoord.xy),0); vec2 p = gl_FragCoord.xy; if(uFlip>0.) p.y = uFlip-p.y; vec2 cuv = (uToCrop*vec3(p+uOrigin,1.)).xy; o = here;
@@ -74,9 +76,9 @@ void main(){
     if(uArt==4){ float h = floor(cp.y/(cell*1.6)); vec2 q = cp; if(hash(vec2(h,1.))>.62 && hash(vec2(floor(cp.y/(cell*7.)),3.))>.45) q.x += (hash(vec2(h,7.))-.5)*.22*uCropPx.x; float d = side*(.004+.02*size); t = A4(q,1.); a = vec3(A(q+vec2(d,0),1.).r,t.g,A(q-vec2(d,0),1.).b); }
     if(uArt==5){ vec2 q = cp; q.x += (sin(cp.y/side*9.)*.0015+noise(vec2(cp.y/side*260.,3.))*.05*smoothstep(.85,1.,cuv.y))*uCropPx.x; float d = side*.005; t = A4(q,d*.4); a = vec3(A(q+vec2(d,0),d*.6).r,t.g,A(q-vec2(d,0),d*.6).b); y = dot(a,W); a = mix(vec3(y),a,1.2)*(.92+.08*sin(cp.y/side*1400.))+vec3(.03,.01,.04)+(hash(cp/side*700.)-.5)*.07; }
     if(uArt==6||uArt==7){ float C = cell*.55, w = length(uToCrop[0].xy*uCropPx)/C*.7+.03; vec2 g = mat2(.7071,.7071,-.7071,.7071)*cp/C; float d = length(fract(g)-.5);
-      if(uArt==6){ vec3 q = floor(a*4.+.5)/4.; q = clamp(mix(vec3(dot(q,W)),q,1.6),0.,1.); float r = sqrt(clamp(1.-y*1.15,0.,1.))*.62; a = mix(mix(q,vec3(1.),.3*smoothstep(.55,.95,y)),q*.45,1.-smoothstep(r-w,r+w,d)); a = mix(a,vec3(.05),smoothstep(.12,.3,edges(cp,max(side*.0018,1.)))); }
+      if(uArt==6){ vec3 q = A(cp,side*.0012); float v = max(max(q.r,q.g),max(q.b,.004)); q *= flat_(v,5.)/v; q = clamp(mix(vec3(dot(q,W)),q,1.6),0.,1.); float r = sqrt(clamp(1.-y*1.15,0.,1.))*.62; a = mix(mix(q,vec3(1.),.3*smoothstep(.55,.95,y)),q*.45,1.-smoothstep(r-w,r+w,d)); a = mix(a,vec3(.05),smoothstep(.12,.3,edges(cp,max(side*.0018,1.)))); }
       else { float r = sqrt(clamp(1.-y,0.,1.))*.76; a = mix(vec3(.95,.93,.87),vec3(.1,.1,.11),1.-smoothstep(r-w,r+w,d)); } }
-    if(uArt==8){ vec3 q = A(cp,side*.0025); float n = floor(mix(7.,2.,size)), l = dot(q,W), s = mix(.07,.96,floor(l*n+.5)/n); a = clamp(mix(vec3(s),q*s/max(l,.02),1.35),0.,1.); }
+    if(uArt==8){ vec3 q = A(cp,side*.0025); float n = floor(mix(7.,2.,size)), l = dot(q,W), s = mix(.02,.96,flat_(l,n)); a = clamp(mix(vec3(s),q*s/max(l,.02),1.35),0.,1.); }
     if(uArt==9){ float r = max(side*mix(.0008,.0035,size),1.), e = smoothstep(.05,.3,edges(cp,r)+.7*edges(cp,r*2.2)), h = sin((cp.x+cp.y)/side*520.)*.5+.5, h2 = sin((cp.x-cp.y)/side*520.)*.5+.5; float ink = max(e,max(smoothstep(.5,.15,y)*h*.55,smoothstep(.28,.05,y)*h2*.6)); a = vec3(.97,.96,.93)*(1.-ink*.88)+noise(cp/side*900.)*.1*ink; }
     if(uArt==10){ float r = max(side*mix(.001,.005,size),1.); vec3 q = A(cp,r); q /= max(max(q.r,max(q.g,q.b)),.08); q = mix(vec3(dot(q,W)),q,1.9); a = clamp(q*(smoothstep(.05,.35,edges(cp,r))+.45*smoothstep(.05,.5,edges(cp,r*3.)))+a*.06,0.,1.); }
     if(uArt==11){ float s = clamp(y*1.08-.02,0.,1.)*4.; a = s<1. ? mix(vec3(.03,.0,.2),vec3(.35,.0,.6),s) : s<2. ? mix(vec3(.35,.0,.6),vec3(.93,.2,.3),s-1.) : s<3. ? mix(vec3(.93,.2,.3),vec3(1.,.72,.1),s-2.) : mix(vec3(1.,.72,.1),vec3(1.,1.,.88),s-3.); }
