@@ -361,7 +361,7 @@ const ICONS = {
   rotL: 'M4 5v5h5M4.600 10a8 8 0 1 1-.4 4.500', rotR: 'M20 5v5h-5M19.400 10a8 8 0 1 0 .4 4.500', splitH: 'M3 12h18M6 4v5M18 4v5M6 4h12M6 15h12v5H6zM10 9V9', half: 'M7 7.500A7 7 0 0 1 19 12M19 7.500V12h-4.500M17 16.500A7 7 0 0 1 5 12M5 16.500V12h4.500', flipH: 'M12 3v18M9 7v10H3.500zM15 7v10h5.500z', flipV: 'M3 12h18M7 9h10V3.500zM7 15h10v5.500z',
   bucket: 'M5 11.500 12.500 4l7 7-7.500 7.500a2 2 0 0 1-2.800 0L5 14.300a2 2 0 0 1 0-2.800M9 3.500l3.500 3.500M20.500 15c1 1.500 1.500 2.300 1.500 3.200a1.500 1.500 0 0 1-3 0c0-.9.500-1.700 1.500-3.200', wand: 'M4 20 14 10M17 4v4M15 6h4M20 12v3M18.500 13.500h3M9 4v3M7.500 5.500h3', grad: 'M4 4h16v16H4zM8 4v16M12 4v16M12 8h8M12 12h8M12 16h8', circle: 'M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6', invert: 'M12 4a8 8 0 1 0 0 16zM12 4a8 8 0 0 1 0 16', whole: 'M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5', drop: 'm5 19 1-4 8-8 3 3-8 8zM13 5.500l1-1a2 2 0 0 1 3 0l2.500 2.500a2 2 0 0 1 0 3l-1 1',
   lock: 'M6 11h12v9H6zM8.500 11V8a3.500 3.500 0 0 1 7 0v3', unlock: 'M6 11h12v9H6zM8.500 11V8a3.500 3.500 0 0 1 6.800-1', grip: 'M9 6h.1M15 6h.1M9 12h.1M15 12h.1M9 18h.1M15 18h.1', alL: 'M4 4v16M8 8h12M8 16h7', alC: 'M12 4v16M6 8h12M8 16h8', alR: 'M20 4v16M4 8h12M9 16h7', alT: 'M4 4h16M8 8v12M16 8v7', alM: 'M4 12h16M8 6v12M16 8v8', alB: 'M4 20h16M8 4v12M16 9v7', behind: 'M9 9h11v11H9zM4 15V4h11M4 4', star: 'm12 3.500 2.600 5.400 5.900.8-4.300 4.100 1.100 5.900L12 16.800l-5.300 2.900 1.100-5.900L3.500 9.700l5.900-.8z', drive: 'M8.500 4h7l6 10.500-3.500 6H6l-3.500-6zM8.500 4 14.500 14.500H21M9.500 14.500H21.500M15.500 4 6 20.500', send: 'M21 3 3 10.500l7 3.500 3.500 7z', big: 'M4 9V4h5M20 15v5h-5M4 4l6 6M20 20l-6-6', montage: 'M4 4h9v9H4zM15 4h5v5h-5zM15 11h5v9h-5zM4 15h9v5H4z', level: 'M3 12h18M7 12a5 5 0 0 1 10 0M12 4v3', bold: 'M7 4h6a4 4 0 0 1 0 8H7zM7 12h7a4 4 0 0 1 0 8H7z', ital: 'M10 4h8M6 20h8M14 4l-4 16', build: 'M5 21V8l7-5 7 5v13M9 21v-5h6v5M9 11h.1M15 11h.1', turn: 'M19 5v5h-5M18.5 10a7.5 7.5 0 1 0 .8 5',
-  layers: 'm12 3 9 5-9 5-9-5zM3.500 12.500 12 17l8.500-4.500M3.500 16.500 12 21l8.500-4.500', all: 'M4 7h9M17 7h3M15 5v4M4 17h3M11 17h9M9 15v4M4 12h16', prefs: 'M4 4h16v16H4zM4 9h16M10 9v11', plus: 'M12 5v14M5 12h14', up: 'm6 14 6-6 6 6', down: 'm6 10 6 6 6-6', trash: 'M5 7h14M9 7V4h6v3M7 7l1 13h8l1-13', copy: 'M8 8h12v12H8zM16 8V4H4v12h4', type: 'M5 6V4h14v2M12 4v16M9 20h6', image: 'M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M15.500 8.500h.1', shape: 'M4 4h10v10H4zM15 10a5 5 0 1 1-5 5',
+  camera: 'M4 8h3l2-3h6l2 3h3v11H4zM15.500 13a3.500 3.500 0 1 1-7 0 3.500 3.500 0 0 1 7 0', layers: 'm12 3 9 5-9 5-9-5zM3.500 12.500 12 17l8.500-4.500M3.500 16.500 12 21l8.500-4.500', all: 'M4 7h9M17 7h3M15 5v4M4 17h3M11 17h9M9 15v4M4 12h16', prefs: 'M4 4h16v16H4zM4 9h16M10 9v11', plus: 'M12 5v14M5 12h14', up: 'm6 14 6-6 6 6', down: 'm6 10 6 6 6-6', trash: 'M5 7h14M9 7V4h6v3M7 7l1 13h8l1-13', copy: 'M8 8h12v12H8zM16 8V4H4v12h4', type: 'M5 6V4h14v2M12 4v16M9 20h6', image: 'M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M15.500 8.500h.1', shape: 'M4 4h10v10H4zM15 10a5 5 0 1 1-5 5',
   check: 'm5 12.500 4.500 4.500L19 7.500', folder: 'M3.500 18.500V6h6l2 2.500h9v10z', merge: 'M5 4v4l7 5 7-5V4M12 13v7M9 17l3 3 3-3', pen: 'm4 20 1-4L16 5l3 3L8 19zM14 7l3 3', share: 'M12 15V3.500M8 7l4-4 4 4M5 12v8.500h14V12',
   keys: 'M3 6.500h18v11H3zM6.500 10h.1M10 10h.1M13.500 10h.1M17 10h.1M7.500 14h9',
   help: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M9.500 9.500a2.500 2.500 0 1 1 3.500 2.300c-.7.300-1 .8-1 1.700M12 16.700v.1',
@@ -1562,6 +1562,7 @@ const GOALS = { // nom, forme de l'icône, réglages
 const PLAIN = { type: 'jpg', quality: 92, size: 0, up: 0, frame: 0, margin: 0, color: '#ffffff', maxMb: 0, cut: null, sheet: false };
 const sign = { on: false, text: '', f: 'Moderne', c: '#ffffff', at: 8, s: 5, o: 80, ...store.get('sign', {}) }, keepSign = q => { Object.assign(sign, q); store.set('sign', sign); }; // gardée d'un export à l'autre
 let meta = store.get('meta', 'shot'); // infos recopiées : '' aucune, 'shot' date et appareil, 'all' avec le lieu
+let dest = store.get('dest', ''); // où enregistrer : '' téléchargements, 'pick' demander à chaque fois (dossier, Google Drive…)
 let outName = ''; // nom choisi pour les fichiers exportés ; vide : celui de la photo
 const rename = l => { const n = outName.replace(/[\\/:*?"<>|\x00-\x1f]/g, '').trim().slice(0, 80); return n ? l.map((f, i) => new File([f], n + (l.length > 1 ? '-' + String(i + 1).padStart(2, '0') : '') + /\.\w+$/.exec(f.name)[0], { type: f.type })) : l; };
 const toSign = p => ({ ...p, e: L.signed(p.e, sign, engine.size) });
@@ -1580,6 +1581,7 @@ function exportPanel() {
   const set = o => { opt = { ...opt, goal: null, ...o }; exportPanel(); }, chip = (t, on, o) => btn(t, () => set(o), { type: 'button', attrs: { 'aria-pressed': on } }), chips = (...k) => el('div', { className: 'chips' }, ...k), T2 = t => el('h2', { textContent: t }), f = FORMATS[opt.type];
   const goals = Object.entries(GOALS).map(([k, [n, [w, h], o]]) => el('button', { type: 'button', onclick: () => set({ ...PLAIN, color: opt.color, goal: k, ...o }), attrs: { 'aria-pressed': opt.goal === k } }, el('i', { className: o.frame ? '' : 'full', attrs: { style: `width:${w}px;height:${h}px` } }), n));
   goals.push(el('button', { type: 'button', onclick: () => { dlg.close(); openFilm(); } }, icon('film'), 'Vidéo'));
+  const where = self.showSaveFilePicker || (matchMedia('(pointer: coarse)').matches && navigator.canShare) ? [T2('Enregistrer où ?'), chips(...[['Téléchargements', ''], ['Google Drive ou un dossier', 'pick']].map(([t, v]) => btn(t, () => { dest = v; store.set('dest', v); exportPanel(); }, { type: 'button', attrs: { 'aria-pressed': dest === v } })))] : [];
   const text = (label, get, put, hold) => el('label', {}, label, el('input', { type: 'text', inputMode: 'decimal', value: get() || '', placeholder: hold, onchange: ev => put(Math.max(0, parseFloat(ev.target.value.replace(',', '.')) || 0)) }));
   const cuts = opt.sheet ? [el('p', { textContent: "Huit photos de 35 × 45 mm sur une feuille 10 × 15. Pour un papier officiel, l'administration peut exiger une photo faite par un professionnel ou une cabine agréés." })] : !opt.cut || ['tif', 'pdf'].includes(opt.type) ? [] : [T2('Découpe'), chips(...[['3 × 1', { x: 3, y: 1 }], ['3 × 2', { x: 3, y: 2 }], ['3 × 3', { x: 3, y: 3 }], ...[2, 3, 4, 5].map(n => [tr`Carrousel de ${n}`, { x: n, y: 1, row: 1 }])].map(([t, v]) => chip(t, JSON.stringify(opt.cut) === JSON.stringify(v), { cut: v, goal: 'grid' }))), el('p', { textContent: opt.cut.row ? 'Les images se suivent de gauche à droite : publie-les dans cet ordre, en un seul post.' : 'Publie le numéro 1 en premier : ton profil se remplit depuis le bas à droite.' })];
   const more = el('details', { open: moreOpen, ontoggle: ev => { moreOpen = ev.target.open; } }, el('summary', { textContent: 'Plus de réglages' }),
@@ -1592,9 +1594,9 @@ function exportPanel() {
   const y = $('#outOpts').scrollTop;
   $('#outOpts').replaceChildren(el('h2', { id: 'exportTitle', textContent: "C'est pour quoi ?" }), el('div', { className: 'goals' }, ...goals),
     ...(visible().length > 1 ? [T2('Photos'), chips(...[['Celle-ci', false], [least ? tr`Les ${visible().length} affichées` : tr`Les ${photos.length} ouvertes`, true]].map(([t, v]) => btn(t, () => { sendAll = v; exportPanel(); }, { type: 'button', attrs: { 'aria-pressed': sendAll === v } })))] : []),
-    ...cuts, T2('Format'), chips(...Object.entries(FORMATS).filter(([k]) => !opt.sheet || ['jpg', 'png', 'pdf'].includes(k)).map(([k, q]) => chip(q.name, opt.type === k, { type: k }))), el('p', { textContent: f.about }),
+    ...cuts, ...where, T2('Format'), chips(...Object.entries(FORMATS).filter(([k]) => !opt.sheet || ['jpg', 'png', 'pdf'].includes(k)).map(([k, q]) => chip(q.name, opt.type === k, { type: k }))), el('p', { textContent: f.about }),
     ...(f.lossy ? [slider('', { def: ['Qualité', 1, 100, 1, 92], get: () => opt.quality, set: v => { opt.quality = v; opt.goal = null; }, done: exportPanel, redraw: preview })] : []), ...(opt.type === 'virage' ? [] : [signBox(), more]), ...(opt.type === 'jpg' ? [T2('Infos de la photo'), chips(...[['Date et appareil', 'shot'], ['Avec le lieu', 'all'], ['Aucune', '']].map(([t, v]) => btn(t, () => { meta = v; store.set('meta', v); exportPanel(); }, { type: 'button', attrs: { 'aria-pressed': meta === v } })))] : []), el('p', { textContent: opt.type === 'virage' ? "Ce fichier contient la photo d'origine, avec sa date et sa position GPS si elle en a." : opt.type !== 'jpg' ? "La date, l'appareil et la position GPS ne sont pas recopiés dans ce format." : meta === 'all' ? "La position GPS de la photo sera dans le fichier : fais attention avant de le publier." : meta ? "La position GPS n'est jamais recopiée avec ce choix." : "Rien de la photo d'origine ne suit : ni date, ni appareil, ni lieu." }));
-  $('#outOpts').scrollTop = y; ready = null; if (dlg.dataset.state === 'done') exportState('choose'); $('#outGo').textContent = sendAll && visible().length > 1 ? tr`Exporter les ${visible().length} photos` : tr`Exporter en ${f.name}`;
+  $('#outOpts').scrollTop = y; ready = null; if (dlg.dataset.state === 'done') exportState('choose'); $('#outGo').textContent = sendAll && visible().length > 1 ? (slim.matches ? tr`Exporter (${visible().length})` : tr`Exporter les ${visible().length} photos`) : slim.matches ? I.t('Exporter') : tr`Exporter en ${f.name}`;
   preview();
 }
 // Aperçu fidèle : même mise en page que le fichier. Le poids vient d'un vrai encodage d'un morceau du centre, à la bonne échelle.
@@ -1602,7 +1604,7 @@ function preview() {
   if (ready) { ready = null; exportState('choose'); return exportPanel(); } // un réglage a changé après l'export
   const [w, h] = M.cropSize(cur.e.crop, ...engine.size), A = layout(w, h, opt), k = Math.min(1, 640 / Math.max(A.TW, A.TH)), c = $('#outView'), x = c.getContext('2d'), img = pic(probe(cur.e, 640));
   c.width = Math.max(1, Math.round(A.TW * k)); c.height = Math.max(1, Math.round(A.TH * k)); x.fillStyle = opt.color; if (A.TW !== A.W || A.TH !== A.H) x.fillRect(0, 0, c.width, c.height); x.drawImage(img, A.x * k, A.y * k, A.W * k, A.H * k); L.stamp(x, toSign(cur).e, engine, A.W * k, A.H * k, A.x * k, A.y * k);
-  if (opt.sheet) { weigh++; const k = sheet(c, 640 / 3543); c.width = k.width; c.height = k.height; x.drawImage(k, 0, 0); return $('#outInfo').replaceChildren(el('b', { textContent: '10 × 15 cm, 8 photos' }), I.t('Imprime sans marge, en taille réelle, pas « ajusté à la page ».')); }
+  if (opt.sheet) { weigh++; const k = sheet(c, 640 / 3543); c.width = k.width; c.height = k.height; x.drawImage(k, 0, 0); return $('#outInfo').replaceChildren(el('b', { textContent: '10 × 15 cm' }), I.t('Imprime sans marge, en taille réelle, pas « ajusté à la page ».')); }
   if (opt.cut && opt.type !== 'pdf') { x.fillStyle = '#fff'; for (let i = 1; i < opt.cut.x; i++) x.fillRect(Math.round(c.width * i / opt.cut.x) - 1, 0, 3, c.height); for (let i = 1; i < opt.cut.y; i++) x.fillRect(0, Math.round(c.height * i / opt.cut.y) - 1, c.width, 3); }
   const say = t => $('#outInfo').replaceChildren(el('b', { textContent: t }), tr`${A.TW} × ${A.TH} px`), id = ++weigh, px = A.TW * A.TH;
   if (opt.type === 'virage') return say(tr`Environ ${bytes(cur.file.size)}`);
@@ -1641,9 +1643,17 @@ $('#outShare').onclick = async () => {
 // Un seul clic : le fichier se fabrique puis s'enregistre. Le bouton dit ensuite ce qui s'est passé et ferme la fenêtre.
 go.onclick = async () => {
   if (dlg.dataset.state === 'done') return dlg.close();
-  if (!ready) await makeFiles(); if (!ready) return;
-  const files = ready; await save(files); if (ready !== files) return;
-  exportState('done'); go.replaceChildren(icon('check'), I.t('Terminé')); const told = files.length > 1 ? tr`${files.length} photos enregistrées` : 'Photo enregistrée'; toast(files.length > 1 ? tr`${files.length} photos enregistrées dans tes téléchargements.` : 'Photo enregistrée dans tes téléchargements.');
+  let spot = null; // la fenêtre du système doit s'ouvrir dans la foulée du clic, donc avant de fabriquer le fichier
+  if (dest === 'pick' && self.showSaveFilePicker) try {
+    const many = (sendAll && visible().length > 1) || (opt.cut && opt.type !== 'pdf'), k = opt.type, name = (outName ? rename([new File([], 'x.' + k)])[0].name.replace(/\.\w+$/, '') : cur.file.name.replace(/\.[^.]*$/, '') + (k === 'virage' ? '' : '-virage')) + '.' + k;
+    if (!many) spot = await showSaveFilePicker({ suggestedName: name }); else if (self.showDirectoryPicker) spot = await showDirectoryPicker({ mode: 'readwrite' });
+  } catch (err) { if (err.name === 'AbortError') return; console.warn(err); }
+  if (!ready) await makeFiles(); if (!ready) { if (spot?.kind === 'file') spot.remove?.().catch(() => {}); return; }
+  if (dest === 'pick' && !spot && canSend()) { $('#outShare').click(); return; } // iPhone : « Enregistrer dans Fichiers » et Drive sont dans le menu Partager
+  const files = ready; let put = false;
+  if (spot) try { for (const f of files) { const h = spot.kind === 'file' ? spot : await spot.getFileHandle(f.name, { create: true }), w = await h.createWritable(); await w.write(f); await w.close(); } put = true; } catch (err) { console.warn(err); toast("Impossible d'écrire à cet endroit. Je l'enregistre dans tes téléchargements."); }
+  if (!put) await save(files); if (ready !== files) return;
+  exportState('done'); go.replaceChildren(icon('check'), I.t('Terminé')); const told = files.length > 1 ? tr`${files.length} photos enregistrées` : 'Photo enregistrée'; toast(put ? "Enregistré à l'endroit choisi." : files.length > 1 ? tr`${files.length} photos enregistrées dans tes téléchargements.` : 'Photo enregistrée dans tes téléchargements.');
   $('#outInfo').replaceChildren(el('b', { textContent: told }), files.length > 1 ? tr`${files.length} photos, ${weight(files)}` : `${files[0].name}, ${weight(files)}`);
 };
 const weight = files => bytes(files.reduce((n, f) => n + f.size, 0));
@@ -1720,11 +1730,23 @@ $('#filmQuit').onclick = () => { if (filming) filming = false; else $('#filmDlg'
 
 // ---------- Commandes générales ----------
 for (const d of document.querySelectorAll('.light')) d.onclick = ev => { if (ev.target === d) d.close(); };
-const pickFiles = () => $('#file').click();
+const android = /Android/.test(navigator.userAgent);
+// Android : sans type précis, Chrome propose seulement appareil photo, caméscope ou fichiers. Un seul type à la fois mène droit à la galerie, ou aux fichiers (avec Drive).
+if (android) for (const id of ['#layerFile', '#modelFile', '#moodFile']) $(id).accept = 'image/*';
+function pickWith(accept, capture) { const i = $('#file'); i.accept = accept; i.toggleAttribute('capture', !!capture); if (capture) i.setAttribute('capture', 'environment'); i.click(); }
+async function pickAny() {
+  if (!self.showOpenFilePicker) return pickWith('application/octet-stream');
+  try { const l = await showOpenFilePicker({ multiple: true }); gotFiles(await Promise.all(l.map(h => h.getFile()))); } catch (err) { if (err.name === 'AbortError') awaiting = false; else { console.warn(err); pickWith('application/octet-stream'); } }
+}
+const PICKS = [['image', 'Galerie', () => pickWith('image/*')], ['camera', 'Prendre une photo', () => pickWith('image/*', true)], ['open', 'Fichiers ou Google Drive', pickAny]];
+function pickFiles() { // ailleurs, la fenêtre du système propose déjà tout
+  if (!android || !$('#spot').showPopover) return pickWith(''); const b = $(cur && !home ? '#open' : '#open2').getBoundingClientRect(); popMenu(PICKS, Math.max(8, b.left), b.width ? b.top + 8 : innerHeight / 2);
+}
 $('#open2').onclick = pickFiles;
 const slim = matchMedia('(max-width: 700px)'); // téléphone : pas la place pour Créer, le thème et la croix, tout est dans ce bouton
-$('#open').onclick = () => (cur && slim.matches && $('#spot').showPopover ? popMenu([['open', 'Ouvrir des photos', pickFiles], ['plus', 'Créer une image', () => openNew('blank')], ['montage', 'Faire un montage', () => openNew('mont')], ['merge', 'Fusionner des photos', () => openNew('merge')], ['film', 'Faire une vidéo', openFilm], ['save', 'Exporter', () => $('#export').click()], ['shut', 'Fermer cette photo', () => closePhoto(cur)]], 0, 0, $('#open')) : pickFiles());
-$('#file').onchange = ev => { const f = [...ev.target.files]; ev.target.value = ''; const go = awaiting; awaiting = false; addFiles(f).then(() => { if (go && visible().length > 1) go === 'merge' ? openNew('merge') : montage(); }); };
+$('#open').onclick = () => (cur && slim.matches && $('#spot').showPopover ? popMenu([...(android ? PICKS : [['open', 'Ouvrir des photos', pickFiles]]), ['plus', 'Créer une image', () => openNew('blank')], ['montage', 'Faire un montage', () => openNew('mont')], ['merge', 'Fusionner des photos', () => openNew('merge')], ['film', 'Faire une vidéo', openFilm], ['save', 'Exporter', () => $('#export').click()], ['shut', 'Fermer cette photo', () => closePhoto(cur)]], 0, 0, $('#open')) : pickFiles());
+$('#file').onchange = ev => { const f = [...ev.target.files]; ev.target.value = ''; gotFiles(f); };
+const gotFiles = f => { const go = awaiting; awaiting = false; addFiles(f).then(() => { if (go && visible().length > 1) go === 'merge' ? openNew('merge') : montage(); }); };
 $('#undo').onclick = () => travel('undo', 'redo');
 $('#redo').onclick = () => travel('redo', 'undo');
 const setBefore = v => { if (cur && before !== v) { before = v; $('#before').setAttribute('aria-pressed', v); paint(); } };
@@ -2029,9 +2051,14 @@ async function shared() { // photos reçues par « Partager », gardées par sw.
 // ---------- Installer l'app ----------
 const shell = window.chrome?.webview, inApp = matchMedia('(display-mode: standalone)').matches || navigator.standalone || !!shell; let installer = null; // installer : la fenêtre du navigateur, quand il en propose une
 addEventListener('beforeinstallprompt', ev => { ev.preventDefault(); installer = ev; });
+async function chromeInstall() { const q = installer; installer = null; q.prompt(); if ((await q.userChoice).outcome === 'accepted') toast("Virage s'installe. Tu le retrouveras avec tes autres applis."); }
 async function install() {
+  if (android) {
+    const how = await ask("Installer Virage", "L'appli complète ouvre tes projets .virage et apparaît dans « Ouvrir avec ». Android te demandera d'autoriser l'installation depuis ton navigateur : c'est normal pour une appli hors du Play Store.", "Télécharger l'appli", false, installer ? el('button', { type: 'button', textContent: 'Plutôt la version Chrome, sans fichier', onclick: ev => { ev.target.closest('dialog').close(); chromeInstall(); } }) : undefined);
+    if (how) { el('a', { href: 'telecharger/Virage-Android.apk', download: '' }).click(); toast("Ouvre le fichier téléchargé pour l'installer."); } return;
+  }
   if (/Windows/.test(navigator.userAgent)) { if (await ask("Installer Virage", "Un petit installateur pour Windows 10 et 11 (1 Mo). Un double-clic sur tes projets .virage les ouvrira ici. Si Windows affiche « Windows a protégé votre ordinateur », clique sur « Informations complémentaires », puis « Exécuter quand même ».", 'Télécharger')) el('a', { href: 'telecharger/Virage-Windows.exe', download: '' }).click(); return; }
-  if (installer) { const q = installer; installer = null; q.prompt(); if ((await q.userChoice).outcome === 'accepted') toast("Virage s'installe. Tu le retrouveras avec tes autres applis."); return; }
+  if (installer) return chromeInstall();
   const ua = navigator.userAgent, apple = /iPhone|iPad/.test(ua) || (/Mac/.test(ua) && navigator.maxTouchPoints > 1);
   await ask("Installer l'app", apple ? "Dans Safari, touche le bouton Partager (le carré avec une flèche), puis « Sur l'écran d'accueil »." : /Firefox/.test(ua) ? "Firefox ne sait pas l'installer sur cet appareil. Ouvre cette page dans Chrome ou Edge, puis recommence." : /Android/.test(ua) ? "Dans le menu ⋮ de Chrome, touche « Installer l'application » ou « Ajouter à l'écran d'accueil »." : /Mac/.test(ua) && !/Chrome/.test(ua) ? 'Dans Safari, menu Fichier, choisis « Ajouter au Dock ».' : "Dans Chrome ou Edge, clique sur l'icône d'installation à droite de la barre d'adresse, ou ouvre le menu et choisis « Installer ». Si tu ne la vois pas, l'app est peut-être déjà installée.", 'Compris');
 }

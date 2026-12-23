@@ -13,6 +13,7 @@ import android.provider.OpenableColumns;
 import android.widget.Toast;
 import androidx.browser.customtabs.CustomTabColorSchemeParams;
 import androidx.browser.customtabs.CustomTabsClient;
+import androidx.browser.customtabs.CustomTabsIntent;
 import androidx.browser.customtabs.CustomTabsService;
 import androidx.browser.customtabs.CustomTabsServiceConnection;
 import androidx.browser.customtabs.CustomTabsSession;
@@ -48,14 +49,16 @@ public class Ouvrir extends Activity {
   private void open(CustomTabsSession session, List<Uri> files) {
     if (isFinishing()) return;
     if (session == null) { plain(); return; }
-    int dark = Color.rgb(0x20, 0x20, 0x20);
-    TrustedWebActivityIntentBuilder b = new TrustedWebActivityIntentBuilder(SITE).setDefaultColorSchemeParams(new CustomTabColorSchemeParams.Builder().setToolbarColor(dark).setNavigationBarColor(dark).build());
+    CustomTabColorSchemeParams dark = bars(Color.rgb(0x2b, 0x2b, 0x2b)), light = bars(Color.rgb(0xf4, 0xf4, 0xf4));
+    TrustedWebActivityIntentBuilder b = new TrustedWebActivityIntentBuilder(SITE).setColorScheme(CustomTabsIntent.COLOR_SCHEME_SYSTEM).setDefaultColorSchemeParams(light).setColorSchemeParams(CustomTabsIntent.COLOR_SCHEME_DARK, dark);
     if (!files.isEmpty()) b.setShareParams(new ShareTarget(SITE + "partage", ShareTarget.METHOD_POST, ShareTarget.ENCODING_TYPE_MULTIPART,
         new ShareTarget.Params(null, null, Collections.singletonList(new ShareTarget.FileFormField("photos", Arrays.asList("image/*", "application/x-virage", "application/octet-stream"))))), new ShareData(null, null, files));
     b.build(session).launchTrustedWebActivity(this);
     getPreferences(MODE_PRIVATE).edit().putBoolean("deja", true).apply();
     finish();
   }
+
+  private static CustomTabColorSchemeParams bars(int c) { return new CustomTabColorSchemeParams.Builder().setToolbarColor(c).setNavigationBarColor(c).build(); }
 
   private void plain() { // aucun navigateur compatible : le site s'ouvre dans une page ordinaire
     try { startActivity(new Intent(Intent.ACTION_VIEW, SITE)); } catch (ActivityNotFoundException e) { say(R.string.navigateur); }
