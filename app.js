@@ -265,7 +265,12 @@ function filmBar() {
 }
 // ---------- Rendu ----------
 let queued = false, histoTimer;
-function paint() { if (!engine) return; marks(); if (!queued) { queued = true; requestAnimationFrame(() => { queued = false; render(); }); } }
+// Fluidité : si la carte graphique ne suit pas pendant un geste, l'image est calculée plus petite (pace), et nette dès que ça s'arrête.
+let pace = 1, cost = 0, asked = 0, streak = false, settle, still = false; // cost : durée de la dernière image ; streak : un geste est en cours ; still : il est fini, il faut l'image nette
+function paint() { if (!engine) return; marks(); const now = performance.now(); streak = !still && now - asked < Math.max(150, cost * 2); asked = now; if (!queued) { queued = true; requestAnimationFrame(next); } }
+function next() { if (poll() === 0) return requestAnimationFrame(next); queued = false; const moving = streak && !still; still = false; render(moving); } // image d'avant pas finie : on attend, sans en empiler d'autres
+function poll() { const t = engine.spent(); if (t > 0) { cost = t; if (t > 28) pace = Math.max(.25, pace * Math.max(.4, Math.sqrt(16 / t))); } return t; }
+function clock() { if (poll() === 0) requestAnimationFrame(clock); } // mesure la carte graphique même quand plus rien n'est demandé
 const frame = () => M.oriented(cur.e.crop, ...engine.size);
 function fitView() {
   const [ow, oh] = frame(), c = cur.e.crop, W = canvas.width, H = canvas.height, pad = (tab === 'crop' ? 28 : 12) * dpr();
@@ -287,16 +292,17 @@ function shown() {
 const toSource = at => M.warp(cur.e, M.apply(M.mul(M.frameToSrc(cur.e.crop, ...engine.size), toFrame()), ...at), ...engine.size);
 // Petite image de la photo avec les réglages e, pour les analyses et les vignettes.
 const probe = (e, max) => { const [w, h] = M.cropSize(e.crop, ...engine.size), s = max / Math.max(w, h); return engine.region(e, Math.max(1, Math.round(w * s)), Math.max(1, Math.round(h * s))); };
-function render() {
+function render(moving) {
   if (!cur || busy || !engine.ready() || engine.lost()) return;
   if (view.fit) fitView();
   const o = { W: canvas.width, H: canvas.height, flip: canvas.height, toFrame: toFrame(), bound: tab === 'crop' ? 1 : 2, showClip: clip }, half = split !== null && !before && tab !== 'crop';
-  engine.draw({ ...o, e: shown(), showZone: before ? -1 : flash >= 0 ? flash : tab === 'brush' && brush.mode === 'adjust' && (brush.show || (stroke && !stroke.c)) ? brush.zone : -1 });
-  if (half) engine.draw({ ...o, e: original(), clipX: Math.round(split * canvas.width) });
+  const s = moving ? pace : 1, put = s < 1 ? q => engine.rough(q, s) : engine.draw; clearTimeout(settle); if (s < 1) settle = setTimeout(() => { pace = Math.min(1, pace * 1.25); still = true; paint(); }, fingers.size ? 400 : 170 + cost);
+  put({ ...o, e: shown(), showZone: before ? -1 : flash >= 0 ? flash : tab === 'brush' && brush.mode === 'adjust' && (brush.show || (stroke && !stroke.c)) ? brush.zone : -1 });
+  if (half) put({ ...o, e: original(), clipX: Math.round(split * canvas.width) });
   $('#split').hidden = !half; $('#split').style.left = split * 100 + '%';
   $('#zoom').hidden = tab === 'crop'; $('#zoom').textContent = view.fit ? I.t('Ajusté') : Math.round(view.z * 100) + ' %';
-  placeCrop(); drawOver(half); ants();
-  clearTimeout(histoTimer); histoTimer = setTimeout(histogram, 60);
+  engine.send(); requestAnimationFrame(clock); placeCrop(); drawOver(half); ants();
+  clearTimeout(histoTimer); histoTimer = setTimeout(calmHisto, 60);
 }
 // Textes, images et formes : dessinés sur un second canvas, au-dessus de la photo.
 let sel = -1, held = null, flash = -1; // calque choisi, geste en cours, zone montrée un instant
@@ -342,6 +348,7 @@ function dragLayer(ev) {
   }
   paint();
 }
+const calmHisto = () => { if (cost > 28 && (fingers.size || performance.now() - asked < 350)) histoTimer = setTimeout(calmHisto, 150); else histogram(); }; // il relit l'image et bloque tout le temps du calcul : pas pendant un geste, si l'appareil peine
 function histogram() {
   if (!cur || busy || !engine.ready() || engine.lost()) return;
   const img = probe(before ? original() : cur.e, 256), d = img.data;
@@ -1576,7 +1583,13 @@ $('#compare').onclick = () => { if (split === null) { if (tab === 'crop') { tab 
 $('#split').onpointerdown = ev => { ev.preventDefault(); $('#split').setPointerCapture(ev.pointerId); };
 $('#split').onpointermove = ev => { if (ev.buttons) { const r = $('#stage').getBoundingClientRect(); setSplit(M.clamp((ev.clientX - r.left) / r.width, .02, .98)); } };
 $('#split').onkeydown = ev => { const d = { ArrowLeft: -.02, ArrowRight: .02 }[ev.key]; if (d) { ev.preventDefault(); ev.stopPropagation(); setSplit(M.clamp(split + d, .02, .98)); } };
-$('#zoom').onclick = () => toggleZoom();
+// Zoom précis : − et + de 1 %, glissière, valeur au clavier. La touche Z garde « ajuster ou 100 % ».
+const zoomBox = $('#zoomBox'); if (!zoomBox.showPopover) $('#zoom').onclick = () => toggleZoom();
+function zoomPanel() {
+  const to = z => { zoomAt(z, canvas.width / 2, canvas.height / 2); }, fill = () => zoomBox.replaceChildren(slider('', { def: ['Zoom', 5, 400, 1, 100], text: '', get: () => view.z * 100, set: v => to(v / 100), done: () => {}, redraw: () => {} }),
+    el('div', { className: 'chips' }, btn('Ajuster', () => { view.fit = true; fitView(); paint(); fill(); }), ...[50, 100, 200, 400].map(v => btn(v + ' %', () => { to(v / 100); fill(); })))); fill();
+}
+zoomBox.onbeforetoggle = ev => { if (ev.newState === 'open' && cur) zoomPanel(); };
 
 // ---------- Export ----------
 async function save(files) {

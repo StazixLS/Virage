@@ -63,7 +63,7 @@
     <button id="keys" data-i="keys" aria-label="Raccourcis clavier" title="Raccourcis clavier (touche ?)"></button>
     <div id="quick" role="toolbar" aria-label="Tes raccourcis"></div>
     <div id="acts" role="toolbar" aria-label="Actions sur ce qui est choisi" hidden></div>
-    <button id="zoom" title="Ajuster ou 100 % (touche Z)">Ajusté</button>
+    <button id="zoom" popovertarget="zoomBox" title="Régler le zoom (touche Z : ajuster ou 100 %)">Ajusté</button>
     <div id="drop">
       <section class="hero">
         <div id="proof"></div>
@@ -111,6 +111,7 @@
 <input id="fontFile" type="file" accept=".ttf,.otf,.woff,.woff2" multiple hidden>
 <input id="lookFile" type="file" accept=".xmp,.lrtemplate,.acv,.cube" multiple hidden>
 <div id="toast" role="status" popover="manual"></div>
+<div id="zoomBox" popover aria-label="Zoom"></div>
 <div id="spot" popover aria-label="Actions sur ce point de la photo"></div>
 <dialog id="findDlg" class="light" aria-label="Chercher un outil ou un réglage">
   <input type="search" autocomplete="off" spellcheck="false" placeholder="Dis ce que tu veux faire, par exemple « trop sombre »" role="combobox" aria-expanded="true" aria-controls="findList" aria-label="Que veux-tu faire ?"><div id="findList" role="listbox" aria-label="Résultats"></div>

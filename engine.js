@@ -474,14 +474,25 @@ export function createEngine(canvas) {
     }
     const z = e.artOn ? e.strokes.find(q => q.su)?.z ?? -1 : -1; if (z >= 0 && key !== whoKey) { const q = Math.min(1, 1024 / big), w = Math.max(1, Math.round(cw * q)), h = Math.max(1, Math.round(ch * q)); if (who?.w !== w || who?.h !== h) { free(who); gl.activeTexture(gl.TEXTURE0); who = target(w, h, gl.RGBA8); } develop({ ...all(w, h), fbo: who.f, matte: z }); whoKey = key; }
     if (!part || part.w < W || part.h < H) { free(part); gl.activeTexture(gl.TEXTURE0); part = target(Math.max(W, part?.w ?? 0), Math.max(H, part?.h ?? 0), gl.RGBA16F); }
-    develop({ ...o, fbo: part.f }); art ??= program(ART); const { p, u } = art, m = mul(frameToCrop(e.crop, sw, sh), toFrame);
+    develop({ ...o, fbo: part.f, screen: false }); art ??= program(ART); const { p, u } = art, m = mul(frameToCrop(e.crop, sw, sh), toFrame);
     gl.useProgram(p); gl.bindFramebuffer(gl.FRAMEBUFFER, o.fbo ?? null); gl.viewport(0, 0, W, H); bind(0, whole.t); bind(1, part.t); bind(2, z >= 0 ? who.t : whole.t); gl.uniform1i(u.uAll, 0); gl.uniform1i(u.uHere, 1); gl.uniform1i(u.uWho, 2);
     gl.uniformMatrix3fv(u.uToCrop, false, [m[0], m[1], 0, m[2], m[3], 0, m[4], m[5], 1]); gl.uniform2f(u.uOrigin, ...(o.origin ?? [0, 0])); gl.uniform2f(u.uCropPx, cw, ch); gl.uniform2f(u.uK, e.artAmt / 100, (e.artSize ?? 35) / 100); gl.uniform1f(u.uFlip, o.flip ?? 0); gl.uniform1f(u.uFine, whole.w / cw); gl.uniform1f(u.uLod, Math.max(0, Math.log2(whole.w / cw * big / need)));
-    gl.uniform1i(u.uArt, code); gl.uniform1i(u.uZone, z < 0 ? 0 : e.artOn === 'front' ? 1 : 2); gl.uniform1i(u.uCheck, !o.fbo); gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.uniform1i(u.uArt, code); gl.uniform1i(u.uZone, z < 0 ? 0 : e.artOn === 'front' ? 1 : 2); gl.uniform1i(u.uCheck, !o.fbo || !!o.screen); gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
 
+  // Pendant un geste, sur un appareil qui peine : la même vue calculée en plus petit (s), puis étirée à l'écran.
+  let low, sync = null, sent = 0;
+  function rough(o, s) {
+    const W = Math.max(1, Math.round(o.W * s)), H = Math.max(1, Math.round(o.H * s)), kx = o.W / W, ky = o.H / H; if (low?.w !== W || low?.h !== H) { free(low); gl.activeTexture(gl.TEXTURE0); low = target(W, H, gl.RGBA8); }
+    draw({ ...o, W, H, flip: H, fbo: low.f, screen: true, toFrame: mul(o.toFrame, [kx, 0, 0, ky, 0, 0]), clipX: o.clipX ? Math.max(1, Math.round(o.clipX / kx)) : 0 });
+    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, low.f); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, null); gl.blitFramebuffer(0, 0, W, H, 0, 0, o.W, o.H, gl.COLOR_BUFFER_BIT, gl.LINEAR);
+  }
+  // Temps que met la carte graphique : send() après un dessin, spent() rend 0 tant qu'elle travaille encore, sinon la durée en ms.
+  function send() { if (sync) gl.deleteSync(sync); sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush(); sent = performance.now(); }
+  function spent() { if (!sync) return -1; if (gl.clientWaitSync(sync, 0, 0) === gl.TIMEOUT_EXPIRED && performance.now() - sent < 2000) return 0; gl.deleteSync(sync); sync = null; return performance.now() - sent; }
+
   // toFrame : pixel de sortie -> repère cadre. bound : 0 rien, 1 limite à l'image, 2 limite au recadrage.
-  function develop({ fbo = null, W, H, flip = 0, origin = [0, 0], toFrame, e, bound = 0, showClip = false, showZone = -1, clipX = 0, matte = -1 }) {
+  function develop({ fbo = null, W, H, flip = 0, origin = [0, 0], toFrame, e, bound = 0, showClip = false, showZone = -1, clipX = 0, matte = -1, screen = false }) {
     const fixed = patches(e.heals?.filter(q => q.ai && getMask(q.id)) ?? []), hand = e.strokes.some(s => !s.c), dyed = e.strokes.some(s => s.c), zones = hand ? e.zones.map(z => (z.off ? { exp: 0, con: 0, hi: 0, sh: 0, temp: 0, sat: 0, cla: 0 } : z)) : []; if (hand || dyed) paintMask(e.strokes);
     const { p, u } = main, n = k => (e[k] ?? 0) / 100, f = (k, v) => gl.uniform1f(u[k], v);
     gl.useProgram(p); gl.bindFramebuffer(gl.FRAMEBUFFER, fbo); gl.viewport(0, 0, W, H);
@@ -497,7 +508,7 @@ export function createEngine(canvas) {
     bind(11, healTex); gl.uniform1i(u.uHeal, 11); gl.uniform1i(u.uHealOn, healed); gl.uniform1i(u.uCubic, Math.hypot(toFrame[0], toFrame[1]) < .99);
     bind(0, src); bind(1, (fixed || !plain ? loc : plain).t); bind(2, lut); bind(3, toneLut); for (const l of layers()) bind(l.unit, l.tex); if (e.spread && washed) bind(4, wash);
     gl.uniform1i(u.uTint, 4); gl.uniform1iv(u.uMask, [5, 6, 7, 8, 9, 10]); gl.uniform1i(u.uZones, Math.min(zones.length, masks.length)); gl.uniform1i(u.uShowZone, hand ? showZone : -1);
-    if (patch) bind(13, patch); gl.uniform1i(u.uPatch, 13); gl.uniform1i(u.uPatchOn, fixed); f('uPatchLod', patch?.lod ?? 0); gl.uniform1i(u.uMatte, matte < masks.length ? matte : -1); gl.uniform1i(u.uCheck, !fbo);
+    if (patch) bind(13, patch); gl.uniform1i(u.uPatch, 13); gl.uniform1i(u.uPatchOn, fixed); f('uPatchLod', patch?.lod ?? 0); gl.uniform1i(u.uMatte, matte < masks.length ? matte : -1); gl.uniform1i(u.uCheck, !fbo || screen);
     zones.forEach((z, i) => { ze.set([(z.flo ?? 0) / 100, (z.fad ?? 0) / 100], i * 2); za.set([z.exp, z.sh / 100, z.sat / 100, z.cla / 100], i * 4); zb.set([z.hi / 100, z.con / 100, z.temp / 100], i * 3); zr.set([(z.dark ?? 0) / 100, (z.pale ?? 0) / 100, z.inv ? 1 : 0, z.col ? 1 : 0], i * 4); if (z.col) zd.set([1, 3, 5].map(k => toLinear(parseInt(z.col.slice(k, k + 2), 16) / 255)), i * 3); });
     gl.uniform2fv(u.uZe, ze); gl.uniform4fv(u.uZr, zr); gl.uniform3fv(u.uZd, zd); gl.uniform2f(u.uPers, n('persH') * .6, n('persV') * .6); f('uDist', n('dist') * .25); gl.uniform2f(u.uCa, n('caR') * .004, n('caB') * .004);
     const lut3 = e.lut && luts.has(e.lut); gl.activeTexture(gl.TEXTURE12); gl.bindTexture(gl.TEXTURE_3D, luts.get(lut3 ? e.lut : '')); gl.uniform1i(u.uLut3, 12); f('uLutMix', lut3 ? n('lutAmt') : 0);
@@ -546,7 +557,7 @@ export function createEngine(canvas) {
   }
 
   return {
-    load, draw, region, matte, luts, addLut, setWash, marks, get size() { return [sw, sh]; }, get lum() { return lum; },
+    load, draw, rough, send, spent, region, matte, luts, addLut, setWash, marks, get size() { return [sw, sh]; }, get lum() { return lum; },
     maxTexture: gl.getParameter(gl.MAX_TEXTURE_SIZE), lost: () => gl.isContextLost(),
     ready: () => !!loc,
   };

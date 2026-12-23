@@ -1323,4 +1323,7 @@ export default {
   "Annuler (Ctrl+Z). Clic droit ou appui long : historique": "Undo (Ctrl+Z). Right-click or long press: history",
   "Sur la sélection": "On the selection",
   "Appliquer un style ou un effet à ce qui est sélectionné, sans toucher au reste": "Apply a style or an effect to what is selected, without touching the rest",
+  "Zoom": "Zoom",
+  "Régler le zoom (touche Z : ajuster ou 100 %)": "Set the zoom (Z key: fit or 100%)",
+  "Ajuster": "Fit",
 };

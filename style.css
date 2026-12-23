@@ -314,3 +314,4 @@ dialog { scroll-padding-bottom: 80px; } dialog:not(#exportDlg, #findDlg) menu { 
 #outOpts label input[type=text]:not([inputmode]) { flex: 0 1 60%; min-width: 0; }
 .ask input[type=text] { width: 100%; min-height: 42px; margin: 4px 0; padding: 8px 10px; }
 .chips .off { text-decoration: line-through; opacity: .6; }
+#zoomBox { position: fixed; inset: auto 10px 62px auto; margin: 0; border: 0; width: min(330px, calc(100vw - 20px)); padding: 10px 14px 12px; background: var(--panel); color: var(--text); border-radius: 8px; box-shadow: 0 0 0 1px var(--line), 0 10px 34px #0008; } #zoomBox .chips { margin: 8px 0 0; } #zoomBox .chips button { padding: 0 9px; }
