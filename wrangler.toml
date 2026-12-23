@@ -1,0 +1,9 @@
+# Réglages du site sur Cloudflare Pages. Les secrets n'y sont pas : ils s'ajoutent avec « wrangler pages secret put ».
+name = "virage-photo"
+pages_build_output_dir = ".site"
+compatibility_date = "2026-12-01"
+
+[[d1_databases]]
+binding = "STATS"
+database_name = "virage-stats"
+database_id = "a1e4f065-ff43-44d5-9937-50c96ea701c4"

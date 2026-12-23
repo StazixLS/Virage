@@ -34,6 +34,8 @@ Tout est statique : n'importe quel hébergeur en HTTPS convient. Aucun fichier n
 
 Limites par adresse : 5 envois par heure, dont 2 idées et 3 bugs par jour, et 1 note par semaine. `BETA_CODES` (facultatif, plusieurs codes séparés par des virgules) les remonte à 40 par heure pour tes testeurs.
 
+**Tableau de bord** : `tableau.html` montre combien d'appareils ouvrent Virage, sur quel système, et combien de retours arrivent. Les compteurs sont dans une base D1 (`wrangler.toml`, liaison `STATS`), à créer une fois : `wrangler d1 create virage-stats`, puis `wrangler d1 execute virage-stats --remote --file stats.sql`. La page s'ouvre avec la clé `STATS_KEY` (secret, 12 caractères au moins). La changer déconnecte tout le monde.
+
 Ne mets jamais ces valeurs dans le code. Si le site est hébergé ailleurs, change `REPORT_URL` dans `app.js` et ajoute la variable `ALLOW_ORIGIN` avec l'adresse du site.
 
 ## Windows, Play Store, App Store

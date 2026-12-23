@@ -1389,4 +1389,6 @@ export default {
   "Les IA n'ont pas pu être gardées. Vérifie la connexion et la place libre, puis réessaie : ce qui est déjà pris est gardé.": "The AIs couldn't be kept. Check the connection and free space, then try again: what was already downloaded is kept.",
   "Ton message en attente est parti. Merci !": "Your waiting message has been sent. Thank you!",
   "Pas de connexion : ton message partira tout seul quand elle reviendra.": "No connection: your message will be sent on its own when it's back.",
+  "Statistiques": "Statistics",
+  "Une fois par jour, Virage compte qu'un appareil l'a ouvert : le système, et si l'appli est installée. Rien sur toi, rien sur tes photos.": "Once a day, Virage counts that a device opened it: the system, and whether the app is installed. Nothing about you, nothing about your photos.",
 };

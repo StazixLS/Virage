@@ -5,5 +5,5 @@ set -e
 cd "$(dirname "$0")"
 rm -rf .site && mkdir .site
 git archive HEAD | tar -x -C .site
-rm -rf .site/functions .site/apps .site/stores/LISEZMOI.md .site/README.md .site/.gitignore .site/publier.sh .site/serve.mjs .site/test.mjs
+rm -rf .site/functions .site/apps .site/stores/LISEZMOI.md .site/README.md .site/.gitignore .site/publier.sh .site/serve.mjs .site/test.mjs .site/wrangler.toml .site/stats.sql
 [ -z "$1" ] || npx wrangler pages deploy .site --project-name "$1" --branch main

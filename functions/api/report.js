@@ -2,6 +2,7 @@
 // À régler dans Pages > Settings > Variables, en secret : DISCORD_WEBHOOK (un salon), ou DISCORD_BOT_TOKEN + DISCORD_USER_ID (message privé).
 // ALLOW_ORIGIN (facultatif) : adresse du site s'il est hébergé ailleurs, par exemple https://moi.github.io
 import { trash } from './interact.js';
+import { count } from './stats.js';
 import { seal, unseal } from '../../vbug.js';
 const MAX = 6 * 1024 * 1024, KINDS = { note: ['⭐ Note', 0xf2c14b], bug: ['🐞 Bug', 0xff5c6c], idea: ['💡 Idée', 0x6e8bff] };
 const clip = (v, n) => String(v ?? '').replace(/@(everyone|here)/gi, '@\u200b$1').replace(/<@/g, '<\u200b@').slice(0, n);
@@ -12,11 +13,12 @@ async function readBody(req) { // lu par morceaux : la taille annoncée peut man
   return new Uint8Array(await new Blob(parts).arrayBuffer());
 }
 // shortcut: envois limités par adresse, comptés dans le cache d'un seul centre de données. Passer à un KV si quelqu'un en abuse.
-async function tooMany(ip, what, max, secs) {
+export async function tooMany(ip, what, max, secs, add = 1) { // add = 0 : regarde sans compter
   if (typeof caches === 'undefined' || !caches.default) return false; const h = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(ip)))].slice(0, 8).join('-'), key = new Request('https://limite.virage.invalid/' + what + '/' + h), r = await caches.default.match(key), n = r ? +(await r.text()) || 0 : 0;
-  if (n >= max) return true; await caches.default.put(key, new Response(String(n + 1), { headers: { 'cache-control': 'max-age=' + secs } })); return false;
+  if (n >= max) return true; if (add) await caches.default.put(key, new Response(String(n + 1), { headers: { 'cache-control': 'max-age=' + secs } })); return false;
 }
-async function handle({ request, env }, json) {
+async function handle(ctx, json) {
+  const { request, env } = ctx;
   const dm = env.DISCORD_BOT_TOKEN && env.DISCORD_USER_ID; if (!dm && !env.DISCORD_WEBHOOK) return json({ ok: false, error: 'Retours non configurés' }, 503);
   if (+request.headers.get('content-length') > MAX) return json({ ok: false, error: 'Trop gros' }, 413); const raw = await readBody(request); if (raw === null) return json({ ok: false, error: 'Trop gros' }, 413);
   let b, sealed = false; try { ({ data: b, sealed } = await unseal(raw)); } catch (err) { if (err.message === 'modifié') return json({ ok: false, error: 'Rapport modifié : refusé' }, 400); /* le reste est traité juste après */ } if (!b || typeof b !== 'object' || !Object.hasOwn(KINDS, b.kind ?? '')) return json({ ok: false, error: 'Format invalide' }, 400);
@@ -37,7 +39,8 @@ async function handle({ request, env }, json) {
   if (b.kind === 'bug') form.append('files[1]', new Blob([await seal({ virage: 1, kind: 'bug', ...(sealed ? {} : { suspect: true }), id, at: clip(b.at, 40), message, contact: clip(b.contact, 100), system: sys, edit: flat(b.edit), ...(m ? { screenshot: b.screenshot } : {}) })], { type: 'application/x-virage-bug' }), `bug-${id}.vbug`); // se rouvre dans Virage
   const payload = { username: 'Virage', allowed_mentions: { parse: [] }, embeds: [embed] }; let to = env.DISCORD_WEBHOOK, headers = {};
   if (dm) { if (env.DISCORD_PUBLIC_KEY) payload.components = trash(); headers = { authorization: 'Bot ' + env.DISCORD_BOT_TOKEN.trim(), 'user-agent': 'DiscordBot (https://example.com, 1.0)' }; delete payload.username; const r = await fetch('https://discord.com/api/v10/users/@me/channels', { method: 'POST', headers: { ...headers, 'content-type': 'application/json' }, body: JSON.stringify({ recipient_id: env.DISCORD_USER_ID.trim() }) }); if (!r.ok) return json({ ok: false, error: 'Discord ne répond pas' }, 502); to = `https://discord.com/api/v10/channels/${(await r.json()).id}/messages`; }
-  form.append('payload_json', JSON.stringify(payload)); const r = await fetch(to, { method: 'POST', headers, body: form }); if (!r.ok) { console.error('discord', r.status); return json({ ok: false, error: 'Discord ne répond pas' }, 502); } return json({ ok: true });
+  form.append('payload_json', JSON.stringify(payload)); const r = await fetch(to, { method: 'POST', headers, body: form }); if (!r.ok) { console.error('discord', r.status); return json({ ok: false, error: 'Discord ne répond pas' }, 502); }
+  if (env.STATS) ctx.waitUntil?.(count(env, [b.kind], ...(stars ? [['etoiles', String(stars)]] : []))); return json({ ok: true });
 }
 const cors = env => (env.ALLOW_ORIGIN ? { 'access-control-allow-origin': env.ALLOW_ORIGIN, 'access-control-allow-headers': 'content-type', 'access-control-allow-methods': 'POST', vary: 'Origin' } : {});
 export const onRequestOptions = ({ env }) => new Response(null, { status: 204, headers: cors(env) });

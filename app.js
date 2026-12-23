@@ -1924,6 +1924,7 @@ function prefsPanel() {
     ...(photos.length ? [el('h2', { textContent: 'Photos ouvertes' }), el('p', { textContent: 'Elles sont gardées sur cet appareil et reviennent quand tu rouvres Virage. Fermer efface la copie, pas tes réglages.' }), row(btn('Fermer celle-ci', () => { $('#prefsDlg').close(); closePhoto(cur); }, { className: 'danger' }), btn(tr`Fermer les ${photos.length}`, async () => { $('#prefsDlg').close(); for (const p of [...photos].reverse()) if (p !== cur) await closePhoto(p); closePhoto(cur); }, { className: 'danger', hidden: photos.length < 2 }))] : []),
     el('h2', { textContent: 'Ton avis' }), tools(['star', 'Noter Virage', () => report('note')], ['help', 'Signaler un bug', () => report('bug')], ['light', 'Proposer une idée', () => report('idea')]),
     ...(canShake ? [el('p', { textContent: 'Secouer le téléphone pour signaler un bug' }), el('div', { className: 'chips' }, pick('Activé', shaking(), () => setShake(true)), pick('Désactivé', !shaking(), () => setShake(false)))] : []),
+    el('h2', { textContent: 'Statistiques' }), el('p', { textContent: "Une fois par jour, Virage compte qu'un appareil l'a ouvert : le système, et si l'appli est installée. Rien sur toi, rien sur tes photos." }), el('div', { className: 'chips' }, ...[['Activé', true], ['Désactivé', false]].map(([t, on]) => pick(t, counting() === on, () => { store.set('count', on); prefsPanel(); }))),
     el('p', { className: 'links' }, ...[['aide.html', 'Aide'], ['confidentialite.html', 'Vie privée'], ['mentions.html', 'Mentions et licences']].map(([href, t]) => el('a', { href: I.t(href), target: '_blank', textContent: t }))));
 }
 // Bord des outils : tirer pour élargir, double-clic pour la largeur d'origine.
@@ -2201,6 +2202,14 @@ if (!store.get('open', []).length) strips(); resumed.then(() => { if (!cur) stri
 async function shared() { // photos reçues par « Partager », gardées par sw.js
   const c = await caches.open('virage-partage'), files = await Promise.all((await c.keys()).map(async k => { const r = await c.match(k); return new File([await r.blob()], decodeURIComponent(r.headers.get('x-nom') || 'photo.jpg'), { type: r.headers.get('content-type') ?? '' }); })); await caches.delete('virage-partage'); if (files.length) await addFiles(files);
 }
+// ---------- Statistiques : une fois par jour au plus, « un appareil a ouvert Virage », pour compter sans suivre personne ----------
+const counting = () => store.get('count', !navigator.globalPrivacyControl);
+async function ping() {
+  const day = new Date().toISOString().slice(0, 10), last = store.get('ping', ''), ua = navigator.userAgent; if (!counting() || last === day || !navigator.onLine || navigator.webdriver || /^(localhost|127\.|\[)/.test(location.hostname)) return;
+  const os = android ? 'android' : onApple ? 'ios' : /Windows/.test(ua) ? 'windows' : /Mac/.test(ua) ? 'mac' : /Linux|CrOS/.test(ua) ? 'linux' : 'autre';
+  const r = await fetch('api/ping', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ os, mode: inApp ? 'appli' : 'site', first: !last, month: last.slice(0, 7) !== day.slice(0, 7) }) }).catch(() => null); if (r?.ok) store.set('ping', day);
+}
+setTimeout(ping, 5000); addEventListener('online', () => setTimeout(ping, 2000));
 // ---------- Installer l'app ----------
 const shell = window.chrome?.webview, inApp = matchMedia('(display-mode: standalone)').matches || navigator.standalone || !!shell; let installer = null; // installer : la fenêtre du navigateur, quand il en propose une
 addEventListener('beforeinstallprompt', ev => { ev.preventDefault(); installer = ev; });
