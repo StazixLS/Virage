@@ -7,3 +7,8 @@ compatibility_date = "2026-12-01"
 binding = "STATS"
 database_name = "virage-stats"
 database_id = "a1e4f065-ff43-44d5-9937-50c96ea701c4"
+
+# Photos des liens de partage, déjà chiffrées. Une règle du bucket les efface après 8 jours. Sans ces trois lignes, les liens sont coupés.
+[[r2_buckets]]
+binding = "ENVOIS"
+bucket_name = "virage-envois"

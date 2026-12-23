@@ -36,6 +36,8 @@ Limites par adresse : 5 envois par heure, dont 2 idées et 3 bugs par jour, et 1
 
 **Tableau de bord** : `tableau.html` montre combien d'appareils ouvrent Virage, sur quel système, et combien de retours arrivent. Les compteurs sont dans une base D1 (`wrangler.toml`, liaison `STATS`), à créer une fois : `wrangler d1 create virage-stats`, puis `wrangler d1 execute virage-stats --remote --file stats.sql`. La page s'ouvre avec la clé `STATS_KEY` (secret, 12 caractères au moins). La changer déconnecte tout le monde.
 
+**Liens de partage** : `functions/api/envoi/` garde les photos chiffrées dans un bucket R2 (`ENVOIS` dans `wrangler.toml`), à créer une fois : `wrangler r2 bucket create virage-envois`, puis `wrangler r2 bucket lifecycle add virage-envois effacer "" --expire-days 8`. Limites : 5 liens par jour et par adresse, 50 photos et 200 Mo par lien, 5 Go en tout. Pour couper un lien signalé : `wrangler d1 execute virage-stats --remote --command "DELETE FROM envois WHERE id = '<numéro>'"`. Pour tout arrêter : enlève le bloc `r2_buckets` et republie.
+
 Ne mets jamais ces valeurs dans le code. Si le site est hébergé ailleurs, change `REPORT_URL` dans `app.js` et ajoute la variable `ALLOW_ORIGIN` avec l'adresse du site.
 
 ## Windows, Play Store, App Store
