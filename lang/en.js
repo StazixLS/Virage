@@ -1362,4 +1362,6 @@ export default {
   "Ce code bêta n'est pas valable. Corrige-le ou efface-le.": "This beta code isn't valid. Fix it or clear it.",
   "Trop d'idées pour aujourd'hui. Réessaie demain, ou entre ton code bêta.": "Too many ideas for today. Try again tomorrow, or enter your beta code.",
   "Tu as déjà noté Virage cette semaine. Merci !": "You already rated Virage this week. Thank you!",
+  "« {0} » a été modifié ou abîmé après son enregistrement : je ne l'ouvre pas.": "“{0}” was changed or damaged after it was saved, so it won't be opened.",
+  "Suspect : ce rapport n'a pas la protection de Virage. Il vient d'une vieille version, ou il a été fait à la main.": "Suspicious: this report doesn't have Virage's protection. It comes from an old version, or it was made by hand.",
 };
