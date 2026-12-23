@@ -21,6 +21,7 @@
   <button id="open" data-i="open" title="Ouvrir des photos (Ctrl+O)"><span>Ouvrir</span></button>
   <button id="new" data-i="plus" title="Créer une image à partir de rien"><span>Créer</span></button>
   <span id="name"></span><button id="close" data-i="shut" aria-label="Fermer la photo" title="Fermer la photo"></button>
+  <button id="find" data-i="find" title="Chercher un outil ou un réglage (Ctrl+K)" aria-label="Chercher un outil ou un réglage (Ctrl+K)"><span>Chercher</span></button>
   <div class="group">
     <button id="undo" data-i="undo" aria-label="Annuler (Ctrl+Z)" title="Annuler (Ctrl+Z)"></button>
     <button id="redo" data-i="redo" aria-label="Rétablir" title="Rétablir (Ctrl+Maj+Z)"></button>
@@ -95,6 +96,14 @@
 <input id="fontFile" type="file" accept=".ttf,.otf,.woff,.woff2" multiple hidden>
 <input id="lookFile" type="file" accept=".xmp,.lrtemplate,.acv,.cube" multiple hidden>
 <div id="toast" role="status" popover="manual"></div>
+<div id="spot" popover aria-label="Actions sur ce point de la photo"></div>
+<dialog id="findDlg" class="light" aria-label="Chercher un outil ou un réglage">
+  <input type="search" autocomplete="off" spellcheck="false" placeholder="Dis ce que tu veux faire, par exemple « trop sombre »" role="combobox" aria-expanded="true" aria-controls="findList" aria-label="Que veux-tu faire ?"><div id="findList" role="listbox" aria-label="Résultats"></div>
+</dialog>
+<dialog id="filmDlg" class="light" aria-labelledby="filmTitle">
+  <h2 id="filmTitle">Faire une vidéo</h2><canvas id="filmView" role="img" aria-label="Aperçu de la vidéo"></canvas><div id="filmBody"></div>
+  <menu><button type="button" id="filmQuit">Annuler</button><button type="button" class="primary" id="filmGo">Enregistrer la vidéo</button></menu>
+</dialog>
 <dialog id="shareDlg" class="light" aria-labelledby="shareTitle">
   <h2 id="shareTitle">Partager</h2><div id="shareBody"></div>
   <form method="dialog"><menu><button>Fermer</button></menu></form>

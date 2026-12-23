@@ -114,15 +114,15 @@ export function raster(l, ow, oh) {
   return { c, layer: { t: 'img', x: l.x, y: l.y, a: l.a, o: l.o, s: W / big, ...Object.fromEntries(['nm', 'g', 'bm', 'bh', 'lk', 'off', ...(l.bg ? [] : ['sh', 'sc', 'sb', 'so', 'sd'])].filter(q => l[q] !== undefined).map(q => [q, l[q]])) } };
 }
 // Dessine la liste ; (0, 0) du cadre tombe en (tx, ty), k : pixels de sortie par pixel de photo.
-// matte : { c, x, y, w, h }, la forme du sujet : les calques « derrière le sujet » (bh) y sont percés.
+// matte : { c, x, y, w, h }, la forme du sujet : les calques « derrière le sujet » (bh) y sont percés, ceux « dans le sujet » (in) s'y limitent.
 // shortcut: l'opacité d'un dossier s'applique calque par calque ; fusionner le dossier pour un vrai fondu d'ensemble.
 export function drawLayers(x, list, ow, oh, k, tx, ty, matte) {
   for (const q of list) {
     if (q.t === 'dir' || is(list, q, 'off')) continue; const up = parents(list, q), l = up.length ? { ...q, o: up.reduce((o, d) => o * d.o / 100, q.o) } : q; x.save(); if (l.bm) x.globalCompositeOperation = l.bm;
-    if (l.bh && matte?.c) {
+    if ((l.bh || l.in) && matte?.c) {
       const T = 1024, c = document.createElement('canvas'), y = c.getContext('2d'); c.width = c.height = T; // par morceaux : un export entier en double ne tient pas sur un téléphone
       const x0 = Math.max(0, Math.floor(matte.x)), y0 = Math.max(0, Math.floor(matte.y)); for (let j = y0; j < Math.min(x.canvas.height, matte.y + matte.h); j += T) for (let i = x0; i < Math.min(x.canvas.width, matte.x + matte.w); i += T) {
-        y.globalCompositeOperation = 'source-over'; y.clearRect(0, 0, T, T); one(y, l, ow, oh, k, tx - i, ty - j); y.globalCompositeOperation = 'destination-out'; y.imageSmoothingQuality = 'high'; y.drawImage(matte.c, matte.x - i, matte.y - j, matte.w, matte.h); x.drawImage(c, i, j);
+        y.globalCompositeOperation = 'source-over'; y.clearRect(0, 0, T, T); one(y, l, ow, oh, k, tx - i, ty - j); y.globalCompositeOperation = l.in ? 'destination-in' : 'destination-out'; y.imageSmoothingQuality = 'high'; y.drawImage(matte.c, matte.x - i, matte.y - j, matte.w, matte.h); x.drawImage(c, i, j);
       } c.width = 0;
     } else one(x, l, ow, oh, k, tx, ty);
     x.restore();
@@ -131,7 +131,7 @@ export function drawLayers(x, list, ow, oh, k, tx, ty, matte) {
 // Même dessin dans une image finie de W × H px, placée en (ox, oy). shortcut: dans un TIFF 16 bits, les modes de fusion sont rendus en normal (le fond y est écrit à part).
 export function stamp(x, e, engine, W, H, ox = 0, oy = 0) {
   if (!e.layers?.length) return;
-  const c = e.crop, [ow, oh] = oriented(c, ...engine.size), k = W / (c.w * ow), m = e.layers.some(l => l.bh) && engine.matte(e);
+  const c = e.crop, [ow, oh] = oriented(c, ...engine.size), k = W / (c.w * ow), m = e.layers.some(l => l.bh || l.in) && engine.matte(e);
   x.save(); x.beginPath(); x.rect(ox, oy, W, H); x.clip(); drawLayers(x, e.layers, ow, oh, k, ox - (c.cx - c.w / 2) * ow * k, oy - (c.cy - c.h / 2) * oh * k, m && { c: m, x: ox, y: oy, w: W, h: H }); x.restore();
 }
 

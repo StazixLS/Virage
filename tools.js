@@ -1,5 +1,6 @@
 // Fonctions « intelligentes », sans IA ni réseau. Pures, testées par test.mjs.
 import { clamp, toLinear, curveLut } from './math.js';
+import { ARTS } from './arts.js';
 
 const lumAt = (d, i) => (0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2]) / 255;
 function oklab(r, g, b) {
@@ -112,6 +113,7 @@ export function cleanLook(raw, def) {
   const out = {};
   if (!raw || typeof raw !== 'object') return out;
   for (const k in def) if (Object.hasOwn(raw, k) && Number.isFinite(raw[k])) out[k] = clamp(raw[k], def[k][1], def[k][2]);
+  if (Object.hasOwn(ARTS, raw.art ?? '')) { out.art = raw.art; if (['back', 'front'].includes(raw.artOn)) out.artOn = raw.artOn; }
   const ok = c => Array.isArray(c) && c.length > 1 && c.length <= 32 && c.every((p, i) => Array.isArray(p) && p.length === 2 && p.every(v => Number.isFinite(v) && v >= 0 && v <= 1) && (!i || p[0] > c[i - 1][0]));
   if (raw.curve && ['rgb', 'r', 'g', 'b'].every(k => ok(raw.curve[k]))) out.curve = Object.fromEntries(['rgb', 'r', 'g', 'b'].map(k => [k, raw.curve[k].map(p => [...p])]));
   return out;

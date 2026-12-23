@@ -106,17 +106,26 @@ export async function renderFile(engine, p, opt, tick = () => {}) {
   if (framed || ['jpg', 'bmp', 'pdf'].includes(type)) { x.globalCompositeOperation = 'destination-over'; x.fillStyle = opt.color; x.fillRect(0, 0, TW, TH); }
   // Au-delà de la limite d'un appareil (iPhone surtout), le canvas reste vide sans erreur : on vérifie.
   if (engine.region(p.e, W, H, W - 1, H - 1, 1, 1).data[3] && !x.getImageData(L.x + W - 1, L.y + H - 1, 1, 1).data[3]) throw fail();
-  const encode = async q => {
+  const encode = async (q, k = c) => {
+    const { width: TW, height: TH } = k, x = k.getContext('2d');
     if (type === 'bmp') return bmp(x.getImageData(0, 0, TW, TH));
     const mime = type === 'pdf' ? 'image/jpeg' : form.mime;
     if (type !== 'avif' && type !== 'jxl') {
-      const b = await new Promise(r => c.toBlob(r, mime, q / 100)); if (!b) throw fail();
+      const b = await new Promise(r => k.toBlob(r, mime, q / 100)); if (!b) throw fail();
       if (type === 'pdf') return pdf(new Uint8Array(await b.arrayBuffer()), TW, TH);
       if (b.type === mime) return b; // Safari ne sait pas écrire le WebP et rend un PNG à la place
     }
     const { data } = x.getImageData(0, 0, TW, TH);
     return new Blob([await codec({ kind: type, data, width: TW, height: TH, quality: q }, [data.buffer])], { type: mime });
   };
+  if (opt.cut && type !== 'pdf') { // morceaux pour Instagram. Grille : le numéro 1 se publie en premier et finit en bas à droite. Carrousel : de gauche à droite.
+    const { x: nx, y: ny, row } = opt.cut, out = [], at = (i, n, t) => Math.round(i * t / n), n = nx * ny;
+    for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+      const X = at(i, nx, TW), Y = at(j, ny, TH), k = Object.assign(document.createElement('canvas'), { width: at(i + 1, nx, TW) - X, height: at(j + 1, ny, TH) - Y }); k.getContext('2d').drawImage(c, -X, -Y); tick(.75 + .25 * out.length / n);
+      const f = file(await encode(opt.quality, k)), rank = row ? i + 1 : n - (j * nx + i); out.push([rank, new File([f], f.name.replace(/(\.\w+)$/, `-${rank}$1`), { type: f.type })]); k.width = 0;
+    }
+    c.width = c.height = 0; return out.sort((a, b) => a[0] - b[0]).map(q => q[1]);
+  }
   tick(.75); let blob = await encode(opt.quality); tick(.9);
   const max = opt.maxMb * 1e6;
   if (form.lossy && max && blob.size > max) { // la meilleure qualité qui tient dans le poids demandé

@@ -1,6 +1,7 @@
 // Moteur WebGL2. Un seul shader lit la photo d'origine et applique tout : l'aperçu et l'export
 // (par tuiles) passent donc par exactement le même calcul.
 import { half, luma, toGamma, mul, frameToSrc, frameToCrop, cropSize, oriented, curveLut, wbGains, toLinear } from './math.js';
+import { artCode } from './arts.js';
 import { grid, merge } from './heal.js';
 import { shape, get as getMask } from './masks.js';
 import { NIBS, dab, print, finish } from './nibs.js';
@@ -49,6 +50,44 @@ void main(){
   if(uOri==2||uOri==3||uOri==7||uOri==8) p.x = s.x-1-p.x;
   if(uOri==3||uOri==4||uOri==6||uOri==7) p.y = s.y-1-p.y;
   o = vec4(max(texelFetch(uSrc,p,0).rgb*uGain,0.),1.);
+}`;
+
+// Effets d'artiste : une dernière passe sur la photo déjà réglée. À part, et préparée au premier usage, pour ne pas alourdir le lancement.
+// uAll : le cadre entier, en plusieurs finesses ; uHere : ce morceau, en pleine finesse. Tout se mesure en pixels du cadre : même rendu à l'écran et à l'export.
+const ART = HEAD + `
+uniform sampler2D uAll, uHere, uWho; uniform mat3 uToCrop; uniform vec2 uOrigin, uCropPx, uK; uniform float uFlip, uLod, uFine; uniform int uArt, uZone; uniform bool uCheck; out vec4 o;
+vec2 fold(vec2 q){ return 1.-abs(mod(q,2.)-1.); } // sortir du cadre y fait revenir, en miroir
+vec4 A4(vec2 q, float r){ return textureLod(uAll,fold(q/uCropPx),max(uLod,log2(max(r*uFine,1.)))); }
+vec3 A(vec2 q, float r){ return A4(q,r).rgb; }
+float Y(vec2 q, float r){ return dot(A(q,r),W); }
+float hash(vec2 q){ uvec2 k = uvec2(ivec2(floor(q)))*uvec2(1597334673u,3812015801u); return float((k.x^k.y)*1597334673u)/4294967295.; }
+float noise(vec2 q){ vec2 i = floor(q), f = q-i; f = f*f*(3.-2.*f); return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y)-.5; }
+float edges(vec2 q, float r){ float t = r*.7; return length(vec2(Y(q-r,t)-Y(q+r,t),Y(q+vec2(r,-r),t)-Y(q+vec2(-r,r),t))); }
+void main(){
+  vec4 here = texelFetch(uHere,ivec2(gl_FragCoord.xy),0); vec2 p = gl_FragCoord.xy; if(uFlip>0.) p.y = uFlip-p.y; vec2 cuv = (uToCrop*vec3(p+uOrigin,1.)).xy; o = here;
+  if(min(cuv.x,cuv.y)>=0. && max(cuv.x,cuv.y)<=1.){
+    float side = min(uCropPx.x,uCropPx.y), size = uK.y, cell = side*mix(.006,.07,size*size), k = uK.x; vec2 cp = cuv*uCropPx; vec3 a = here.rgb; vec4 t = here; float y = dot(a,W);
+    if(uZone>0){ float m = textureLod(uWho,cuv,0.).a; k *= uZone==1 ? m : 1.-m; }
+    if(uArt==1){ t = A4((floor(cp/cell)+.5)*cell,cell*.7); a = t.rgb; }
+    if(uArt==2){ float C = cell*1.8, d1 = 9., d2 = 9.; vec2 g = floor(cp/C), f = cp/C-g, best = f; for(int j=-1;j<=1;j++) for(int i=-1;i<=1;i++){ vec2 n = vec2(i,j), q = n+.5+(vec2(hash(g+n+500.),hash(g+n+900.))-.5)*.85; float d = distance(q,f); if(d<d1){ d2 = d1; d1 = d; best = q; } else if(d<d2) d2 = d; } t = A4((g+best)*C,C*.6); a = t.rgb*(1.-.85*(1.-smoothstep(.03,.1,d2-d1))); }
+    if(uArt==3){ vec2 q = cp-uCropPx*.5; float n = 3.14159/floor(3.+size*9.), g = atan(q.y,q.x)+1.5708; g = abs(mod(g,2.*n)-n)-1.5708; t = A4(vec2(cos(g),sin(g))*length(q)+uCropPx*.5,1.); a = t.rgb; }
+    if(uArt==4){ float h = floor(cp.y/(cell*1.6)); vec2 q = cp; if(hash(vec2(h,1.))>.62 && hash(vec2(floor(cp.y/(cell*7.)),3.))>.45) q.x += (hash(vec2(h,7.))-.5)*.22*uCropPx.x; float d = side*(.004+.02*size); t = A4(q,1.); a = vec3(A(q+vec2(d,0),1.).r,t.g,A(q-vec2(d,0),1.).b); }
+    if(uArt==5){ vec2 q = cp; q.x += (sin(cp.y/side*9.)*.0015+noise(vec2(cp.y/side*260.,3.))*.05*smoothstep(.85,1.,cuv.y))*uCropPx.x; float d = side*.005; t = A4(q,d*.4); a = vec3(A(q+vec2(d,0),d*.6).r,t.g,A(q-vec2(d,0),d*.6).b); y = dot(a,W); a = mix(vec3(y),a,1.2)*(.92+.08*sin(cp.y/side*1400.))+vec3(.03,.01,.04)+(hash(cp/side*700.)-.5)*.07; }
+    if(uArt==6||uArt==7){ float C = cell*.55, w = length(uToCrop[0].xy*uCropPx)/C*.7+.03; vec2 g = mat2(.7071,.7071,-.7071,.7071)*cp/C; float d = length(fract(g)-.5);
+      if(uArt==6){ vec3 q = floor(a*4.+.5)/4.; q = clamp(mix(vec3(dot(q,W)),q,1.6),0.,1.); float r = sqrt(clamp(1.-y*1.15,0.,1.))*.62; a = mix(mix(q,vec3(1.),.3*smoothstep(.55,.95,y)),q*.45,1.-smoothstep(r-w,r+w,d)); a = mix(a,vec3(.05),smoothstep(.12,.3,edges(cp,max(side*.0018,1.)))); }
+      else { float r = sqrt(clamp(1.-y,0.,1.))*.76; a = mix(vec3(.95,.93,.87),vec3(.1,.1,.11),1.-smoothstep(r-w,r+w,d)); } }
+    if(uArt==8){ vec3 q = A(cp,side*.0025); float n = floor(mix(7.,2.,size)), l = dot(q,W), s = mix(.07,.96,floor(l*n+.5)/n); a = clamp(mix(vec3(s),q*s/max(l,.02),1.35),0.,1.); }
+    if(uArt==9){ float r = max(side*mix(.0008,.0035,size),1.), e = smoothstep(.05,.3,edges(cp,r)+.7*edges(cp,r*2.2)), h = sin((cp.x+cp.y)/side*520.)*.5+.5, h2 = sin((cp.x-cp.y)/side*520.)*.5+.5; float ink = max(e,max(smoothstep(.5,.15,y)*h*.55,smoothstep(.28,.05,y)*h2*.6)); a = vec3(.97,.96,.93)*(1.-ink*.88)+noise(cp/side*900.)*.1*ink; }
+    if(uArt==10){ float r = max(side*mix(.001,.005,size),1.); vec3 q = A(cp,r); q /= max(max(q.r,max(q.g,q.b)),.08); q = mix(vec3(dot(q,W)),q,1.9); a = clamp(q*(smoothstep(.05,.35,edges(cp,r))+.45*smoothstep(.05,.5,edges(cp,r*3.)))+a*.06,0.,1.); }
+    if(uArt==11){ float s = clamp(y*1.08-.02,0.,1.)*4.; a = s<1. ? mix(vec3(.03,.0,.2),vec3(.35,.0,.6),s) : s<2. ? mix(vec3(.35,.0,.6),vec3(.93,.2,.3),s-1.) : s<3. ? mix(vec3(.93,.2,.3),vec3(1.,.72,.1),s-2.) : mix(vec3(1.,.72,.1),vec3(1.,1.,.88),s-3.); }
+    if(uArt==12){ // peinture : dans chaque quart du disque, la moyenne du plus uni l'emporte
+      float r = max(side*mix(.003,.016,size),1.5)/3., low = 1e9; for(int c=0;c<4;c++){ vec2 s = vec2((c&1)*2-1,(c>>1)*2-1)*r; vec3 m = vec3(0.), v = vec3(0.); for(int n=0;n<16;n++){ vec3 q = A(cp+s*vec2(n&3,n>>2),r); m += q; v += q*q; } m /= 16.; float w = dot(abs(v/16.-m*m),vec3(1.)); if(w<low){ low = w; a = m; } } }
+    if(uArt==13||uArt==14){ vec3 s = vec3(0.); float j = hash(gl_FragCoord.xy); // flou de maquette, ou de vitesse
+      float r = side*.03*smoothstep(.06+.2*(1.-size),.5,abs(cuv.y-.55)); vec2 d = (cp-uCropPx*.5)*(.04+.3*size); for(int n=0;n<20;n++){ float i = float(n)+.5, g = (i+j)*2.39996; vec3 q = uArt==13 ? A(cp+vec2(cos(g),sin(g))*sqrt(i/20.)*r,r*.35) : A(cp-d*(i+j-.5)/20.,length(d)/20.); s += q*q; }
+      s = sqrt(s/20.); if(uArt==13){ a = mix(a,s,smoothstep(.0005,.003,r/side)); a = clamp(mix(vec3(dot(a,W)),a,1.35),0.,1.); } else a = mix(a,s,smoothstep(.05,.42,length(cp-uCropPx*.5)/max(uCropPx.x,uCropPx.y))); }
+    o = mix(here,vec4(clamp(a,0.,1.),t.a),k);
+  }
+  if(uCheck && o.a<1. && (here.a>0. || (min(cuv.x,cuv.y)>=0. && max(cuv.x,cuv.y)<=1.))){ vec2 k = floor(gl_FragCoord.xy/12.); o = vec4(mix(vec3(mod(k.x+k.y,2.)>0. ? .62 : .8),o.rgb,o.a),1.); }
 }`;
 
 const MAIN = HEAD + `
@@ -286,7 +325,7 @@ export function createEngine(canvas) {
   const ze = new Float32Array(12), za = new Float32Array(24), zb = new Float32Array(18), zr = new Float32Array(24), zd = new Float32Array(18);
   const sheets = {}, side = k => { const c = sheets[k] ??= document.createElement('canvas'), { width: w, height: h } = tint.c; if (c.width !== w || c.height !== h) { c.width = w; c.height = h; } return c.getContext('2d', { willReadFrequently: true }); }; // feuilles à part, faites à la demande
   let drawn = { list: null };
-  function resetMask() { drawn = { list: null }; washed = false; healKey = patchKey = matteKey = ''; gl.deleteTexture(patch); free(plain); patch = plain = null; const s = Math.min(1, 1536 / Math.max(sw, sh)); for (const l of masks.splice(0)) gl.deleteTexture(l.tex); for (const { c } of [tint]) { c.width = Math.max(1, Math.round(sw * s)); c.height = Math.max(1, Math.round(sh * s)); } }
+  function resetMask() { drawn = { list: null }; washed = false; healKey = patchKey = matteKey = wholeKey = whoKey = ''; gl.deleteTexture(patch); free(plain); patch = plain = null; const s = Math.min(1, 1536 / Math.max(sw, sh)); for (const l of masks.splice(0)) gl.deleteTexture(l.tex); for (const { c } of [tint]) { c.width = Math.max(1, Math.round(sw * s)); c.height = Math.max(1, Math.round(sh * s)); } }
   // strokes : [{ r: rayon / grand côté, x: gomme, c: couleur, ou z: numéro de zone, h: netteté, o: force, k: sélection à ne pas dépasser, t: pinceau, p: [u, v, pression, …] }]. Ne peint que ce qui est nouveau.
   function paintMask(strokes) {
     const end = strokes.at(-1);
@@ -423,8 +462,26 @@ export function createEngine(canvas) {
     return l.map(v => 255 * toGamma(Math.max(0, Math.min(1, a - b < 1e-6 ? A : B + (v - b) * (A - B) / (a - b)))));
   }
 
+  // Règle la photo, puis pose l'effet d'artiste s'il y en a un. Les repères de couleur (écrêtage, zone peinte) se voient sans l'effet.
+  let art, whole, who, part, wholeKey = '', whoKey = '';
+  function draw(o) {
+    const { e, W, H, toFrame, matte = -1 } = o, code = artCode(e.art); if (!code || !(e.artAmt > 0) || matte >= 0 || o.showClip || o.showZone >= 0) return develop(o);
+    const [cw, ch] = cropSize(e.crop, sw, sh), big = Math.max(cw, ch), need = big / Math.hypot(toFrame[0], toFrame[1]), most = Math.min(big, need <= 600 ? 600 : need <= 2100 ? 2100 : 4096, gl.getParameter(gl.MAX_TEXTURE_SIZE)), [ow, oh] = oriented(e.crop, sw, sh), all = (w, h) => ({ W: w, H: h, e, toFrame: [e.crop.w * ow / w, 0, 0, e.crop.h * oh / h, (e.crop.cx - e.crop.w / 2) * ow, (e.crop.cy - e.crop.h / 2) * oh] });
+    const key = JSON.stringify({ ...e, wash: washed, cube: luts.has(e.lut), layers: 0, art: 0, artOn: 0, artAmt: 0, artSize: 0 }), s = most / big, bw = Math.max(1, Math.round(cw * s)), bh = Math.max(1, Math.round(ch * s));
+    if (key !== wholeKey || !whole || Math.max(whole.w, whole.h) < Math.round(most)) {
+      if (!whole || whole.w !== bw || whole.h !== bh) { free(whole); gl.activeTexture(gl.TEXTURE0); const t = texture(gl.LINEAR_MIPMAP_LINEAR), fb = gl.createFramebuffer(); gl.texStorage2D(gl.TEXTURE_2D, Math.floor(Math.log2(Math.max(bw, bh))) + 1, gl.RGBA8, bw, bh); gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0); whole = { t, f: fb, w: bw, h: bh }; }
+      develop({ ...all(bw, bh), fbo: whole.f }); bind(0, whole.t); gl.generateMipmap(gl.TEXTURE_2D); wholeKey = key;
+    }
+    const z = e.artOn ? e.strokes.find(q => q.su)?.z ?? -1 : -1; if (z >= 0 && key !== whoKey) { const q = Math.min(1, 1024 / big), w = Math.max(1, Math.round(cw * q)), h = Math.max(1, Math.round(ch * q)); if (who?.w !== w || who?.h !== h) { free(who); gl.activeTexture(gl.TEXTURE0); who = target(w, h, gl.RGBA8); } develop({ ...all(w, h), fbo: who.f, matte: z }); whoKey = key; }
+    if (!part || part.w < W || part.h < H) { free(part); gl.activeTexture(gl.TEXTURE0); part = target(Math.max(W, part?.w ?? 0), Math.max(H, part?.h ?? 0), gl.RGBA16F); }
+    develop({ ...o, fbo: part.f }); art ??= program(ART); const { p, u } = art, m = mul(frameToCrop(e.crop, sw, sh), toFrame);
+    gl.useProgram(p); gl.bindFramebuffer(gl.FRAMEBUFFER, o.fbo ?? null); gl.viewport(0, 0, W, H); bind(0, whole.t); bind(1, part.t); bind(2, z >= 0 ? who.t : whole.t); gl.uniform1i(u.uAll, 0); gl.uniform1i(u.uHere, 1); gl.uniform1i(u.uWho, 2);
+    gl.uniformMatrix3fv(u.uToCrop, false, [m[0], m[1], 0, m[2], m[3], 0, m[4], m[5], 1]); gl.uniform2f(u.uOrigin, ...(o.origin ?? [0, 0])); gl.uniform2f(u.uCropPx, cw, ch); gl.uniform2f(u.uK, e.artAmt / 100, (e.artSize ?? 35) / 100); gl.uniform1f(u.uFlip, o.flip ?? 0); gl.uniform1f(u.uFine, whole.w / cw); gl.uniform1f(u.uLod, Math.max(0, Math.log2(whole.w / cw * big / need)));
+    gl.uniform1i(u.uArt, code); gl.uniform1i(u.uZone, z < 0 ? 0 : e.artOn === 'front' ? 1 : 2); gl.uniform1i(u.uCheck, !o.fbo); gl.drawArrays(gl.TRIANGLES, 0, 3);
+  }
+
   // toFrame : pixel de sortie -> repère cadre. bound : 0 rien, 1 limite à l'image, 2 limite au recadrage.
-  function draw({ fbo = null, W, H, flip = 0, origin = [0, 0], toFrame, e, bound = 0, showClip = false, showZone = -1, clipX = 0, matte = -1 }) {
+  function develop({ fbo = null, W, H, flip = 0, origin = [0, 0], toFrame, e, bound = 0, showClip = false, showZone = -1, clipX = 0, matte = -1 }) {
     const fixed = patches(e.heals?.filter(q => q.ai && getMask(q.id)) ?? []), hand = e.strokes.some(s => !s.c), dyed = e.strokes.some(s => s.c), zones = hand ? e.zones : []; if (hand || dyed) paintMask(e.strokes);
     const { p, u } = main, n = k => (e[k] ?? 0) / 100, f = (k, v) => gl.uniform1f(u[k], v);
     gl.useProgram(p); gl.bindFramebuffer(gl.FRAMEBUFFER, fbo); gl.viewport(0, 0, W, H);

@@ -143,6 +143,8 @@ for (const persV of [-100, 40, 100]) for (const persH of [-100, 0, 100]) for (co
 M.warp({}, [.2, .7], 6, 4).forEach((q, i) => near(q, [.2, .7][i]));
 const box = { w: 4, h: 3, n: 1, d: Uint8Array.from([0, 0, 0, 0, 0, 9, 8, 0, 0, 0, 0, 0]) }; assert.deepEqual([...K.shift(box, 1, 1).d], [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 9, 8]); assert.deepEqual([...K.shift(box, -1, -1).d], [9, 8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]); assert.equal(K.bounds(K.shift(box, 9, 0).d, 4, 3), null);
 assert.deepEqual([...K.mix({ ...box, d: box.d.map(v => v && 255) }, { ...box, d: box.d.map((_, i) => (i === 5 ? 255 : 0)) }, 'cut').d], [0, 0, 0, 0, 0, 0, 255, 0, 0, 0, 0, 0]);
+{ const V = await import('./film.js'); assert.deepEqual(V.shape(4000, 3000, 0), [1440, 1080]); assert.deepEqual(V.shape(4000, 3000, 9 / 16), [1080, 1920]); for (const [w, h] of [[9000, 900], [333, 777], [1, 1]]) for (const v of V.shape(w, h, 0)) assert.ok(v % 2 === 0 && v >= 2 && v <= 1920); assert.ok(V.ease(-1) === 0 && V.ease(2) === 1); }
+{ const { ARTS, artCode } = await import('./arts.js'), fs = await import('node:fs'); const code = fs.readFileSync('engine.js', 'utf8'); Object.keys(ARTS).forEach((k, i) => { assert.equal(artCode(k), i + 1); assert.ok(code.includes(`uArt==${i + 1}`) , k); }); assert.equal(artCode(''), 0); }
 // Traduction : mêmes valeurs insérées des deux côtés.
 const marks = q => (q.match(/\{\d\}/g) ?? []).sort().join(); for (const [fr, en] of Object.entries((await import('./lang/en.js')).default)) { assert.equal(marks(en), marks(fr), fr); assert.ok(en.trim(), fr); }
 console.log('ok');
