@@ -1,13 +1,147 @@
 {
-  "name": "Virage, retouche photo", "short_name": "Virage", "lang": "fr",
-  "start_url": "./", "scope": "./", "display": "standalone",
-  "background_color": "#202020", "theme_color": "#2b2b2b",
-  "categories": ["photo", "productivity"],
-  "shortcuts": [{ "name": "Créer une image", "url": "./#creer", "icons": [{ "src": "icons/192.png", "sizes": "192x192" }] }],
-  "file_handlers": [{ "action": "./", "accept": { "application/x-virage": [".virage"], "image/jpeg": [".jpg", ".jpeg"], "image/png": [".png"], "image/webp": [".webp"], "image/tiff": [".tif", ".tiff"], "image/x-raw": [".dng", ".cr2", ".cr3", ".nef", ".arw", ".raf", ".orf", ".rw2"] } }],
+  "name": "Virage, retouche photo",
+  "short_name": "Virage",
+  "lang": "fr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#202020",
+  "theme_color": "#2b2b2b",
+  "categories": [
+    "photo",
+    "productivity"
+  ],
+  "shortcuts": [
+    {
+      "name": "Créer une image",
+      "url": "./#creer",
+      "icons": [
+        {
+          "src": "icons/192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "Détourer le sujet",
+      "url": "./#detourer",
+      "icons": [
+        {
+          "src": "icons/192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "Effacer un objet",
+      "url": "./#effacer",
+      "icons": [
+        {
+          "src": "icons/192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "Montage de photos",
+      "url": "./#montage",
+      "icons": [
+        {
+          "src": "icons/192.png",
+          "sizes": "192x192"
+        }
+      ]
+    }
+  ],
+  "file_handlers": [
+    {
+      "action": "./",
+      "name": "Projet Virage",
+      "accept": {
+        "application/x-virage": [
+          ".virage"
+        ]
+      },
+      "icons": [
+        {
+          "src": "icons/fichier-48.png",
+          "sizes": "48x48",
+          "type": "image/png"
+        },
+        {
+          "src": "icons/fichier-256.png",
+          "sizes": "256x256",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "action": "./",
+      "name": "Rapport de bug Virage",
+      "accept": {
+        "application/x-virage-bug": [
+          ".vbug"
+        ]
+      },
+      "icons": [
+        {
+          "src": "icons/bug-48.png",
+          "sizes": "48x48",
+          "type": "image/png"
+        },
+        {
+          "src": "icons/bug-256.png",
+          "sizes": "256x256",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "action": "./",
+      "accept": {
+        "image/jpeg": [
+          ".jpg",
+          ".jpeg"
+        ],
+        "image/png": [
+          ".png"
+        ],
+        "image/webp": [
+          ".webp"
+        ],
+        "image/tiff": [
+          ".tif",
+          ".tiff"
+        ],
+        "image/x-raw": [
+          ".dng",
+          ".cr2",
+          ".cr3",
+          ".nef",
+          ".arw",
+          ".raf",
+          ".orf",
+          ".rw2"
+        ]
+      }
+    }
+  ],
   "icons": [
-    { "src": "icons/192.png", "sizes": "192x192", "type": "image/png" },
-    { "src": "icons/512.png", "sizes": "512x512", "type": "image/png" },
-    { "src": "icons/512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    {
+      "src": "icons/192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
   ]
 }

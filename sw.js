@@ -1,15 +1,19 @@
 // Réseau d'abord, cache en secours : toujours à jour en ligne, utilisable hors ligne.
 const CACHE = 'virage', FILES = ['./', 'style.css', 'app.js', 'engine.js', 'math.js', 'manifest.webmanifest', 'icons/192.png', 'icons/512.png', 'icons/180.png',
-  'formats.js', 'tools.js', 'export.js', 'presets.js', 'layers.js', 'project.js', 'pages.css', 'aide.html', 'confidentialite.html', 'mentions.html', 'heal.js', 'disk.js', 'fill.js', 'fill.worker.js', 'codec.worker.js', 'fonts/archivo.woff2', 'icons/logo.svg',
+  'formats.js', 'tools.js', 'export.js', 'presets.js', 'layers.js', 'project.js', 'pages.css', 'aide.html', 'confidentialite.html', 'mentions.html', 'heal.js', 'disk.js', 'masks.js', 'looks.js', 'wheel.js', 'ai.js', 'ai.worker.js', 'fill.js', 'fill.worker.js', 'codec.worker.js', 'fonts/archivo.woff2', 'icons/logo.svg', 'icons/fichier-48.png', 'icons/fichier-256.png', 'icons/bug-48.png', 'icons/bug-256.png',
   ...['avif_enc', 'jxl_enc', 'webp_enc', 'jxl_dec'].flatMap(f => [`vendor/jsquash/${f}.js`, `vendor/jsquash/${f}.wasm`]),
   'decode.worker.js', 'vendor/utif/UTIF.js', 'vendor/libheif/libheif-bundle.js',
   ...['worker.browser.js', 'worker-protocol.js', 'errors.js', 'worker-entry.browser.js', 'browser.js', 'core.js', 'flashraw_bindgen.js', 'threads.js', 'flashraw_simd.wasm'].map(f => 'vendor/flashraw/' + f)];
+// Ces deux en-têtes autorisent plusieurs cœurs à la fois : l'IA va plus vite. Un hébergement simple ne sait pas les ajouter, alors on le fait ici.
+const isolate = r => { if (r.type !== 'basic' && r.type !== 'default' || r.status !== 200) return r; const h = new Headers(r.headers); h.set('Cross-Origin-Opener-Policy', 'same-origin'); h.set('Cross-Origin-Embedder-Policy', 'require-corp'); return new Response(r.body, { status: r.status, statusText: r.statusText, headers: h }); };
 addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => skipWaiting())));
 addEventListener('activate', e => e.waitUntil(clients.claim()));
 addEventListener('fetch', e => {
   if (e.request.method !== 'GET' || !e.request.url.startsWith(registration.scope)) return;
+  // Les IA sont lourdes et ne changent pas : gardées à la première demande, dans leur propre réserve, jamais avant.
+  if (e.request.url.startsWith(registration.scope + 'ia/')) return e.respondWith(caches.open('virage-ia').then(async c => (await c.match(e.request)) ?? fetch(e.request).then(r => { if (r.ok) e.waitUntil(c.put(e.request, r.clone()).catch(() => {})); return r; })).then(isolate));
   e.respondWith(fetch(e.request).then(r => {
     if (r.ok) { const copy = r.clone(); e.waitUntil(caches.open(CACHE).then(c => c.put(e.request, copy))); }
     return r;
-  }).catch(async () => (await caches.match(e.request, { ignoreSearch: true })) ?? Response.error()));
+  }).catch(async () => (await caches.match(e.request, { ignoreSearch: true })) ?? Response.error()).then(isolate));
 });

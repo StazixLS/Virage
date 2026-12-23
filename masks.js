@@ -1,0 +1,57 @@
+// Masques et images posés sur la photo par un outil : sujet détouré, baguette, seau, couleurs trouvées par l'IA, morceau effacé.
+// Chacun est gardé dans le navigateur : { w, h, n, d } ; n : 1 masque, 3 couleurs, 4 couleurs et opacité ; d : octets, ligne par ligne.
+import * as disk from './disk.js';
+import { clamp } from './math.js';
+const kept = new Map(), shapes = new Map();
+export async function keep(m) { const id = disk.newId(); kept.set(id, m); let ok = true; try { await disk.put('m:' + id, m); } catch { ok = false; } return { id, ok }; }
+export const get = id => kept.get(id);
+export async function load(ids) { let lost = 0; for (const id of new Set(ids)) if (!kept.has(id)) { const m = await disk.get('m:' + id).catch(() => null); m ? kept.set(id, m) : lost++; } return lost; }
+
+// Distance de chaque point au plus proche point voulu (deux passages, à 5 % près).
+function distance(on, w, h) {
+  const d = Float32Array.from(on, v => (v ? 0 : 1e9)), D = Math.SQRT2;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = y * w + x; let v = d[i]; if (x) v = Math.min(v, d[i - 1] + 1); if (y) { v = Math.min(v, d[i - w] + 1); if (x) v = Math.min(v, d[i - w - 1] + D); if (x < w - 1) v = Math.min(v, d[i - w + 1] + D); } d[i] = v; }
+  for (let y = h - 1; y >= 0; y--) for (let x = w - 1; x >= 0; x--) { const i = y * w + x; let v = d[i]; if (x < w - 1) v = Math.min(v, d[i + 1] + 1); if (y < h - 1) { v = Math.min(v, d[i + w] + 1); if (x < w - 1) v = Math.min(v, d[i + w + 1] + D); if (x) v = Math.min(v, d[i + w - 1] + D); } d[i] = v; }
+  return d;
+}
+export function blur(a, w, h, r) { // moyenne glissante, dans les deux sens
+  r = Math.round(r); if (r < 1) return a; const t = new Float32Array(a.length), o = new Float32Array(a.length), n = 2 * r + 1;
+  for (let y = 0; y < h; y++) { let s = 0; for (let x = -r; x <= r; x++) s += a[y * w + clamp(x, 0, w - 1)]; for (let x = 0; x < w; x++) { t[y * w + x] = s / n; s += a[y * w + Math.min(w - 1, x + r + 1)] - a[y * w + Math.max(0, x - r)]; } }
+  for (let x = 0; x < w; x++) { let s = 0; for (let y = -r; y <= r; y++) s += t[clamp(y, 0, h - 1) * w + x]; for (let y = 0; y < h; y++) { o[y * w + x] = s / n; s += t[Math.min(h - 1, y + r + 1) * w + x] - t[Math.max(0, y - r) * w + x]; } }
+  return o;
+}
+// Marge (points, moins : rétrécit) et douceur du bord. Sans l'une ni l'autre, le bord d'origine est gardé, cheveux compris.
+export function grow(a, w, h, margin, soft) {
+  let o = a;
+  if (margin) { const out = margin > 0, d = distance(Uint8Array.from(a, v => (out ? v > 127 : v < 128)), w, h), g = Math.abs(margin); o = Float32Array.from(a, (v, i) => { const k = 255 * clamp(g + 1 - d[i], 0, 1); return out ? Math.max(v, k) : Math.min(v, 255 - k); }); }
+  return soft ? blur(blur(o, w, h, soft), w, h, soft / 2) : o;
+}
+// Garde seulement le morceau du masque touché en (x, y), ou null si on est tombé à côté.
+export function part(a, w, h, x, y) {
+  const s = Math.round(y) * w + Math.round(x); if (!(a[s] > 100)) return null; const o = new Uint8Array(a.length), q = [s]; o[s] = a[s];
+  while (q.length) { const i = q.pop(), X = i % w; for (const j of [X ? i - 1 : -1, X < w - 1 ? i + 1 : -1, i - w, i + w]) if (j >= 0 && j < a.length && !o[j] && a[j] > 24) { o[j] = a[j]; q.push(j); } }
+  return o;
+}
+// Baguette et seau : tout ce qui ressemble au point touché. near : seulement ce qui lui est relié. tol : 0 à 100.
+export function flood({ data: d, width: w, height: h }, x, y, tol, near = true) {
+  const s = clamp(Math.round(y), 0, h - 1) * w + clamp(Math.round(x), 0, w - 1), c = [0, 1, 2].map(k => d[s * 4 + k]), T = (4 + tol * 1.6) ** 2, o = new Uint8Array(w * h);
+  const like = i => (d[i * 4] - c[0]) ** 2 * .9 + (d[i * 4 + 1] - c[1]) ** 2 * 1.4 + (d[i * 4 + 2] - c[2]) ** 2 * .7 < T;
+  if (!near) for (let i = 0; i < o.length; i++) o[i] = like(i) ? 255 : 0;
+  else { const q = [s]; o[s] = 255; while (q.length) { const i = q.pop(), X = i % w; for (const j of [X ? i - 1 : -1, X < w - 1 ? i + 1 : -1, i - w, i + w]) if (j >= 0 && j < o.length && !o[j] && like(j)) { o[j] = 255; q.push(j); } } }
+  return Uint8Array.from(grow(grow(o, w, h, 1, 0), w, h, 0, 1)); // bouche les petits trous et adoucit l'escalier
+}
+// Colle un masque a (w × h) dans une fenêtre d'un masque plus grand.
+export function placeIn(a, w, h, W, H, x0, y0, bw, bh) {
+  const o = new Uint8Array(W * H); for (let y = Math.max(0, Math.floor(y0)); y < Math.min(H, y0 + bh); y++) for (let x = Math.max(0, Math.floor(x0)); x < Math.min(W, x0 + bw); x++) o[y * W + x] = a[Math.min(h - 1, Math.floor((y - y0) / bh * h)) * w + clamp(Math.floor((x - x0) / bw * w), 0, w - 1)] ?? 0;
+  return o;
+}
+export function bounds(a, w, h) { let x0 = w, y0 = h, x1 = -1, y1 = -1; for (let i = 0; i < a.length; i++) if (a[i] > 127) { const x = i % w, y = (i / w) | 0; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; } return x1 < 0 ? null : [x0 / w, y0 / h, (x1 + 1) / w, (y1 + 1) / h]; }
+
+// Dessin d'un trait « masque » : blanc ou de la couleur du trait, ou avec ses propres couleurs. gr, so : marge et douceur, en millièmes du grand côté.
+export function shape(s) {
+  const key = [s.m, s.c, s.gr, s.so].join(); if (shapes.has(key)) return shapes.get(key); const m = kept.get(s.m); if (!m) return null; if (shapes.size > 8) shapes.clear();
+  const { w, h, n, d } = m, im = new ImageData(w, h), big = Math.max(w, h) / 1000, c = s.c && n === 1 ? [1, 3, 5].map(i => parseInt(s.c.slice(i, i + 2), 16)) : [255, 255, 255];
+  if (n === 1) { const a = grow(d, w, h, (s.gr ?? 0) * big, (s.so ?? 0) * big); for (let i = 0; i < w * h; i++) { im.data[i * 4] = c[0]; im.data[i * 4 + 1] = c[1]; im.data[i * 4 + 2] = c[2]; im.data[i * 4 + 3] = a[i]; } }
+  else for (let i = 0; i < w * h; i++) for (let k = 0; k < 4; k++) im.data[i * 4 + k] = k < n ? d[i * n + k] : 255;
+  const k = document.createElement('canvas'); k.width = w; k.height = h; k.getContext('2d').putImageData(im, 0, 0); shapes.set(key, k); return k;
+}

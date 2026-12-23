@@ -1,6 +1,6 @@
 // Ouvre n'importe quelle photo. Renvoie soit { bitmap }, soit { raw } (lumière linéaire du capteur, demi-flottants).
 const RAW = 'raw rwl rw2 cr2 cr3 crw nef nrw arw sr2 srf arq raf dng orf ori pef srw mrw iiq mos 3fr fff kdc dcr dcs k25 erf mef x3f ari gpr cap eip'.split(' ');
-const ext = f => f.name.split('.').pop().toLowerCase();
+const ext = f => (f.name ?? '').split('.').pop().toLowerCase();
 export const isRaw = f => RAW.includes(ext(f));
 const phone = matchMedia('(pointer: coarse)').matches;
 

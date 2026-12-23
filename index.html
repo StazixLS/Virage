@@ -41,26 +41,46 @@
     <canvas id="over" aria-hidden="true"></canvas>
     <div id="split" role="slider" tabindex="0" aria-label="Limite entre avant et après" aria-valuemin="0" aria-valuemax="100" hidden><b>Avant</b><b>Après</b></div>
     <div id="crop" hidden>
-      <i data-h="nw"></i><i data-h="n"></i><i data-h="ne"></i><i data-h="e"></i><i data-h="se"></i><i data-h="s"></i><i data-h="sw"></i><i data-h="w"></i>
+      <i data-h="nw"></i><i data-h="n"></i><i data-h="ne"></i><i data-h="e"></i><i data-h="se"></i><i data-h="s"></i><i data-h="sw"></i><i data-h="w"></i><b id="cropSize" role="status"></b>
     </div>
+    <div id="sub" role="group" aria-label="Calque en cours de retouche"><b id="subName"></b><button id="subNo">Annuler</button><button id="subOk" class="primary">Terminer</button></div>
     <div id="ring" hidden></div>
     <canvas id="loupe" width="132" height="132" hidden></canvas>
     <button id="keys" data-i="keys" aria-label="Raccourcis clavier" title="Raccourcis clavier (touche ?)"></button>
+    <div id="quick" role="toolbar" aria-label="Tes raccourcis"></div>
     <button id="zoom" title="Ajuster ou 100 % (touche Z)">Ajusté</button>
     <div id="drop">
-      <canvas id="proof" aria-hidden="true"></canvas>
-      <div>
-        <p>Virage</p>
-        <span>Dépose tes photos ici. Elles restent sur ton appareil.</span>
-        <div class="row"><button id="open2" class="primary">Choisir des photos</button><button id="new2">Créer une image</button><button id="demo">Essayer avec celle-ci</button>
-      <div class="links"><a href="aide.html">Aide</a><a href="confidentialite.html">Vie privée</a><a href="mentions.html">Mentions et licences</a></div></div>
-        <small>RAW, JPEG, PNG, HEIC, TIFF, WebP, AVIF, JPEG XL</small>
-      </div>
+      <section class="hero">
+        <div id="proof"></div>
+        <div class="say">
+          <p>Virage</p>
+          <span>La retouche photo complète et gratuite, sur ordinateur, tablette et téléphone.</span>
+          <div class="row"><button id="open2" class="primary">Choisir des photos</button><button id="new2">Créer une image</button><button id="demo">Essayer avec celle-ci</button></div>
+          <small>Ou dépose tes photos ici : RAW, JPEG, PNG, HEIC, TIFF, WebP, AVIF, JPEG XL</small>
+        </div>
+      </section>
+      <section class="inside">
+        <h2>Tout est dedans, dès l'ouverture</h2>
+        <div class="lists">
+          <div><h3 data-i="light">Développer</h3><p>Lumière, courbes, couleurs une par une, teinte par tons, netteté, bruit, grain, perspective, 44 styles et les tiens. Tes préréglages Lightroom et tes filtres .cube s'importent.</p></div>
+          <div><h3 data-i="magic">Laisser faire</h3><p>Touche une personne : elle est détourée. Floute le fond, change-le, glisse un texte derrière. Efface un passant. Mets en couleurs une vieille photo.</p></div>
+          <div><h3 data-i="layers">Composer</h3><p>Textes, formes, images et dégradés en calques. Ombres, contours, modes de fusion. Montages de plusieurs photos en dix dispositions et douze habillages.</p></div>
+          <div><h3 data-i="save">Sortir</h3><p>JPEG, PNG, WebP, AVIF, TIFF 16 bits, PDF. Au poids que tu veux, au format d'Instagram, ou en projet pour reprendre demain.</p></div>
+        </div>
+      </section>
+      <section class="facts">
+        <h2>Tes photos restent chez toi</h2>
+        <p>Virage travaille sur ton appareil, intelligence artificielle comprise. Aucune photo n'est envoyée. Pas de compte, pas de pub, pas de filigrane, pas de limite.</p>
+        <p>Il s'installe depuis le navigateur : « Installer l'application » dans Chrome ou Edge, « Sur l'écran d'accueil » dans Safari. Ensuite, il marche sans connexion.</p>
+        <div class="row"><button data-report="note" data-i="star">Noter Virage</button><button data-report="bug" data-i="help">Signaler un bug</button></div>
+        <div class="links"><a href="aide.html">Aide</a><a href="confidentialite.html">Vie privée</a><a href="mentions.html">Mentions, licences et crédits des IA</a></div>
+      </section>
     </div>
   </div>
   <div id="film" aria-label="Photos ouvertes"><div id="rate"></div></div>
 </main>
 <aside aria-label="Outils">
+  <div id="widen" role="separator" tabindex="0" aria-orientation="vertical" aria-label="Largeur des outils" title="Tirer pour élargir"></div>
   <nav id="tabs" role="tablist"></nav>
   <div id="histo">
     <canvas width="256" height="80" role="img" aria-label="Histogramme"></canvas>
@@ -71,8 +91,16 @@
 <input id="file" type="file" multiple hidden>
 <input id="moodFile" type="file" hidden>
 <input id="layerFile" type="file" multiple hidden>
+<input id="fontFile" type="file" accept=".ttf,.otf,.woff,.woff2" multiple hidden>
 <input id="lookFile" type="file" accept=".xmp,.lrtemplate,.acv,.cube" multiple hidden>
-<div id="toast" role="status"></div>
+<div id="toast" role="status" popover="manual"></div>
+<dialog id="shareDlg" class="light" aria-labelledby="shareTitle">
+  <h2 id="shareTitle">Partager</h2><div id="shareBody"></div>
+  <form method="dialog"><menu><button>Fermer</button></menu></form>
+</dialog>
+<dialog id="reportDlg" class="light" aria-labelledby="reportTitle">
+  <h2 id="reportTitle">Ton avis</h2><div id="reportBody"></div>
+</dialog>
 <dialog id="keysDlg" class="light" aria-labelledby="keysTitle">
   <h2 id="keysTitle">Raccourcis clavier</h2>
   <dl></dl>

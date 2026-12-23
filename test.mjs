@@ -95,10 +95,43 @@ assert.ok(seen === 168 && good / seen > .85, `motif prolongé : ${good}/${seen}`
 const two = image(40, 20, x => (x < 20 ? [60, 60, 60] : [180, 180, 180])), touch = new Uint8ClampedArray(3200); touch.set([255, 0, 0, 255], (10 * 40 + 4) * 4); touch.set([0, 0, 255, 255], (10 * 40 + 35) * 4);
 const sp = F.spread(two, touch); assert.ok(sp[(3 * 40 + 18) * 4] > 240 && sp[(3 * 40 + 21) * 4 + 2] > 240, 'la couleur s\'arrête au contour');
 // ---------- project.js, layers.js, perspective ----------
-const J = await import('./project.js'), bad = J.cleanEdit({ exp: 99, lut: '../x', crop: { r: 9, w: 'a' }, zones: [{ exp: 50, col: 'red' }], strokes: [{ p: [0, 0, NaN] }, { p: [.1, .1, 1], c: 'x"y' }], layers: [{ t: 'img', id: 'f:e:1' }, { t: 'text', text: 'a', c: 'url()' }], heals: [{ id: 'a', x: 0, y: 0, w: 2000, h: 1, gw: 10, gh: 10 }] }, { exp: ['', -5, 5] });
+const J = await import('./project.js'), ok1 = J.cleanEdit({ strokes: [{ p: [0, 0, 1], m: 'ab12', su: 1, gr: 5, z: 1 }, { p: [0, 0, 1], m: '../x' }], heals: [{ id: 'a1', ai: 1, x: .1, y: .1, w: .3, h: .2 }, { id: 'a2', ai: 1, x: 9, y: 0, w: 1, h: 1 }], zones: [{ flo: 500 }], layers: [{ t: 'star', bm: 'multiply', c2: '#ff0000', bh: 1 }, { t: 'rect', bm: 'url(x)' }, { t: 'toString' }] }, {});
+assert.deepEqual([ok1.strokes[0].m, ok1.strokes[0].su, ok1.strokes[1].m, ok1.heals.length, ok1.heals[0].w, ok1.zones[0].flo, ok1.layers.length, ok1.layers[0].bm, ok1.layers[0].c2, ok1.layers[1].bm], ['ab12', 1, undefined, 1, .3, 100, 2, 'multiply', '#ff0000', undefined]);
+const bad = J.cleanEdit({ exp: 99, lut: '../x', crop: { r: 9, w: 'a' }, zones: [{ exp: 50, col: 'red' }], strokes: [{ p: [0, 0, NaN] }, { p: [.1, .1, 1], c: 'x"y' }], layers: [{ t: 'img', id: 'f:e:1' }, { t: 'text', text: 'a', c: 'url()' }], heals: [{ id: 'a', x: 0, y: 0, w: 2000, h: 1, gw: 10, gh: 10 }] }, { exp: ['', -5, 5] });
 assert.deepEqual([bad.exp, bad.lut, bad.crop.r, bad.crop.w, bad.zones[0].exp, bad.zones[0].col, bad.strokes.length, bad.strokes[0].c, bad.layers.length, bad.layers[0].c, bad.heals.length], [5, '', 3, 1, 3, 0, 1, undefined, 1, '#ffffff', 0]);
 await assert.rejects(J.read(new Blob(['VIRAGE01\xff\xff\xff\xff'])));
-const Y = await import('./layers.js'); for (const k in Y.LAYOUTS) for (const n of [1, 2, 3, 5, 12]) { const a = Y.arrange(k, n, 1080, 1350); assert.equal(a.length, n); if (k !== 'loose') for (const o of a) { const hw = o.s * 1350 / 1080 / 2, hh = o.s / o.ar / 2; assert.ok(o.x - hw >= -.5 && o.x + hw <= .5 && o.y - hh >= -.5 && o.y + hh <= .5); } }
+const Y = await import('./layers.js');
+{ // lumière accordée : le détail de la copie, le ton de l'ébauche, rien hors du trou
+  const im = f => ({ width: 40, height: 30, data: Uint8ClampedArray.from({ length: 4800 }, (_, i) => (i % 4 === 3 ? 255 : f(i >> 2))) }), o = F.relight(im(() => 100), { copy: im(i => (i % 2 ? 210 : 190)), hole: Uint8Array.from({ length: 1200 }, (_, i) => +(i > 599)) }, 4), at = (20 * 40 + 20) * 4;
+  assert.ok(Math.abs(o[at] - 90) < 4 && Math.abs(o[at + 4] - 110) < 4 && o[at + 3] === 255 && o[3] === 0 && o[0] === 100, String([o[at], o[at + 4]]));
+}
+{ // dossiers : ranger, imbriquer, sortir, copier, réparer
+  const ids = l => l.map(q => q.k).join(''), D = (k, g) => ({ k, t: 'dir', id: 'd' + k, o: 50, ...(g ? { g } : {}) }), Q = (k, g) => ({ k, t: 'rect', o: 100, ...(g ? { g } : {}) }); let l = [Q('a'), Q('b'), D('X'), D('Y'), Q('c')];
+  l = Y.put(l, 0, { into: 2 }); assert.equal(ids(l), 'baXYc'); l = Y.put(l, 2, { into: 3 }); assert.equal(ids(l), 'baXYc'); assert.deepEqual(Y.parents(l, l[1]).map(q => q.k), ['X', 'Y']); assert.equal(Y.block(l, 3).length, 3);
+  assert.equal(Y.put(l, 3, { into: 2 }), l, 'un dossier ne va pas dans lui-même'); l = Y.put(l, 4, { below: 1 }); assert.equal(ids(l), 'bcaXY'); assert.equal(l[1].g, 'dX'); l = Y.put(l, 1, {}); assert.equal(ids(l), 'baXYc'); assert.equal(l[4].g, undefined);
+  l[3].off = true; assert.ok(Y.is(l, l[1], 'off') && !Y.is(l, l[0], 'off')); l[2].cl = true; assert.equal(Y.rows(l).map(r => r.l.k).join(''), 'cYXb');
+  const c = Y.copy(l, 3); assert.ok(c[2].id !== 'dY' && c[1].g === c[2].id && c[0].g === c[1].id); assert.equal(ids(Y.tidy([D('X'), Q('a', 'dX'), Q('b', 'nul'), D('P', 'dR'), D('R', 'dP')])), 'aXbRP'.replace('RP', 'PR').replace('PR', ids(Y.tidy([D('P', 'dR'), D('R', 'dP')]))));
+}
+for (const skin in Y.SKINS) for (const k in Y.LAYOUTS) for (const n of [1, 2, 3, 5, 12]) for (const [w, h] of [[1080, 1350], [1920, 1080]]) {
+  const big = Math.max(w, h), a = Y.arrange(k, n, w, h, skin); assert.equal(a.length, n); if (['loose', 'fan', 'ring'].includes(k) || Y.SKINS[skin].tilt) continue; let area = 0;
+  for (const o of a) { const m = o.bd ? (o.bw ?? 4.5) / 100 * Math.min(o.s, o.s / o.ar) : 0, hw = (o.s / 2 + m) * big / w, hh = o.s / o.ar / 2 * big / h, my = m * big / h; area += o.s * o.s / o.ar * big * big / w / h; assert.ok(o.x - hw >= -.501 && o.x + hw <= .501 && o.y - hh - my >= -.501 && o.y + hh + my * (o.pola ? 4 : 1) <= .501, JSON.stringify([skin, k, n, o])); }
+  if (skin === 'none' && k !== 'film') near(area, 1, 1e-6); // bord à bord : tout le cadre est couvert, sans chevauchement
+}
+{ let t = Y.fit(null, 5, 1.5); assert.equal(Y.leaves(t).length, 5); near(Y.leaves(t).reduce((s, q) => s + q[2] * q[3], 0), 1, 1e-9); t = Y.removeLeaf(t, Y.leaves(t)[1][4]); assert.equal(Y.leaves(t).length, 4); near(Y.leaves(t).reduce((s, q) => s + q[2] * q[3], 0), 1, 1e-9); assert.equal(Y.removeLeaf(null, ''), null); assert.deepEqual(Y.cleanTree({ v: 1, r: 9, a: 'x', b: {} }), { v: true, r: .9, a: null, b: { v: false, r: .5, a: null, b: null } }); }
+// ---------- functions/api/report.js : Discord est remplacé par un faux ----------
+{ const { onRequestPost } = await import('./functions/api/report.js'), real = globalThis.fetch, sent = []; globalThis.fetch = async (u, o) => { sent.push([String(u), o]); return new Response('{}'); };
+  const post = (b, env = { DISCORD_WEBHOOK: 'https://discord.invalid/hook' }) => onRequestPost({ env, request: new Request('https://x.invalid/api/report', { method: 'POST', body: typeof b === 'string' ? b : JSON.stringify(b) }) }).then(r => r.status);
+  try {
+    assert.equal(await post({ kind: 'bug', message: 'Plantage @everyone', id: 'abc123', system: { version: '1' }, screenshot: 'data:image/png;base64,AAAA' }), 200); const f = sent[0][1].body, p = JSON.parse(f.get('payload_json')), v = JSON.parse(await f.get('files[1]').text());
+    assert.deepEqual(p.allowed_mentions, { parse: [] }); assert.ok(!p.embeds[0].description.includes('@everyone')); assert.equal(f.get('files[1]').name, 'bug-abc123.vbug'); assert.equal(v.virage, 1); assert.equal(v.screenshot, 'data:image/png;base64,AAAA');
+    assert.equal(await post({ kind: 'note', stars: 4 }), 200); for (const [b, c] of [['{', 400], [{ kind: 'x' }, 400], [{ kind: 'note', stars: 9 }, 400], [{ kind: 'bug', message: 'a' }, 400], [{ kind: 'bug', message: 'x'.repeat(7e6) }, 413]]) assert.equal(await post(b), c); assert.equal(await post({ kind: 'idea', message: 'bonjour' }, {}), 503); assert.equal(sent.length, 2);
+  } finally { globalThis.fetch = real; } }
+// ---------- masks.js, wheel.js ----------
+const K = await import('./masks.js'), dotMask = new Uint8Array(40 * 30); for (let y = 10; y < 20; y++) for (let x = 10; x < 20; x++) dotMask[y * 40 + x] = 255; dotMask[5 * 40 + 35] = 255;
+const count = a => a.reduce((t, v) => t + (v > 127), 0); assert.ok(count(K.grow(dotMask, 40, 30, 3, 0)) > 220 && count(K.grow(dotMask, 40, 30, -3, 0)) === 16); assert.equal(K.grow(dotMask, 40, 30, 0, 0), dotMask);
+assert.equal(count(K.part(dotMask, 40, 30, 12, 12)), 100); assert.equal(K.part(dotMask, 40, 30, 2, 2), null); assert.deepEqual(K.bounds(K.part(dotMask, 40, 30, 12, 12), 40, 30), [.25, 1 / 3, .5, 2 / 3]);
+const spots = image(40, 30, (x, y) => ((x < 10 || x > 30) && y > 5 ? [200, 40, 40] : [30, 90, 200])), near1 = count(K.flood(spots, 4, 20, 20)), all1 = count(K.flood(spots, 4, 20, 20, false)); assert.ok(near1 > 200 && near1 < 290 && all1 > near1 * 1.6, `${near1} ${all1}`);
+const C = await import('./wheel.js'); for (const h of ['#ff0000', '#12ab7f', '#ffffff', '#000000', '#7a5cff']) assert.equal(C.fromHsv(...C.toHsv(h)), h); assert.equal(C.matching('#ff0000')[0], '#00ffff');
 for (const persV of [-100, 40, 100]) for (const persH of [-100, 0, 100]) for (const dist of [-100, 0, 100]) for (const p of [[0, 0], [1, 0], [0, 1], [1, 1], [.5, 0], [.3, .9]]) for (const q of M.warp({ persV, persH, dist }, p, 600, 400)) assert.ok(q > -1e-9 && q < 1 + 1e-9);
 M.warp({}, [.2, .7], 6, 4).forEach((q, i) => near(q, [.2, .7][i]));
 console.log('ok');

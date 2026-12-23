@@ -11,8 +11,8 @@ Copyright (c) 2026 StazixLS. Tous droits réservés.
    n'accorde aucun autre droit que ceux prévus ici, par la loi ou par les
    conditions du site qui l'héberge.
 
-3. Composants tiers. Les dossiers "vendor" et "fonts" contiennent des
-   composants soumis à leurs propres licences, jointes à chacun d'eux. Ces
+3. Composants tiers. Les dossiers "vendor", "fonts" et "ia" contiennent des
+   composants et des modèles d'IA soumis à leurs propres licences, jointes à chacun d'eux. Ces
    licences passent avant le présent texte. En particulier, rien ici n'empêche
    de remplacer ou de modifier libheif (LGPL 3.0), ni l'ingénierie inverse
    nécessaire pour mettre au point ces modifications.

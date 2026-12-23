@@ -3,9 +3,10 @@
 const DIRECT = { Exposure2012: 'exp', Contrast2012: 'con', Highlights2012: 'hi', Shadows2012: 'sh', Whites2012: 'wh', Blacks2012: 'bl', IncrementalTemperature: 'temp', IncrementalTint: 'tint',
   Texture: 'tex', Clarity2012: 'cla', Dehaze: 'deh', Vibrance: 'vib', Saturation: 'sat', LuminanceSmoothing: 'nrL', ColorNoiseReduction: 'nrC', SplitToningBalance: 'bal',
   PostCropVignetteAmount: 'vig', PostCropVignetteMidpoint: 'vigMid', PostCropVignetteFeather: 'vigFea', GrainAmount: 'gra', GrainSize: 'graSize',
-  SplitToningShadowSaturation: 'gsS', ColorGradeMidtoneSat: 'gmS', SplitToningHighlightSaturation: 'ghS' };
+  SplitToningShadowSaturation: 'gsS', ColorGradeMidtoneSat: 'gmS', SplitToningHighlightSaturation: 'ghS',
+  ColorGradeGlobalSat: 'gaS', ColorGradeShadowLum: 'gsL', ColorGradeMidtoneLum: 'gmL', ColorGradeHighlightLum: 'ghL', ColorGradeGlobalLum: 'gaL', ColorGradeBlending: 'mix' };
 ['Red', 'Orange', 'Yellow', 'Green', 'Aqua', 'Blue', 'Purple', 'Magenta'].forEach((c, i) => { for (const [k, n] of [['h', 'Hue'], ['s', 'Saturation'], ['l', 'Luminance']]) DIRECT[n + 'Adjustment' + c] = k + i; });
-const HUE = { SplitToningShadowHue: 'gsH', ColorGradeMidtoneHue: 'gmH', SplitToningHighlightHue: 'ghH' };
+const HUE = { SplitToningShadowHue: 'gsH', ColorGradeMidtoneHue: 'gmH', SplitToningHighlightHue: 'ghH', ColorGradeGlobalHue: 'gaH' };
 const CURVES = { ToneCurvePV2012: 'rgb', ToneCurvePV2012Red: 'r', ToneCurvePV2012Green: 'g', ToneCurvePV2012Blue: 'b' };
 // La roue de Lightroom est en TSL (rouge 0, vert 120), la nôtre en OKLCH (rouge 29, vert 142).
 const WHEEL = [[0, 29], [30, 50], [60, 110], [120, 142], [180, 195], [240, 264], [300, 328], [360, 389]];

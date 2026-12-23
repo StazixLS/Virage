@@ -100,7 +100,7 @@ export function matchMood(render, target) {
 export function blend(a, b, t) {
   const out = {};
   for (const k in b) if (typeof b[k] === 'number') out[k] = a[k] + (b[k] - a[k]) * t;
-  for (const z of ['gs', 'gm', 'gh']) if (!a[z + 'S']) out[z + 'H'] = b[z + 'H']; else if (!b[z + 'S']) out[z + 'H'] = a[z + 'H'];
+  for (const z of ['gs', 'gm', 'gh', 'ga']) if (!a[z + 'S']) out[z + 'H'] = b[z + 'H']; else if (!b[z + 'S']) out[z + 'H'] = a[z + 'H'];
   out.curve = Object.fromEntries(Object.keys(b.curve).map(c => {
     const xs = [...new Set([...a.curve[c], ...b.curve[c]].map(p => p[0]))].sort((p, q) => p - q), [A, B] = [a.curve[c], b.curve[c]].map(p => curveLut(p, 1001)), at = (L, x) => L[Math.round(x * 1000)];
     return [c, xs.map(x => [x, at(A, x) + (at(B, x) - at(A, x)) * t])];

@@ -3,7 +3,8 @@
 Retouche photo gratuite dans le navigateur, installable sur PC, Android, iPhone et iPad. Les photos restent sur l'appareil.
 
 - Lumière, courbes, couleurs, effets, détail, perspective, six zones de réglage
-- Effacer un objet, coloriser du noir et blanc, texte, images, montages
+- Isoler un sujet, flouter ou changer le fond, effacer un objet, coloriser du noir et blanc : des IA qui tournent sur l'appareil
+- Calques (texte, formes, images, dégradés) à peindre et régler un par un, montages
 - Préréglages Lightroom (.xmp, .lrtemplate), courbes Photoshop (.acv), filtres .cube
 - Lecture des RAW, HEIC, TIFF… ; export JPEG, PNG, WebP, AVIF, JPEG XL, TIFF 16 bits, BMP, PDF
 - Projet `.virage` pour reprendre une retouche ailleurs
@@ -20,7 +21,18 @@ Puis http://localhost:5178. Tests des calculs : `node test.mjs`.
 
 ## Fichiers
 
-`engine.js` calcule l'image sur la carte graphique, `app.js` gère l'interface, `export.js` écrit les fichiers, `fill.js` efface et colorise, `project.js` lit et écrit les projets. Les bibliothèques incluses sont listées dans `vendor/LISEZMOI.md`.
+`engine.js` calcule l'image sur la carte graphique, `app.js` gère l'interface, `export.js` écrit les fichiers, `ai.js` lance les IA du dossier `ia`, `project.js` lit et écrit les projets. Les bibliothèques incluses sont listées dans `vendor/LISEZMOI.md`.
+
+## Mettre en ligne
+
+Tout est statique : n'importe quel hébergeur en HTTPS convient. Aucun fichier ne dépasse 25 Mo.
+
+« Ton avis » (notes, bugs, idées) a besoin en plus de la fonction `functions/api/report.js`, faite pour Cloudflare Pages, qui la trouve toute seule. Dans Pages, Settings, Variables and Secrets, ajoute en secret :
+
+- `DISCORD_WEBHOOK` : l'adresse du webhook d'un salon Discord ; ou
+- `DISCORD_BOT_TOKEN` et `DISCORD_USER_ID` : un bot qui envoie un message privé.
+
+Ne mets jamais ces valeurs dans le code. Si le site est hébergé ailleurs, change `REPORT_URL` dans `app.js` et ajoute la variable `ALLOW_ORIGIN` avec l'adresse du site.
 
 ## Licence
 

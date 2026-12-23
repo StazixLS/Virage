@@ -1,7 +1,7 @@
 // Export : mise en page, encodage, écriture des formats que le navigateur ne sait pas faire.
 import * as M from './math.js';
 import { remote } from './formats.js';
-import { stamp } from './layers.js';
+import { fonts, stamp } from './layers.js';
 import { pack } from './project.js';
 
 export const FORMATS = {
@@ -78,7 +78,7 @@ async function deepTiff(engine, e, { W, H, TW, TH, x, y }, back, tick) {
       }
     }
     if (e.layers?.length) { // textes et images, posés sur la bande en cours
-      const c = Object.assign(document.createElement('canvas'), { width: TW, height: h }), q = c.getContext('2d'); stamp(q, e, engine.size, W, H, x, y - top);
+      const c = Object.assign(document.createElement('canvas'), { width: TW, height: h }), q = c.getContext('2d'); stamp(q, e, engine, W, H, x, y - top);
       const d = q.getImageData(0, 0, TW, h).data; for (let i = 0, o = 0; i < d.length; i += 4, o += 3) if (d[i + 3]) for (let k = 0, a = d[i + 3] / 255; k < 3; k++) s[o + k] = Math.round(s[o + k] * (1 - a) + d[i + k] * 257 * a);
     }
     strips.push(s); await breathe(); tick(top / TH);
@@ -89,7 +89,7 @@ async function deepTiff(engine, e, { W, H, TW, TH, x, y }, back, tick) {
 
 // tick(part faite, 0 à 1) est appelé entre deux morceaux ; s'il lève une erreur, l'export s'arrête.
 export async function renderFile(engine, p, opt, tick = () => {}) {
-  if (opt.type === 'virage') return new File([await pack(p)], p.file.name.replace(/\.[^.]*$/, '') + '.virage', { type: FORMATS.virage.mime });
+  if (opt.type === 'virage') return new File([await pack(p, Object.fromEntries(fonts))], p.file.name.replace(/\.[^.]*$/, '') + '.virage', { type: FORMATS.virage.mime });
   const { type } = opt, form = FORMATS[type], L = layout(...M.cropSize(p.e.crop, ...engine.size), opt), { W, H, TW, TH } = L, back = rgb(opt.color), framed = TW !== W || TH !== H;
   const file = blob => new File([blob], p.file.name.replace(/\.[^.]*$/, '') + '-virage.' + type, { type: form.mime });
   if (type === 'tif') return file(await deepTiff(engine, p.e, L, back, tick));
@@ -101,7 +101,7 @@ export async function renderFile(engine, p, opt, tick = () => {}) {
     await breathe(); tick(.7 * (j + 1024) / (H + 1024));
     if (engine.lost()) throw new Error("Le GPU a lâché pendant l'export. Réessaie avec une taille plus petite.");
   }
-  stamp(x, p.e, engine.size, W, H, L.x, L.y);
+  stamp(x, p.e, engine, W, H, L.x, L.y);
   if (framed || ['jpg', 'bmp', 'pdf'].includes(type)) { x.globalCompositeOperation = 'destination-over'; x.fillStyle = opt.color; x.fillRect(0, 0, TW, TH); }
   // Au-delà de la limite d'un appareil (iPhone surtout), le canvas reste vide sans erreur : on vérifie.
   if (engine.region(p.e, W, H, W - 1, H - 1, 1, 1).data[3] && !x.getImageData(L.x + W - 1, L.y + H - 1, 1, 1).data[3]) throw fail();
