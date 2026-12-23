@@ -278,10 +278,10 @@ function filmBar() {
 // ---------- Rendu ----------
 let queued = false, histoTimer;
 // Fluidité : si la carte graphique ne suit pas pendant un geste, l'image est calculée plus petite (pace), et nette dès que ça s'arrête.
-let pace = 1, cost = 0, asked = 0, streak = false, settle, still = false; // cost : durée de la dernière image ; streak : un geste est en cours ; still : il est fini, il faut l'image nette
+let pace = 1, drew = 1, cost = 0, asked = 0, streak = false, settle, still = false; // cost : durée de la dernière image ; streak : un geste est en cours ; still : il est fini, il faut l'image nette
 function paint() { if (!engine) return; marks(); const now = performance.now(); streak = !still && now - asked < Math.max(150, cost * 2); asked = now; if (!queued) { queued = true; requestAnimationFrame(next); } }
 function next() { if (poll() === 0) return requestAnimationFrame(next); queued = false; const moving = streak && !still; still = false; render(moving); } // image d'avant pas finie : on attend, sans en empiler d'autres
-function poll() { const t = engine.spent(); if (t > 0 && filled) filled = false; else if (t > 0) { cost = t; if (t > 28) pace = Math.max(.25, pace * Math.max(.4, Math.sqrt(16 / t))); } return t; }
+function poll() { const t = engine.spent(); if (t > 0 && filled) filled = false; else if (t > 0) { cost = t; pace = t > 28 ? Math.max(.25, drew * Math.sqrt(16 / t)) : drew === 1 ? 1 : pace; } return t; }
 function clock() { if (poll() === 0) requestAnimationFrame(clock); } // mesure la carte graphique même quand plus rien n'est demandé
 const frame = () => M.oriented(cur.e.crop, ...engine.size);
 function fitView() {
@@ -325,7 +325,7 @@ function render(moving) {
   if (half) put({ ...o, e: original(), clipX: Math.round(split * canvas.width) });
   $('#split').hidden = !half; $('#split').style.left = split * 100 + '%';
   $('#zoom').hidden = tab === 'crop'; $('#zoom').textContent = Math.round(view.z * 100) + ' %';
-  engine.send(); requestAnimationFrame(clock); placeCrop(); drawOver(half); ants();
+  engine.send(); drew = s; requestAnimationFrame(clock); placeCrop(); drawOver(half); ants();
   clearTimeout(histoTimer); histoTimer = setTimeout(calmHisto, 60);
 }
 // Textes, images et formes : dessinés sur un second canvas, au-dessus de la photo.
@@ -2049,7 +2049,7 @@ addEventListener('keydown', ev => {
   else if (tab === 'brush' && cur.e.sel && !home && /^(delete|backspace)$/.test(k)) wipeSel();
   else if (tab === 'crop' && k === 'enter' && !ev.target.matches('button, input, summary, a')) leaveCrop();
   else if (mod || (ev.altKey && !gr)) return;
-  else if (/^[+-]$/.test(k) && !action && tab !== 'crop') zoomAt((Math.round(view.z * 100) + (k === '+' ? 1 : -1)) / 100, canvas.width / 2, canvas.height / 2);
+  else if (/^[+-]$/.test(k) && !action && !digit && tab !== 'crop') zoomAt((Math.round(view.z * 100) + (k === '+' ? 1 : -1)) / 100, canvas.width / 2, canvas.height / 2);
   else if (tab === 'layers' && cur.e.layers[sel] && ev.target.type !== 'range' && /^(delete|backspace|arrow)/.test(k)) {
     if (k[0] !== 'a') dropLayer(); else { const [ow, oh] = frame(), d = (ev.shiftKey ? 10 : 1) / view.z * dpr(); for (const l of L.block(cur.e.layers, sel)) if (k === 'arrowleft' || k === 'arrowright') l.x += (k === 'arrowleft' ? -d : d) / ow; else l.y += (k === 'arrowup' ? -d : d) / oh; commit(); paint(); }
   }

@@ -483,15 +483,17 @@ export function createEngine(canvas) {
   }
 
   // Pendant un geste, sur un appareil qui peine : la même vue calculée en plus petit (s), puis étirée à l'écran.
-  let low, sync = null, sent = 0;
+  let low, sync = null, sent = 0, held = 0; // held : à ce moment-là elle travaillait encore, c'est sûr
   function rough(o, s) {
     const W = Math.max(1, Math.round(o.W * s)), H = Math.max(1, Math.round(o.H * s)), kx = o.W / W, ky = o.H / H; if (low?.w !== W || low?.h !== H) { free(low); gl.activeTexture(gl.TEXTURE0); low = target(W, H, gl.RGBA8); }
     draw({ ...o, W, H, flip: H, fbo: low.f, screen: 12 / kx, toFrame: mul(o.toFrame, [kx, 0, 0, ky, 0, 0]), clipX: o.clipX ? Math.max(1, Math.round(o.clipX / kx)) : 0 });
     gl.bindFramebuffer(gl.READ_FRAMEBUFFER, low.f); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, null); gl.blitFramebuffer(0, 0, W, H, 0, 0, o.W, o.H, gl.COLOR_BUFFER_BIT, gl.LINEAR);
   }
   // Temps que met la carte graphique : send() après un dessin, spent() rend 0 tant qu'elle travaille encore, sinon la durée en ms.
-  function send() { if (sync) gl.deleteSync(sync); sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush(); sent = performance.now(); }
-  function spent() { if (!sync) return -1; if (gl.clientWaitSync(sync, 0, 0) === gl.TIMEOUT_EXPIRED && performance.now() - sent < 2000) return 0; gl.deleteSync(sync); sync = null; return performance.now() - sent; }
+  function send() { if (sync) gl.deleteSync(sync); sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush(); sent = performance.now(); held = 0; }
+  function spent() { // un processeur lent fait regarder tard : sans preuve que la carte graphique peinait, on ne l'accuse pas
+    if (!sync) return -1; const t = performance.now() - sent; if (gl.clientWaitSync(sync, 0, 0) === gl.TIMEOUT_EXPIRED && t < 2000) { held = t; return 0; } gl.deleteSync(sync); sync = null; return held > 20 ? (held + t) / 2 : Math.min(t, 20);
+  }
 
   // toFrame : pixel de sortie -> repère cadre. bound : 0 rien, 1 limite à l'image, 2 limite au recadrage.
   function develop({ fbo = null, W, H, flip = 0, origin = [0, 0], toFrame, e, bound = 0, showClip = false, showZone = -1, clipX = 0, matte = -1, screen = 0 }) {
