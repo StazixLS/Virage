@@ -40,6 +40,16 @@ export function flood({ data: d, width: w, height: h }, x, y, tol, near = true) 
   else { const q = [s]; o[s] = 255; while (q.length) { const i = q.pop(), X = i % w; for (const j of [X ? i - 1 : -1, X < w - 1 ? i + 1 : -1, i - w, i + w]) if (j >= 0 && j < o.length && !o[j] && like(j)) { o[j] = 255; q.push(j); } } }
   return Uint8Array.from(grow(grow(o, w, h, 1, 0), w, h, 0, 1)); // bouche les petits trous et adoucit l'escalier
 }
+// Ciel : part du haut de l'image et descend tant que la couleur change doucement. Sans IA, donc sans téléchargement ; null si rien n'y ressemble.
+// shortcut: un ciel de nuit, ou vu à travers un feuillage dense, n'est pas pris en entier ; passer à une IA de segmentation si ça gêne.
+export function sky({ data: d, width: w, height: h }) {
+  const lum = i => .3 * d[i * 4] + .59 * d[i * 4 + 1] + .11 * d[i * 4 + 2], fits = i => { const r = d[i * 4], g = d[i * 4 + 1], b = d[i * 4 + 2], l = lum(i); return l > 60 && !(g > r + 6 && g > b + 6) && (b >= r - 12 || l > 135); };
+  const step = (i, j) => Math.max(...[0, 1, 2].map(c => Math.abs(d[i * 4 + c] - d[j * 4 + c]))), pale = i => lum(i) > 165 && d[i * 4 + 2] >= d[i * 4] - 12, o = new Uint8Array(w * h), q = []; let n = 0;
+  for (let x = 0; x < w; x++) if (fits(x)) { o[x] = 255; q.push(x); }
+  if (q.length < w * .15) return null;
+  while (q.length) { const i = q.pop(), X = i % w; n++; for (const j of [X ? i - 1 : -1, X < w - 1 ? i + 1 : -1, i - w, i + w]) if (j >= 0 && j < o.length && !o[j] && fits(j) && step(i, j) < (pale(i) && pale(j) ? 34 : 13)) { o[j] = 255; q.push(j); } }
+  return n < w * h * .03 ? null : Uint8Array.from(grow(grow(grow(o, w, h, 3, 0), w, h, -3, 0), w, h, 0, 1)); // bouche les fils et les oiseaux
+}
 // Colle un masque a (w × h) dans une fenêtre d'un masque plus grand.
 export function placeIn(a, w, h, W, H, x0, y0, bw, bh) {
   const o = new Uint8Array(W * H); for (let y = Math.max(0, Math.floor(y0)); y < Math.min(H, y0 + bh); y++) for (let x = Math.max(0, Math.floor(x0)); x < Math.min(W, x0 + bw); x++) o[y * W + x] = a[Math.min(h - 1, Math.floor((y - y0) / bh * h)) * w + clamp(Math.floor((x - x0) / bw * w), 0, w - 1)] ?? 0;

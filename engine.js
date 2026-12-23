@@ -482,7 +482,7 @@ export function createEngine(canvas) {
 
   // toFrame : pixel de sortie -> repère cadre. bound : 0 rien, 1 limite à l'image, 2 limite au recadrage.
   function develop({ fbo = null, W, H, flip = 0, origin = [0, 0], toFrame, e, bound = 0, showClip = false, showZone = -1, clipX = 0, matte = -1 }) {
-    const fixed = patches(e.heals?.filter(q => q.ai && getMask(q.id)) ?? []), hand = e.strokes.some(s => !s.c), dyed = e.strokes.some(s => s.c), zones = hand ? e.zones : []; if (hand || dyed) paintMask(e.strokes);
+    const fixed = patches(e.heals?.filter(q => q.ai && getMask(q.id)) ?? []), hand = e.strokes.some(s => !s.c), dyed = e.strokes.some(s => s.c), zones = hand ? e.zones.map(z => (z.off ? { exp: 0, con: 0, hi: 0, sh: 0, temp: 0, sat: 0, cla: 0 } : z)) : []; if (hand || dyed) paintMask(e.strokes);
     const { p, u } = main, n = k => (e[k] ?? 0) / 100, f = (k, v) => gl.uniform1f(u[k], v);
     gl.useProgram(p); gl.bindFramebuffer(gl.FRAMEBUFFER, fbo); gl.viewport(0, 0, W, H);
     const curves = ['rgb', 'r', 'g', 'b'].map(k => e.curve[k]), key = JSON.stringify(curves);
