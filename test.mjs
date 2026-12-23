@@ -156,6 +156,9 @@ for (const skin in Y.SKINS) for (const k in Y.LAYOUTS) for (const n of [1, 2, 3,
     sent.length = 0; assert.deepEqual(await tap({ type: 1 }), { type: 1 }); assert.equal(await tap({ type: 1 }, true), 401); assert.deepEqual((await tap(by('del'))).data.components[0].components.map(b => b.custom_id), ['del_yes', 'del_no']); assert.equal((await tap(by('del_no'))).data.components[0].components[0].custom_id, 'del'); assert.equal((await tap(by('del_yes', '43'))).type, 4); assert.equal(later, undefined); assert.equal(sent.length, 0);
     assert.equal((await tap(by('del_yes'))).type, 6); await later; assert.equal(sent.length, 1); assert.equal(sent[0][1].method, 'DELETE'); assert.ok(sent[0][0].endsWith('/app/jeton/messages/@original')); console.log('boutons Discord ok');
   } finally { globalThis.fetch = real; } }
+// ---------- shot.js : secouer, sans se tromper avec la marche ----------
+{ const { shaker } = await import('./shot.js'), run = (amp, hz, secs) => { let n = 0; const s = shaker(() => n++); for (let t = 0; t < secs * 1000; t += 16) s(amp * Math.sin(t / 1000 * hz * 2 * Math.PI), 1, 2, t); return n; };
+  assert.ok(run(25, 4, 2) >= 1); assert.equal(run(6, 2, 30), 0); assert.equal(run(25, .7, 20), 0); assert.equal(run(40, 4, .3), 0); assert.ok(run(25, 4, 7) <= 3); }
 // ---------- masks.js, wheel.js ----------
 const K = await import('./masks.js'), dotMask = new Uint8Array(40 * 30); for (let y = 10; y < 20; y++) for (let x = 10; x < 20; x++) dotMask[y * 40 + x] = 255; dotMask[5 * 40 + 35] = 255;
 const count = a => a.reduce((t, v) => t + (v > 127), 0); assert.ok(count(K.grow(dotMask, 40, 30, 3, 0)) > 220 && count(K.grow(dotMask, 40, 30, -3, 0)) === 16); assert.equal(K.grow(dotMask, 40, 30, 0, 0), dotMask);
