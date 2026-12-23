@@ -94,6 +94,7 @@
 <input id="modelFile" type="file" hidden>
 <input id="moodFile" type="file" hidden>
 <input id="layerFile" type="file" multiple hidden>
+<input id="tuneFile" type="file" accept="audio/*" hidden>
 <input id="fontFile" type="file" accept=".ttf,.otf,.woff,.woff2" multiple hidden>
 <input id="lookFile" type="file" accept=".xmp,.lrtemplate,.acv,.cube" multiple hidden>
 <div id="toast" role="status" popover="manual"></div>
@@ -102,7 +103,7 @@
   <input type="search" autocomplete="off" spellcheck="false" placeholder="Dis ce que tu veux faire, par exemple « trop sombre »" role="combobox" aria-expanded="true" aria-controls="findList" aria-label="Que veux-tu faire ?"><div id="findList" role="listbox" aria-label="Résultats"></div>
 </dialog>
 <dialog id="filmDlg" class="light" aria-labelledby="filmTitle">
-  <h2 id="filmTitle">Faire une vidéo</h2><canvas id="filmView" role="img" aria-label="Aperçu de la vidéo"></canvas><div id="filmBody"></div>
+  <h2 id="filmTitle">Faire une vidéo</h2><div id="filmTop"><canvas id="filmView" role="img" aria-label="Aperçu de la vidéo"></canvas></div><div id="filmBody"></div>
   <menu><button type="button" id="filmQuit">Annuler</button><button type="button" class="primary" id="filmGo">Enregistrer la vidéo</button></menu>
 </dialog>
 <dialog id="shareDlg" class="light" aria-labelledby="shareTitle">
@@ -114,7 +115,7 @@
 </dialog>
 <dialog id="keysDlg" class="light" aria-labelledby="keysTitle">
   <h2 id="keysTitle">Raccourcis clavier</h2>
-  <dl></dl>
+  <div id="keysBody"></div>
   <form method="dialog"><menu><button type="button" id="keysReset" hidden>Touches d'origine</button><button class="primary">Fermer</button></menu></form>
 </dialog>
 <dialog id="prefsDlg" class="light" aria-labelledby="prefsTitle">
