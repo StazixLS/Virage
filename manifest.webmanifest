@@ -143,5 +143,63 @@
       "type": "image/png",
       "purpose": "maskable"
     }
+  ],
+  "description": "Retouche photo gratuite : lumière, couleurs, calques, montages, vidéos et IA, directement sur ton appareil.",
+  "share_target": {
+    "action": "./partage",
+    "method": "POST",
+    "enctype": "multipart/form-data",
+    "params": {
+      "files": [
+        {
+          "name": "photos",
+          "accept": [
+            "image/*",
+            ".dng",
+            ".cr2",
+            ".cr3",
+            ".nef",
+            ".arw",
+            ".raf",
+            ".orf",
+            ".rw2",
+            ".virage"
+          ]
+        }
+      ]
+    }
+  },
+  "launch_handler": {
+    "client_mode": "navigate-existing"
+  },
+  "screenshots": [
+    {
+      "src": "stores/captures/pc-1.png",
+      "sizes": "1920x1080",
+      "type": "image/png",
+      "form_factor": "wide",
+      "label": "Lumière et couleurs"
+    },
+    {
+      "src": "stores/captures/pc-2.png",
+      "sizes": "1920x1080",
+      "type": "image/png",
+      "form_factor": "wide",
+      "label": "Styles en un clic"
+    },
+    {
+      "src": "stores/captures/tel-1.png",
+      "sizes": "1080x1920",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "Retouche au doigt"
+    },
+    {
+      "src": "stores/captures/tel-2.png",
+      "sizes": "1080x1920",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "Styles"
+    }
   ]
 }

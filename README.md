@@ -34,6 +34,10 @@ Tout est statique : n'importe quel hébergeur en HTTPS convient. Aucun fichier n
 
 Ne mets jamais ces valeurs dans le code. Si le site est hébergé ailleurs, change `REPORT_URL` dans `app.js` et ajoute la variable `ALLOW_ORIGIN` avec l'adresse du site.
 
+## Windows, Play Store, App Store
+
+La marche à suivre, les textes et les images sont dans [stores/LISEZMOI.md](stores/LISEZMOI.md).
+
 ## Licence
 
 Tous droits réservés, voir [LICENSE.txt](LICENSE.txt). Les composants tiers gardent leur licence.

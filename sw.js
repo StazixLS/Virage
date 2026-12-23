@@ -8,7 +8,13 @@ const CACHE = 'virage', FILES = ['./', 'style.css', 'app.js', 'engine.js', 'math
 const isolate = r => { if (r.type !== 'basic' && r.type !== 'default' || r.status !== 200) return r; const h = new Headers(r.headers); h.set('Cross-Origin-Opener-Policy', 'same-origin'); h.set('Cross-Origin-Embedder-Policy', 'require-corp'); return new Response(r.body, { status: r.status, statusText: r.statusText, headers: h }); };
 addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => skipWaiting())));
 addEventListener('activate', e => e.waitUntil(clients.claim()));
+// « Partager » vers Virage (Android, Windows) : les photos attendent ici que l'app s'ouvre.
+async function receive(req) {
+  const files = (await req.formData()).getAll('photos').filter(f => f instanceof File && f.size).slice(0, 20); await caches.delete('virage-partage'); const c = await caches.open('virage-partage');
+  await Promise.all(files.map((f, i) => c.put(registration.scope + 'partage/' + i, new Response(f, { headers: { 'content-type': f.type || 'application/octet-stream', 'x-nom': encodeURIComponent(f.name) } })))); return Response.redirect('./#partage', 303);
+}
 addEventListener('fetch', e => {
+  if (e.request.method === 'POST' && e.request.url === registration.scope + 'partage') return e.respondWith(receive(e.request).catch(() => Response.redirect('./', 303)));
   if (e.request.method !== 'GET' || !e.request.url.startsWith(registration.scope)) return;
   // Les IA sont lourdes et ne changent pas : gardées à la première demande, dans leur propre réserve, jamais avant.
   if (e.request.url.startsWith(registration.scope + 'ia/')) return e.respondWith(caches.open('virage-ia').then(async c => (await c.match(e.request)) ?? fetch(e.request).then(r => { if (r.ok) e.waitUntil(c.put(e.request, r.clone()).catch(() => {})); return r; })).then(isolate));

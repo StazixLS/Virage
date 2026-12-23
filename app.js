@@ -1770,6 +1770,7 @@ function prefsPanel() {
   const pick = (t, on, f) => btn(t, f, { type: 'button', attrs: { 'aria-pressed': on } }), y = $('#prefsDlg').scrollTop; queueMicrotask(() => { $('#prefsDlg').scrollTop = y; });
   $('#prefsBody').replaceChildren(el('div', { className: 'goals uis' }, ...Object.entries(UIS).map(([k, u]) => el('button', { type: 'button', onclick: () => setUi(k), attrs: { 'aria-pressed': ui === k } }, el('i', { className: 'ui ' + k }, el('b'), el('b'), el('b')), u.name, el('small', { textContent: u.about })))),
     el('p', { textContent: 'Mêmes outils partout. Seuls le rangement, les noms et les raccourcis changent.' }),
+    ...(inApp ? [] : [tools(['down', "Installer l'app", install, { title: 'Une icône sur ton appareil, et tout marche sans connexion' }])]),
     el('h2', { textContent: 'Thème' }), el('div', { className: 'chips' }, ...[['auto', 'Automatique'], ['light', 'Clair'], ['dark', 'Sombre']].map(([m, t]) => pick(t, root.dataset.mode === m, () => { store.set('theme', m); setMode(m); prefsPanel(); }))),
     el('h2', { textContent: 'Langue' }), el('div', { className: 'chips' }, ...Object.entries(I.LANGS).map(([k, t]) => pick(I.raw(t), I.lang === k, () => setLang(k)))),
     el('h2', { textContent: 'Explications sous chaque réglage' }), el('div', { className: 'chips' }, pick('Affichées, je découvre', helping(), () => { setHelp(true); prefsPanel(); }), pick('Masquées, je connais', !helping(), () => { setHelp(false); prefsPanel(); })),
@@ -1860,7 +1861,7 @@ let everything = [];
 function gather() { // [{ t : nom, w : onglet, i : icône, hay : [nom, mots, aide], run }]
   const out = [], seen = new Set(), add = (t, w, i, run, more = '') => { const key = simple(t); if (!key || seen.has(key)) return; seen.add(key); out.push({ t, w, i, run, hay: [key, simple(WORDS.flatMap(([q, names]) => (names.some(n => simple(I.t(n)) === key) ? [q] : [])).join(' ')), simple(more + ' ' + w)] }); };
   const app = I.t('App'), link = (t, href) => add(I.t(t), app, 'help', () => window.open(I.t(href), '_blank', 'noopener'));
-  add(I.t('Ouvrir des photos'), app, 'open', pickFiles); add(I.t('Créer une image'), app, 'plus', () => openNew('blank')); add(I.t('Faire un montage'), app, 'montage', () => openNew('mont')); for (const k in MERGES) add(I.t(MERGES[k][0]), I.t('Fusionner'), MERGES[k][1], () => { fusion = k; openNew('merge'); }); if (cur) add(I.t('Infos de la photo'), app, 'help', () => photoInfo(cur)); if (visible().length > 1) add(I.t('Comparer et trier'), app, 'split', sortShots); if (cur) add(I.t("Photo d'identité"), app, 'person', () => { goTab('crop'); cur.e.crop = M.autoCrop({ ...cur.e.crop, ratio: ID }, ...frame()); commit(); refresh(); }); if (cur) add(I.t('Exporter'), app, 'down', () => $('#export').click());
+  add(I.t('Ouvrir des photos'), app, 'open', pickFiles); if (!inApp) add(I.t("Installer l'app"), app, 'down', install); add(I.t('Créer une image'), app, 'plus', () => openNew('blank')); add(I.t('Faire un montage'), app, 'montage', () => openNew('mont')); for (const k in MERGES) add(I.t(MERGES[k][0]), I.t('Fusionner'), MERGES[k][1], () => { fusion = k; openNew('merge'); }); if (cur) add(I.t('Infos de la photo'), app, 'help', () => photoInfo(cur)); if (visible().length > 1) add(I.t('Comparer et trier'), app, 'split', sortShots); if (cur) add(I.t("Photo d'identité"), app, 'person', () => { goTab('crop'); cur.e.crop = M.autoCrop({ ...cur.e.crop, ratio: ID }, ...frame()); commit(); refresh(); }); if (cur) add(I.t('Exporter'), app, 'down', () => $('#export').click());
   if (cur) for (const [a, [t, f]] of Object.entries(ACTIONS)) if (!['find', 'before', 'all'].includes(a)) add(I.t(t), app, FACE[a] ?? 'brush', f);
   if (cur) { scanning = true; const { mode, shape } = brush; for (const k of tabsNow()) if (k !== 'styles') for (const m of k === 'brush' ? ['select', 'adjust', 'color', 'heal'] : ['']) {
     const set = () => { if (m) { brush.mode = m; brush.shape = m === 'select' ? 'lasso' : 'brush'; } }; set(); const box = el('div', {}, ...PANELS[k]());
@@ -2022,6 +2023,18 @@ receiveLook(); addEventListener('hashchange', receiveLook);
 try { engine = createEngine(canvas); } catch (err) { $('#drop').replaceChildren(el('p', { textContent: err.message })); }
 const resumed = engine ? loadFonts().then(resume).catch(err => { console.warn(err); document.body.classList.remove('back'); }) : Promise.resolve();
 if (!store.get('open', []).length) strips(); resumed.then(() => { if (!cur) strips(); });
-resumed.then(() => { const go = { '#creer': openNew, '#montage': () => openNew('mont'), '#detourer': () => cur && ACTIONS.subject[1](), '#effacer': () => cur && ACTIONS.heal[1]() }[location.hash]; if (go) { history.replaceState(null, '', location.pathname); go(); } });
+async function shared() { // photos reçues par « Partager », gardées par sw.js
+  const c = await caches.open('virage-partage'), files = await Promise.all((await c.keys()).map(async k => { const r = await c.match(k); return new File([await r.blob()], decodeURIComponent(r.headers.get('x-nom') || 'photo.jpg'), { type: r.headers.get('content-type') ?? '' }); })); await caches.delete('virage-partage'); if (files.length) await addFiles(files);
+}
+// ---------- Installer l'app ----------
+const inApp = matchMedia('(display-mode: standalone)').matches || navigator.standalone; let installer = null; // installer : la fenêtre du navigateur, quand il en propose une
+addEventListener('beforeinstallprompt', ev => { ev.preventDefault(); installer = ev; });
+async function install() {
+  if (installer) { const q = installer; installer = null; q.prompt(); if ((await q.userChoice).outcome === 'accepted') toast("Virage s'installe. Tu le retrouveras avec tes autres applis."); return; }
+  const ua = navigator.userAgent, apple = /iPhone|iPad/.test(ua) || (/Mac/.test(ua) && navigator.maxTouchPoints > 1);
+  await ask("Installer l'app", apple ? "Dans Safari, touche le bouton Partager (le carré avec une flèche), puis « Sur l'écran d'accueil »." : /Firefox/.test(ua) ? "Firefox ne sait pas l'installer sur cet appareil. Ouvre cette page dans Chrome ou Edge, puis recommence." : /Android/.test(ua) ? "Dans le menu ⋮ de Chrome, touche « Installer l'application » ou « Ajouter à l'écran d'accueil »." : /Mac/.test(ua) && !/Chrome/.test(ua) ? 'Dans Safari, menu Fichier, choisis « Ajouter au Dock ».' : "Dans Chrome ou Edge, clique sur l'icône d'installation à droite de la barre d'adresse, ou ouvre le menu et choisis « Installer ». Si tu ne la vois pas, l'app est peut-être déjà installée.", 'Compris');
+}
+for (const b of document.querySelectorAll('[data-install]')) { b.hidden = inApp; b.onclick = install; }
+resumed.then(() => { const go = { '#partage': () => shared().catch(err => console.warn(err)), '#creer': openNew, '#montage': () => openNew('mont'), '#detourer': () => cur && ACTIONS.subject[1](), '#effacer': () => cur && ACTIONS.heal[1]() }[location.hash]; if (go) { history.replaceState(null, '', location.pathname); go(); } });
 if (engine) window.launchQueue?.setConsumer(async q => { await resumed; if (q.files?.length) addFiles(await Promise.all(q.files.map(h => h.getFile()))); }); // double-clic sur un fichier, app installée
 if ('serviceWorker' in navigator && isSecureContext) navigator.serviceWorker.register('sw.js');
