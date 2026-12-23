@@ -181,3 +181,12 @@ console.log('fusion et infos ok');
   assert.equal(q.camera, 'Canon R5'); assert.equal(q.speed, '1/250 s'); assert.equal(q.open, 'f/2.8'); assert.equal(q.iso, 'ISO 400'); assert.equal(q.zoom, undefined); assert.equal(q.date.getMinutes(), 5); near(q.lat, -10.5, 1e-9); near(q.lon, 2, 1e-9); assert.deepEqual(E.facts(null), {});
 }
 console.log('tri ok');
+
+{ // yeux rouges et couleurs précises
+  const T = await import('./tools.js'), M = await import('./math.js'), W = 120, face = (spots, bg = [214, 160, 138]) => { const d = new Uint8ClampedArray(W * W * 4); for (let i = 0; i < W * W; i++) { const x = i % W, y = i / W | 0, s = spots.find(([a, b, r]) => (x - a) ** 2 + (y - b) ** 2 < r * r); d.set([...(s ? (Math.hypot(x - s[0] - 2, y - s[1] + 2) < s[2] / 4 ? [250, 245, 240] : [205, 48, 52]) : bg), 255], i * 4); } return d; };
+  const q = T.redSpot(face([[40, 60, 9], [90, 60, 9]]), W, W, 44, 57); near(q.x, 40.5, 1); near(q.y, 60.5, 1); near(q.r, 9, 1); assert.equal(T.redSpot(face([]), W, W, 60, 60), null, 'la peau n\'est pas un œil rouge'); assert.equal(T.redSpot(face([], [190, 30, 30]), W, W, 60, 60), null, 'un pull rouge non plus'); assert.equal(T.redSpot(face([[100, 100, 5]]), W, W, 20, 20), null, 'trop loin du doigt');
+  const [L, a, b] = M.toLab('#ff0000'); near(L, .628, .002); near(a, .225, .002); near(b, .126, .002);
+  const def = {}, c = T.cleanLook({ points: [{ c: '#12aB34', h: 500, s: 'x', w: 10 }, { c: 'red' }, null] }, def).points; assert.deepEqual(c, [{ c: '#12aB34', h: 100, s: 0, l: 0, w: 10 }]); assert.equal(T.cleanLook({ points: 'x' }, def).points, undefined); assert.equal(T.cleanLook({ points: Array(30).fill({ c: '#000000' }) }, def).points.length, 8);
+  const line = [[0, 0], [1, 1]], look = points => ({ curve: { rgb: line, r: line, g: line, b: line }, points }), P = [{ c: '#112233', h: 40, s: -20, l: 0, w: 40 }]; assert.deepEqual(T.blend(look([]), look(P), 1).points, P); assert.equal(T.blend(look([]), look(P), .5).points[0].h, 20); assert.deepEqual(T.blend(look(P), look([]), 1).points, []); assert.deepEqual(T.blend(look(P), look(P), .3).points, P);
+}
+console.log('yeux et couleurs précises ok');

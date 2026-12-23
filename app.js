@@ -72,13 +72,13 @@ const hint = (t, cls = 'help') => el('p', { className: 'hint ' + cls, textConten
 
 const line = () => [[0, 0], [1, 1]];
 const defaults = () => ({ ...Object.fromEntries(Object.entries(DEF).map(([k, d]) => [k, d[4]])),
-  curve: { rgb: line(), r: line(), g: line(), b: line() }, crop: M.newCrop(), strokes: [], zones: [newZone()], layers: [], heals: [], spread: false, lut: '', art: '', artOn: '', sel: '' });
+  curve: { rgb: line(), r: line(), g: line(), b: line() }, crop: M.newCrop(), strokes: [], zones: [newZone()], layers: [], heals: [], points: [], spread: false, lut: '', art: '', artOn: '', sel: '' });
 const complete = e => { const c = { ...defaults(), ...structuredClone(e) }; c.zones = c.zones.map(z => ({ ...newZone(), ...z })); return c; };
 // Propre à chaque photo, donc jamais copié avec un style.
 const PAINT = ['bInt', 'bCov'], GEO = ['persV', 'persH', 'dist', 'caR', 'caB'], LOCAL = ['crop', ...GEO, 'strokes', 'zones', 'layers', 'heals', 'spread', 'sel', ...PAINT];
 const look = e => structuredClone(Object.fromEntries(Object.entries(e).filter(([k]) => !LOCAL.includes(k))));
 const changed = (keys, e = cur.e) => keys.some(k => (k === 'crop' ? Object.entries(M.newCrop()).some(([q, v]) => q !== 'auto' && Math.abs(e.crop[q] - v) > 1e-6)
-  : k in DEF ? e[k] !== DEF[k][4] : k === 'strokes' || k === 'layers' || k === 'heals' ? e[k].length : k === 'zones' ? e.zones.length > 1 || Object.values(e.zones[0]).some(Boolean) : k === 'spread' ? false : ['lut', 'sel', 'art', 'artOn'].includes(k) ? !!e[k] : k === 'zone' ? Object.entries(zone()).some(([q, v]) => v && q !== 'n') : Object.values(e.curve).some(c => '' + c !== '0,0,1,1')));
+  : k in DEF ? e[k] !== DEF[k][4] : ['strokes', 'layers', 'heals', 'points'].includes(k) ? e[k].length : k === 'zones' ? e.zones.length > 1 || Object.values(e.zones[0]).some(Boolean) : k === 'spread' ? false : ['lut', 'sel', 'art', 'artOn'].includes(k) ? !!e[k] : k === 'zone' ? Object.entries(zone()).some(([q, v]) => v && q !== 'n') : Object.values(e.curve).some(c => '' + c !== '0,0,1,1')));
 function resetKeys(keys, msg) { const d = defaults(); morphFrom(cur.e); for (const k of keys) if (k === 'zone') cur.e.zones[brush.zone] = { ...newZone(), ...(zone().n ? { n: zone().n } : {}) }; else cur.e[k] = d[k]; commit(); refresh(); if (msg) toast(msg); }
 
 // ---------- Stockage ----------
@@ -86,7 +86,7 @@ const store = {
   get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { toast("Stockage du navigateur indisponible ou plein : les réglages ne seront pas gardés après fermeture."); return false; } },
 };
-const EVERY = () => [...Object.keys(DEF), 'curve', 'crop', 'strokes', 'zones', 'layers', 'heals', 'spread', 'sel', 'lut', 'art', 'artOn'];
+const EVERY = () => [...Object.keys(DEF), 'curve', 'points', 'crop', 'strokes', 'zones', 'layers', 'heals', 'spread', 'sel', 'lut', 'art', 'artOn'];
 let toastTimer;
 // act : [texte du bouton, geste]
 function toast(msg, act) { const t = $('#toast'); try { t.hidePopover?.(); t.showPopover?.(); } catch { /* vieux navigateur */ } t.textContent = I.t(msg); if (act) t.append(el('button', { textContent: act[0], onclick: () => { t.classList.remove('on'); act[1](); } })); void t.offsetWidth; t.classList.add('on'); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('on'), act ? 9000 : 5000); } // popover : visible aussi par-dessus une fenêtre ouverte
@@ -246,7 +246,7 @@ function stepName(a, b) {
   const k = Object.keys(b).filter(q => JSON.stringify(a[q]) !== JSON.stringify(b[q])), some = (...l) => l.some(q => k.includes(q)), d = q => (b[q]?.length ?? 0) - (a[q]?.length ?? 0), known = k.filter(q => k.length && q in DEF);
   if (some('heals')) return ['erase', d('heals') < 0 ? 'Retouche retirée' : 'Objet effacé']; if (some('layers')) return ['layers', d('layers') > 0 ? 'Calque ajouté' : d('layers') < 0 ? 'Calque supprimé' : 'Calque modifié'];
   if (some('strokes')) return ['brush', d('strokes') < 0 ? 'Zone retirée' : b.strokes.at(-1)?.c ? 'Couleur peinte' : b.strokes.some(q => q.su) && !a.strokes.some(q => q.su) ? 'Sujet isolé' : 'Zone peinte']; if (some('zones')) return ['brush', 'Réglage de zone'];
-  if (some('crop')) return ['crop', 'Recadrage']; if (some('sel')) return ['lasso', 'Sélection']; if (some('art', 'lut')) return ['styles', 'Style']; if (known.length === 1) return ['light', DEF[known[0]][0]]; if (known.length) return ['light', 'Plusieurs réglages']; return ['light', some('curve') ? 'Courbe' : 'Réglages'];
+  if (some('crop')) return ['crop', 'Recadrage']; if (some('sel')) return ['lasso', 'Sélection']; if (some('art', 'lut')) return ['styles', 'Style']; if (some('points') && !known.length) return ['color', 'Couleur précise']; if (known.length === 1) return ['light', DEF[known[0]][0]]; if (known.length) return ['light', 'Plusieurs réglages']; return ['light', some('curve') ? 'Courbe' : 'Réglages'];
 }
 function openPast(from) { // la plus récente en haut ; un clic ramène la photo à cette étape
   if (!cur || busy) return; if (cur.undo.length + cur.redo.length === 0) return toast("Rien pour l'instant : l'historique se remplit quand tu modifies la photo.");
@@ -425,7 +425,7 @@ document.addEventListener('click', ev => { const i = ev.target.closest?.('button
 
 const band_ = (...l) => l.flatMap(p => BANDS.map((_, i) => p + i)), GRADE = [...['gs', 'gm', 'gh', 'ga'].flatMap(z => [z + 'H', z + 'S', z + 'L']), 'mix', 'bal'], DETAIL = ['sha', 'nrL', 'nrC', 'dist', 'caR', 'caB'];
 const TABS = { // clé: [nom, réglages concernés]
-  styles: ['Styles', []], light: ['Lumière', ['exp', 'con', 'hi', 'sh', 'wh', 'bl', 'curve']], color: ['Couleur', ['temp', 'tint', 'vib', 'sat', ...band_('h', 's', 'l'), ...GRADE]],
+  styles: ['Styles', []], light: ['Lumière', ['exp', 'con', 'hi', 'sh', 'wh', 'bl', 'curve']], color: ['Couleur', ['temp', 'tint', 'vib', 'sat', ...band_('h', 's', 'l'), 'points', ...GRADE]],
   fx: ['Effets', ['tex', 'cla', 'deh', 'vig', 'vigMid', 'vigFea', 'gra', 'graSize', 'art', 'artOn', 'artAmt', 'artSize', ...DETAIL]], magic: ['Magie', []], brush: ['Pinceau', ['strokes', 'zones', 'heals', ...PAINT]], layers: ['Calques', ['layers']], crop: ['Cadrer', ['crop', 'persV', 'persH']],
 };
 TABS.all = ['Réglages', [...TABS.light[1], ...TABS.color[1], ...TABS.fx[1]]];
@@ -520,7 +520,7 @@ function wear(name, e) { // applique un style et garde de quoi le doser ; le mê
 const LOOKS = Object.fromEntries(Object.entries(DEF).filter(([k]) => !LOCAL.includes(k)));
 let mood = Object.keys(MOODS)[0]; // famille de styles affichée
 function shareLook() {
-  const e = Object.fromEntries(Object.keys(LOOKS).filter(k => changed([k])).map(k => [k, cur.e[k]])); if (changed(['curve'])) e.curve = cur.e.curve;
+  const e = Object.fromEntries(Object.keys(LOOKS).filter(k => changed([k])).map(k => [k, cur.e[k]])); for (const k of ['curve', 'points']) if (changed([k])) e[k] = cur.e[k];
   const url = location.origin + location.pathname + '#style=' + btoa(JSON.stringify(e)).replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '');
   if (matchMedia('(pointer: coarse)').matches && navigator.share) navigator.share({ title: 'Un style Virage', url }).catch(() => {});
   else navigator.clipboard.writeText(url).then(() => toast('Lien du style copié. Il contient les réglages, jamais la photo.'), () => askText('Copie ce lien :', url));
@@ -628,6 +628,14 @@ function nameZone(t) { // nom donné tout seul, sans doublon ; jamais par-dessus
 }
 async function renameZone(i) {
   const p = cur, z = p.e.zones[i], n = await askText('Nom de la zone', I.t(String(zoneName(i))), 'Renommer', "Par exemple « Ciel » ou « Visage »."); if (!n || p !== cur || !p.e.zones.includes(z)) return; z.n = n.slice(0, 24); brush.zone = i; commit(); refresh();
+}
+// Yeux rouges : la pupille est cherchée autour du doigt, puis une zone la passe au noir. Une seule zone pour tous les yeux.
+const PUPIL = { sat: -100, exp: -2.4, col: '#d02020' };
+function redEye([u, v]) {
+  const [sw, sh] = engine.size, r = Math.max(24, Math.round(Math.max(sw, sh) * .05)), s = Math.min(1, 120 / r), W = Math.round(sw * s), Y = Math.round(sh * s), n = Math.round(r * s), x = M.clamp(Math.round(u * W) - n, 0, Math.max(0, W - 2 * n)), y = M.clamp(Math.round(v * Y) - n, 0, Math.max(0, Y - 2 * n)), w = Math.min(W, 2 * n), h = Math.min(Y, 2 * n);
+  const q = T.redSpot(engine.region(whole({ heals: cur.e.heals }), W, Y, x, y, w, h).data, w, h, u * W - x, v * Y - y); if (!q) return toast('Pas de rouge ici. Zoome et touche le milieu de la pupille.');
+  let z = cur.e.zones.findIndex(k => Object.entries(PUPIL).every(([p, a]) => k[p] === a)); if (z < 0) { z = freeZone(PUPIL); if (z === null) return; brush.zone = z; nameZone('Yeux rouges'); }
+  const cx = (x + q.x) / W, cy = (y + q.y) / Y; cur.e.strokes.push({ r: .1, h: .8, o: 1, z, g: 'disc', p: [cx, cy, 1, cx + q.r * 1.35 / W, cy, 1] }); $('#toast').classList.remove('on'); commit(); refresh(); // le choix reste actif : il y a souvent un deuxième œil
 }
 const lost = () => toast("Plus de place sur l'appareil : cette sélection sera perdue à la fermeture. Exporte avant.");
 async function isolate(at, add) {
@@ -877,8 +885,9 @@ const PANELS = {
     const s = subject(), b = s && back(), fond = cur.e.layers.find(l => l.bg && l.bh), zs = (z, k, t) => slider('', { def: [t ?? ZONE[k][0], ...ZONE[k].slice(1)], get: () => z[k], set: v => { z[k] = v; } });
     const edge = (k, name, min, max, dflt, text) => slider('', { def: [name, min, max, 1, dflt], text, get: () => subject()?.[k] ?? 0, set: v => { setSub({ [k]: v }); flash = subZones()[0]; }, done: () => { flash = -1; commit(); paint(); } });
     return [h2('Magie'), hint("Ces outils travaillent à ta place, sur ton appareil. Tout reste modifiable, « Annuler » marche partout."),
-      tools(['person', s ? 'Tout le sujet' : 'Isoler le sujet', () => isolate()], ['cloud', 'Isoler le ciel', pickSky, { title: 'Régler le ciel à part, sans IA à télécharger' }], ['blur', 'Flouter le fond', () => backdrop('blur'), { on: !!b?.flo }], ['erase', 'Effacer un objet', () => { goTab('brush'); brush.mode = 'heal'; refresh(); }], ['palette', 'Coloriser', () => colorize(undefined, ''), { title: 'Coloriser une photo noir et blanc' }],
+      tools(['person', s ? 'Tout le sujet' : 'Isoler le sujet', () => isolate()], ['cloud', 'Isoler le ciel', pickSky, { title: 'Régler le ciel à part, sans IA à télécharger' }], ['blur', 'Flouter le fond', () => backdrop('blur'), { on: !!b?.flo }], ['erase', 'Effacer un objet', () => { goTab('brush'); brush.mode = 'heal'; refresh(); }], ['eye', 'Yeux rouges', () => { picking = picking === 'eye' ? false : 'eye'; refresh(); }, { on: picking === 'eye', title: 'Corriger les yeux rougis par le flash' }], ['palette', 'Coloriser', () => colorize(undefined, ''), { title: 'Coloriser une photo noir et blanc' }],
         ['behind', 'Texte derrière', async () => { if (await needSubject()) { goTab('layers'); addText({ bh: true, s: .16 }); } }, { title: 'Glisser un texte derrière le sujet' }], ['magic', 'Retouche auto', () => auto(true, true)], ['crop', 'Cadrage auto', () => { goTab('crop'); autoFrame(); }], ['level', 'Horizon', level, { title: "Redresser l'horizon" }], ['build', 'Immeubles', upright, { title: 'Redresser les immeubles' }], ['big', 'Agrandir ×2', () => { $('#export').click(); opt = { ...opt, ...PLAIN, goal: 'big', ...GOALS.big[2] }; exportPanel(); }], ['montage', 'Montage', () => openNew('mont')], ['film', 'Vidéo', () => openFilm(), { title: 'Faire une vidéo avec cette photo' }]),
+      ...(picking === 'eye' ? [el('p', { className: 'hint', textContent: 'Touche le milieu de chaque œil rouge.' })] : []),
       ...(cur.e.strokes.some(q => q.ai) ? [h2('Couleurs posées'), tools(['image', "D'après un modèle", () => $('#modelFile').click(), { title: 'Reprendre les couleurs d\'une autre image. Avec la même en couleur, elles reviennent à l\'identique' }], ['magic', "Demander à l'IA", () => colorize('ia'), { title: "L'IA imagine les couleurs" }], ['reset', "Traces de l'image", () => (R.traces(plainPic(1024)) ? colorize() : toast("Cette image n'a gardé aucune trace de couleur.")), { title: "Retrouver les couleurs dans ce qu'il en reste" }]), slider('bInt', { text: 'Baisse si les couleurs sont trop fortes, monte si elles sont timides.' }), tools(['brush', 'Corriger une couleur', () => { brush.mode = 'color'; brush.shape = 'brush'; brush.erase = false; goTab('brush'); }], ['trash', 'Retirer les couleurs', () => { cur.e.strokes = cur.e.strokes.filter(q => !q.ai); commit(); refresh(); }, { danger: true }])] : []),
       h2('Le sujet'), tools(['person', s ? 'En choisir un autre' : 'Toucher le sujet', () => { picking = picking === 'subject' ? false : 'subject'; refresh(); }, { on: picking === 'subject' }], ...(s ? [['plus', 'En ajouter un', () => { picking = picking === 'more' ? false : 'more'; refresh(); }, { on: picking === 'more' }], ['brush', 'Retoucher le bord', () => { brush.zone = subZones()[0]; brush.mode = 'adjust'; brush.shape = 'brush'; brush.erase = false; brush.show = true; goTab('brush'); }], ['trash', 'Tout retirer', dropSubject, { danger: true, title: 'Retirer le détourage et ses effets' }]] : [])),
       ...(['subject', 'more'].includes(picking) ? [el('p', { className: 'hint', textContent: 'Touche la personne, l\'animal ou l\'objet sur la photo.' })] : []),
@@ -922,13 +931,13 @@ const PANELS = {
   },
   light: () => [h2('Lumière', TABS.light[1]), hint('« Retouche auto » donne une bonne base : la lumière, puis les couleurs.'), tools(['magic', 'Retouche auto', () => auto(true, true)], ['light', 'Lumière', () => auto(true), { title: 'Lumière auto' }], ['color', 'Couleurs', () => auto(false, true), { title: 'Couleurs auto' }]),
     ...all('exp', 'con', 'hi', 'sh', 'wh', 'bl'), h2('Courbe', ['curve']), ...curveEditor()],
-  color: () => [h2('Couleur', TABS.color[1]), ...whiteBalance(), ...all('vib', 'sat'), h2('Une couleur à la fois', band_('h', 's', 'l')), ...mixer(), ...grading(),
+  color: () => [h2('Couleur', TABS.color[1]), ...whiteBalance(), ...all('vib', 'sat'), h2('Une couleur à la fois', band_('h', 's', 'l')), ...mixer(), h2('Couleur précise', ['points']), ...precise(), ...grading(),
     h2('Palette de la photo'), hint('Les couleurs dominantes. Touche-en une pour copier son code.'), el('div', { className: 'colors' }, ...T.palette(probe(cur.e, 64), 6).map(c =>
       btn('', () => navigator.clipboard.writeText(c).then(() => toast(tr`${c} copié.`), () => toast(c)), { title: tr`Copier ${c}`, attrs: { 'aria-label': tr`Copier ${c}`, style: `--c:${c}` } })))],
   all: () => { // tous les réglages dans une colonne, sections repliables
     const fold = (name, keys, ...k) => el('details', { className: 'fold', open: folds[name] ?? false, ontoggle: ev => { folds[name] = ev.target.open; } }, el('summary', {}, name, el('i', { data: { keys: keys.join(' ') } })), el('div', { className: 'foldBody' }, ...k));
     return [h2('Réglages', TABS.all[1]), fold('Réglages de base', [...TABS.light[1].slice(0, 6), 'temp', 'tint', 'tex', 'cla', 'deh', 'vib', 'sat'], row(btn('Retouche auto', () => auto(true, true)), btn('Noir et blanc', mono, { attrs: { 'aria-pressed': cur.e.sat === -100 } })), ...whiteBalance(), ...all('exp', 'con', 'hi', 'sh', 'wh', 'bl'), h2('Présence'), ...all('tex', 'cla', 'deh', 'vib', 'sat')),
-      fold('Courbe', ['curve'], ...curveEditor()), fold('Mélangeur de couleurs', band_('h', 's', 'l'), ...mixer()), fold('Colorisation', GRADE, ...grading()), fold('Détail', DETAIL, ...PANELS.detail()), fold('Effets', TABS.fx[1].filter(k => !DETAIL.includes(k)), ...PANELS.fx().slice(1, -PANELS.detail().length))];
+      fold('Courbe', ['curve'], ...curveEditor()), fold('Mélangeur de couleurs', band_('h', 's', 'l'), ...mixer()), fold('Couleur précise', ['points'], ...precise()), fold('Colorisation', GRADE, ...grading()), fold('Détail', DETAIL, ...PANELS.detail()), fold('Effets', TABS.fx[1].filter(k => !DETAIL.includes(k)), ...PANELS.fx().slice(1, -PANELS.detail().length))];
   },
   layers: () => {
     const list = cur.e.layers, l = list[sel], [ow, oh] = frame(), big = Math.max(ow, oh), put = o => { Object.assign(cur.e.layers[sel], o); commit(); refresh(); };
@@ -1035,6 +1044,19 @@ function mixer() {
     btn('', () => { band = i; refresh(); }, { title: n, data: { keys: `h${i} s${i} l${i}` }, attrs: { role: 'radio', 'aria-label': n, 'aria-checked': i === band, style: `--c:${SWATCH[i]}` } }))), el('p', { className: 'hint', textContent: tr`Dans la photo : ${I.t(BANDS[band]).toLowerCase()}` }),
     slider('h' + band, track(`linear-gradient(90deg,${hue(band + 7)},${hue(band)},${hue(band + 1)})`)), slider('s' + band), slider('l' + band)];
 }
+let aimed = 0; // couleur précise en cours de réglage
+function precise() { // comme le mélangeur, mais autour d'une couleur prise dans la photo
+  const l = cur.e.points; aimed = Math.min(aimed, l.length - 1); const q = l[Math.max(0, aimed)], sl = (k, name, min, dflt, text) => slider('', { def: [name, min, 100, 1, dflt], text, get: () => cur.e.points[aimed]?.[k] ?? dflt, set: v => { cur.e.points[aimed][k] = v; } });
+  return [hint("Prends une couleur dans la photo et règle-la seule : un pull, une fleur, un bleu de ciel."), tools(['drop', 'Prendre une couleur', () => { picking = picking === 'point' ? false : 'point'; refresh(); }, { on: picking === 'point', off: l.length >= 8 && picking !== 'point' }], ...(q ? [['trash', 'Retirer', () => { l.splice(aimed, 1); commit(); refresh(); }, { danger: true, title: 'Retirer cette couleur' }]] : [])),
+    ...(picking === 'point' ? [el('p', { className: 'hint', textContent: 'Touche la couleur à changer sur la photo.' })] : []),
+    ...(q ? [el('div', { className: 'chips', attrs: { role: 'group', 'aria-label': 'Couleurs prises' } }, ...l.map((p, i) => btn(I.raw(String(i + 1)), () => { aimed = i; refresh(); }, { className: 'dot', title: p.c, attrs: { 'aria-pressed': i === aimed, 'aria-label': tr`Couleur ${i + 1}`, style: `--c:${p.c}` } }))),
+      sl('h', 'Teinte', -100, 0, 'Fait tourner cette couleur vers une autre.'), sl('s', 'Saturation', -100, 0, 'Rend cette couleur plus vive ou plus terne.'), sl('l', 'Luminosité', -100, 0, 'Rend cette couleur plus claire ou plus sombre.'), sl('w', 'Étendue', 0, 40, 'Bas : cette couleur exacte. Haut : aussi celles qui lui ressemblent.')] : [])];
+}
+function pickPoint(u, v) { // la couleur telle qu'elle arrive au réglage : après la lumière, avant les couleurs
+  const e = { ...cur.e, ...unhued(), points: [], lut: '', art: '', bInt: 0 }, d = engine.region(e, 512, 512, Math.min(507, Math.floor(u * 512)), Math.min(507, Math.floor(v * 512)), 5, 5).data, s = [0, 0, 0];
+  for (let i = 0; i < d.length; i++) if (i % 4 < 3) s[i % 4] += d[i] / 25; aimed = cur.e.points.push({ c: '#' + s.map(q => Math.round(q).toString(16).padStart(2, '0')).join(''), h: 0, s: 0, l: 0, w: 40 }) - 1;
+}
+const unhued = () => Object.fromEntries(['vib', 'sat', 'gra', ...band_('h', 's', 'l'), ...GRADE].map(k => [k, 0]));
 let toneZone = 'gs'; // tons réglés par le grand cercle
 function grading() {
   const z = toneZone, H = z + 'H', S = z + 'S', name = { gs: 'Ombres', gm: 'Moyens', gh: 'Lumières', ga: 'Tout' };
@@ -1489,7 +1511,7 @@ function under(ev) { // position dans le cadre, de 0 à 1, ou null en dehors
 }
 function toneStart(ev) { // trouve le ton visé, tel qu'il entre dans la courbe
   const at = under(ev); if (!at) return;
-  const flat = Object.fromEntries(['vib', 'sat', 'gra', ...band_('h', 's', 'l'), ...GRADE].map(k => [k, 0])), q = engine.region({ ...cur.e, ...flat, curve: defaults().curve }, 512, 512, Math.floor(at[0] * 511), Math.floor(at[1] * 511), 1, 1).data;
+  const q = engine.region({ ...cur.e, ...unhued(), points: [], curve: defaults().curve }, 512, 512, Math.floor(at[0] * 511), Math.floor(at[1] * 511), 1, 1).data;
   const x = M.clamp(channel === 'rgb' ? M.luma(q) / 255 : q['rgb'.indexOf(channel)] / 255, .02, .98), p = cur.e.curve[channel]; let i = p.findIndex(k => Math.abs(k[0] - x) < .05);
   if (i < 0) { const y = M.curveLut(p, 1001)[Math.round(x * 1000)]; i = p.findIndex(k => k[0] > x); if (i < 1) return; p.splice(i, 0, [x, y]); }
   tone = { p: p[i], y: ev.clientY, v: p[i][1] }; redrawCurve();
@@ -1500,6 +1522,7 @@ function shownAt(u, v) { // couleur affichée à cet endroit, calques compris
 }
 function pick(ev) {
   const at = under(ev); if (!at) return; const [u, v] = at;
+  if (picking === 'eye') return redEye(toSource(local(ev))); if (picking === 'point') { picking = false; pickPoint(u, v); commit(); return refresh(); }
   if (picking === 'subject' || picking === 'more') { const add = picking === 'more'; picking = false; refresh(); return isolate(toSource(local(ev)), add); }
   if (['ink', 'zone', 'layer'].includes(picking)) {
     const [r, g, b] = picking === 'zone' ? engine.region(original(), 512, 512, Math.floor(u * 511), Math.floor(v * 511), 1, 1).data : shownAt(u, v); const hex = '#' + [r, g, b].map(q => q.toString(16).padStart(2, '0')).join(''); if (picking === 'zone') { zone().col = hex; if (!cur.e.strokes.some(q => !q.c && (q.z ?? 0) === brush.zone)) toast('Couleur retenue. Peins la zone, ou choisis « Toute la photo ».'); commit(); } else if (picking === 'layer') { if (cur.e.layers[sel]) { const l = cur.e.layers[sel]; if (pickKey === 'gs') { const gs = L.stops(l).map(q => [...q]); gs[Math.min(stopOn, gs.length - 1)][1] = hex; setStops(l, gs); } else l[pickKey] = hex; commit(); } } else brush.color = hex; picking = false; return refresh();
@@ -1938,7 +1961,7 @@ const WORDS = [
   ['jaune orange bleu froid chaud blanc yellow blue cold warm white balance', ['Température', 'Couleurs auto', 'Pipette de blanc']], ['couleur terne fade vif dull vivid colorful pop', ['Vibrance', 'Saturation']], ['noir blanc gris black white grey gray', ['Noir et blanc']],
   ['flou bouge net nettete precis blurry sharp sharpen', ['Netteté', 'Texture', 'Clarté']], ['ciel nuage bleu sky cloud blue', ['Isoler le ciel']], ['historique etapes revenir avant history steps past', ['Historique']], ['bokeh portrait flou fond arriere plan background blur', ['Flouter le fond', 'Isoler le sujet']], ['grain bruit pixel iso noise noisy', ['Bruit de luminance', 'Bruit de couleur']],
   ['enlever retirer supprimer effacer gommer objet personne gens passant fil poubelle bouton remove delete erase object people wire', ['Effacer un objet', 'Effacer le sujet']], ['detourer decouper fond transparent png cutout cut out transparent background', ['Isoler le sujet', 'Image détourée']],
-  ['droit penche tordu horizon incline tilted straight level', ['Horizon', 'Redresser']], ['couper recadrer taille format carre rogner crop square trim resize', ['Recadrer', 'Cadrage auto']], ['tourner pivoter rotation retourner miroir rotate flip mirror', ['Recadrer', 'Tourner', 'Miroir']],
+  ['yeux rouges flash oeil red eye eyes pupil', ['Yeux rouges']], ['pipette teinte precise vetement changer couleur point color', ['Prendre une couleur']], ['droit penche tordu horizon incline tilted straight level', ['Horizon', 'Redresser']], ['couper recadrer taille format carre rogner crop square trim resize', ['Recadrer', 'Cadrage auto']], ['tourner pivoter rotation retourner miroir rotate flip mirror', ['Recadrer', 'Tourner', 'Miroir']],
   ['ecrire titre legende mot write title caption word', ['Ajouter un texte', 'Texte derrière']], ['collage plusieurs photos mosaique assembler combine several photos', ['Faire un montage']], ['passant touriste foule gens tourist crowd remove people median', ['Enlever les passants']], ['hdr bracketing exposition contre jour exposure', ['Ciel et ombres (HDR)']], ['macro focus stacking nettete sharp', ['Tout net']], ['nuit rafale bruit night burst noise', ['Moins de bruit']], ['etoile feu artifice phare star trail fireworks', ['Traînées de lumière', 'Pose longue']], ['filigrane signature logo copyright watermark', ['Exporter']], ['diaporama slideshow musique music chanson song video film animer bouger reel tiktok mouvement 3d parallaxe parallax animate move', ['Faire une vidéo']], ['instagram grille carrousel decouper split', ['Exporter']], ['coller deux trois bulles polaroid pile grille grid stack', ['Faire un montage']], ['deplacer bouger decaler decoller morceau selection move shift', ['Déplacer un morceau de la photo']], ['autocollant sticker contour blanc whatsapp', ['Autocollant', 'Isoler le sujet']], ['neige pluie etoiles meteo snow rain weather', ['Neige', 'Pluie', 'Étoiles']], ['hasard idee inspiration random idea', ['Surprends-moi']], ['brouillard brume voile fog haze mist', ['Correction du voile']],
   ['ancienne vieille photo restaurer coloriser old restore', ['Coloriser']], ['grande agrandir resolution enlarge upscale bigger', ['Agrandir ×2']], ['petit leger poids compresser reduire enregistrer telecharger partager compress smaller save download share', ['Exporter']], ['logo image calque superposer overlay layer', ['Ajouter une image']],
   ['style filtre ambiance preset filter mood look', ['Styles', 'Surprends-moi']], ['revenir arriere erreur back mistake', ['Annuler']], ['peindre dessiner colorier crayon draw paint', ['Pinceau']], ['entourer zone partie selection select area', ['Lasso']], ['police fonte font', ['Ajouter une police', 'Ajouter un texte']],

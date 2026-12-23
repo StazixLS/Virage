@@ -146,3 +146,9 @@ export function sharpness(d, w, h) {
   for (let Y = 1; Y + B < h; Y += B) for (let X = 1; X + B < w; X += B) { let s = 0; for (let y = Y; y < Y + B; y++) for (let x = X; x < X + B; x++) s += Math.abs(4 * g(x, y) - g(x - 1, y) - g(x + 1, y) - g(x, y - 1) - g(x, y + 1)); out.push(s / B / B); }
   out.sort((a, b) => b - a); const n = Math.max(1, Math.ceil(out.length / 10)); return out.slice(0, n).reduce((a, b) => a + b, 0) / n;
 }
+
+// Couleur #rrggbb vers OKLab, mêmes coefficients que lab() dans engine.js.
+export function toLab(hex) {
+  const [r, g, b] = [1, 3, 5].map(k => toLinear(parseInt(hex.slice(k, k + 2), 16) / 255)), m = [[.4122214708, .5363325363, .0514459929], [.2119034982, .6806995451, .1073969566], [.0883024619, .2817188376, .6299787005]].map(([x, y, z]) => Math.cbrt(x * r + y * g + z * b)), dot = (...k) => k[0] * m[0] + k[1] * m[1] + k[2] * m[2];
+  return [dot(.2104542553, .793617785, -.0040720468), dot(1.9779984951, -2.428592205, .4505937099), dot(.0259040371, .7827717662, -.808675766)];
+}

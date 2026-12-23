@@ -102,6 +102,8 @@ export function blend(a, b, t) {
   const out = {};
   for (const k in b) if (typeof b[k] === 'number') out[k] = a[k] + (b[k] - a[k]) * t;
   for (const z of ['gs', 'gm', 'gh', 'ga']) if (!a[z + 'S']) out[z + 'H'] = b[z + 'H']; else if (!b[z + 'S']) out[z + 'H'] = a[z + 'H'];
+  const A8 = a.points ?? [], B8 = b.points ?? [], dim = (l, k) => l.map(q => ({ ...q, h: q.h * k, s: q.s * k, l: q.l * k })).filter(q => q.h || q.s || q.l);
+  out.points = t === 1 || JSON.stringify(A8) === JSON.stringify(B8) ? B8 : [...dim(B8, t), ...dim(A8, 1 - t)].slice(0, 8); // shortcut: huit couleurs en tout pendant un dosage, à fusionner par teinte si ça gêne
   out.curve = Object.fromEntries(Object.keys(b.curve).map(c => {
     const xs = [...new Set([...a.curve[c], ...b.curve[c]].map(p => p[0]))].sort((p, q) => p - q), [A, B] = [a.curve[c], b.curve[c]].map(p => curveLut(p, 1001)), at = (L, x) => L[Math.round(x * 1000)];
     return [c, xs.map(x => [x, at(A, x) + (at(B, x) - at(A, x)) * t])];
@@ -114,6 +116,7 @@ export function cleanLook(raw, def) {
   if (!raw || typeof raw !== 'object') return out;
   for (const k in def) if (Object.hasOwn(raw, k) && Number.isFinite(raw[k])) out[k] = clamp(raw[k], def[k][1], def[k][2]);
   if (Object.hasOwn(ARTS, raw.art ?? '')) { out.art = raw.art; if (['back', 'front'].includes(raw.artOn)) out.artOn = raw.artOn; }
+  const pts = Array.isArray(raw.points) ? raw.points.filter(q => q && /^#[0-9a-f]{6}$/i.test(q.c)).slice(0, 8).map(q => ({ c: q.c, ...Object.fromEntries(['h', 's', 'l'].map(k => [k, Number.isFinite(q[k]) ? clamp(q[k], -100, 100) : 0])), w: Number.isFinite(q.w) ? clamp(q.w, 0, 100) : 40 })) : []; if (pts.length) out.points = pts;
   const ok = c => Array.isArray(c) && c.length > 1 && c.length <= 32 && c.every((p, i) => Array.isArray(p) && p.length === 2 && p.every(v => Number.isFinite(v) && v >= 0 && v <= 1) && (!i || p[0] > c[i - 1][0]));
   if (raw.curve && ['rgb', 'r', 'g', 'b'].every(k => ok(raw.curve[k]))) out.curve = Object.fromEntries(['rgb', 'r', 'g', 'b'].map(k => [k, raw.curve[k].map(p => [...p])]));
   return out;
@@ -130,4 +133,14 @@ export function cast({ data }) {
   }
   const share = w / (data.length / 4); // 80 % au plus : garde un peu de la lumière du moment, et corrige moins quand la photo a peu de gris pour juger
   return share < .04 ? null : s.map(v => 1 + (v / w - 1) * .8 * Math.min(1, share / .15));
+}
+
+// Yeux rouges : la tache rouge la plus proche du doigt. d : pixels RGBA. Rend { x, y, r } en pixels, ou null si ce n'est pas une pupille.
+export function redSpot(d, w, h, tx, ty) {
+  const red = i => { const r = d[i * 4], o = Math.max(d[i * 4 + 1], d[i * 4 + 2]); return r > 55 && r - o > r * .42; }, seen = new Uint8Array(w * h); let start = -1, near = (Math.min(w, h) * .3) ** 2;
+  for (let i = 0; i < w * h; i++) if (red(i)) { const q = (i % w - tx) ** 2 + ((i / w | 0) - ty) ** 2; if (q < near) { near = q; start = i; } }
+  if (start < 0) return null; const todo = [start]; seen[start] = 1; let n = 0, x0 = w, y0 = h, x1 = 0, y1 = 0;
+  while (todo.length) { const i = todo.pop(), x = i % w, y = i / w | 0; n++; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); for (const [X, Y] of [[x - 1, y], [x + 1, y], [x, y - 1], [x, y + 1]]) { const j = Y * w + X; if (X >= 0 && Y >= 0 && X < w && Y < h && !seen[j] && red(j)) { seen[j] = 1; todo.push(j); } } }
+  const W = x1 - x0 + 1, H = y1 - y0 + 1; if (n < 6 || !x0 || !y0 || x1 === w - 1 || y1 === h - 1 || W > 2.5 * H || H > 2.5 * W || n < W * H * .35) return null; // trop petite, coupée par le bord, ou pas ronde : une bouche, un pull
+  return { x: (x0 + x1 + 1) / 2, y: (y0 + y1 + 1) / 2, r: Math.max(W, H) / 2 };
 }

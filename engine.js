@@ -1,6 +1,6 @@
 // Moteur WebGL2. Un seul shader lit la photo d'origine et applique tout : l'aperçu et l'export
 // (par tuiles) passent donc par exactement le même calcul.
-import { half, luma, toGamma, mul, frameToSrc, frameToCrop, cropSize, oriented, curveLut, wbGains, toLinear } from './math.js';
+import { half, luma, toGamma, mul, frameToSrc, frameToCrop, cropSize, oriented, curveLut, wbGains, toLinear, toLab } from './math.js';
 import { artCode } from './arts.js';
 import { grid, merge } from './heal.js';
 import { shape, get as getMask } from './masks.js';
@@ -104,6 +104,7 @@ uniform sampler2D uPatch; uniform bool uPatchOn; uniform float uCheck; uniform i
 uniform vec2 uPers, uCa; uniform float uDist, uLutMix; uniform sampler3D uLut3;
 uniform vec2 uDye; uniform bool uUnder; uniform int uZones, uShowZone;
 uniform vec3 uWb, uAir, uGrade[4], uHsl[8];
+uniform int uPts; uniform vec4 uPa[8]; uniform vec3 uPb[8]; // couleurs précises : couleur visée (OKLab) et étendue ; teinte, saturation, luminosité
 uniform int uBound; uniform bool uCurveOn, uColorOn, uShowClip, uRaw;
 out vec4 o;
 
@@ -237,8 +238,9 @@ void main(){
     vec3 q = lab(dec(clamp(v,0.,1.))); float C = length(q.yz), h = degrees(atan(q.z,q.y)); if(h<29.) h += 360.;
     vec3 adj = vec3(0.);
     for(int i=0;i<8;i++) if(h>=HUE[i] && h<=HUE[i+1]) adj = mix(uHsl[i],uHsl[(i+1)%8],smoothstep(0.,1.,(h-HUE[i])/(HUE[i+1]-HUE[i])));
-    float own = smoothstep(.01,.06,C);
-    h += adj.x*30.*own; C *= 1.+adj.y*own; q.x *= 1.+adj.z*.35*own;
+    float own = smoothstep(.01,.06,C); vec3 pt = vec3(0.);
+    for(int i=0;i<uPts;i++) pt += uPb[i]*(1.-smoothstep(uPa[i].w*.4,uPa[i].w,length((q-uPa[i].xyz)*vec3(.5,1.,1.))));
+    h += adj.x*30.*own+pt.x*60.; C *= (1.+adj.y*own)*max(0.,1.+pt.y); q.x *= (1.+adj.z*.35*own)*max(0.,1.+pt.z*.4);
     float skin = 1.-.5*exp(-pow((h-55.)/25.,2.));
     C *= 1.+uVib*(uVib>0. ? skin*(1.-smoothstep(.02,.24,C)) : .85-smoothstep(.05,.3,C)*.4);
     C *= max(0.,1.+uSat+za.z);
@@ -528,10 +530,12 @@ export function createEngine(canvas) {
     gl.uniform2f(u.uNr, n('nrL'), n('nrC')); gl.uniform3f(u.uWb, ...wbGains(e.temp, e.tint)); gl.uniform3f(u.uAir, ...air);
     const hsl = [0, 1, 2, 3, 4, 5, 6, 7].flatMap(i => [n('h' + i), n('s' + i), n('l' + i)]);
     const grade = ['gs', 'gm', 'gh', 'ga'].flatMap(k => { const a = (e[k + 'H'] ?? 0) * Math.PI / 180; return [Math.cos(a) * n(k + 'S'), Math.sin(a) * n(k + 'S'), n(k + 'L')]; }); f('uFade', (e.mix ?? 50) / 100);
+    const pts = (e.points ?? []).filter(q => q.h || q.s || q.l).slice(0, 8); gl.uniform1i(u.uPts, pts.length);
+    if (pts.length) { gl.uniform4fv(u.uPa, pts.flatMap(q => [...toLab(q.c), .03 + (q.w ?? 40) * .0022])); gl.uniform3fv(u.uPb, pts.flatMap(q => [q.h / 100, q.s / 100, q.l / 100])); }
     gl.uniform3fv(u.uHsl, hsl); gl.uniform3fv(u.uGrade, grade);
     gl.uniform1i(u.uBound, bound); gl.uniform1i(u.uShowClip, showClip);
     gl.uniform1i(u.uCurveOn, curves.some(c => c.length > 2 || '' + c !== '0,0,1,1'));
-    gl.uniform1i(u.uColorOn, !!(e.vib || e.sat || zones.some(z => z.sat) || hsl.some(Boolean) || grade.some(Boolean)));
+    gl.uniform1i(u.uColorOn, !!(e.vib || e.sat || zones.some(z => z.sat) || hsl.some(Boolean) || pts.length || grade.some(Boolean)));
     // clipX : ne redessine que la gauche (comparaison avant / après).
     if (clipX) { gl.enable(gl.SCISSOR_TEST); gl.scissor(0, 0, clipX, H); }
     gl.drawArrays(gl.TRIANGLES, 0, 3); gl.disable(gl.SCISSOR_TEST);
