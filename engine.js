@@ -55,7 +55,7 @@ void main(){
 // Effets d'artiste : une dernière passe sur la photo déjà réglée. À part, et préparée au premier usage, pour ne pas alourdir le lancement.
 // uAll : le cadre entier, en plusieurs finesses ; uHere : ce morceau, en pleine finesse. Tout se mesure en pixels du cadre : même rendu à l'écran et à l'export.
 const ART = HEAD + `
-uniform sampler2D uAll, uHere, uWho; uniform mat3 uToCrop; uniform vec2 uOrigin, uCropPx, uK; uniform float uFlip, uLod, uFine; uniform int uArt, uZone; uniform bool uCheck; out vec4 o;
+uniform sampler2D uAll, uHere, uWho; uniform mat3 uToCrop; uniform vec2 uOrigin, uCropPx, uK; uniform float uFlip, uLod, uFine; uniform int uArt, uZone; uniform float uCheck; out vec4 o;
 vec2 fold(vec2 q){ return 1.-abs(mod(q,2.)-1.); } // sortir du cadre y fait revenir, en miroir
 vec4 A4(vec2 q, float r){ return textureLod(uAll,fold(q/uCropPx),max(uLod,log2(max(r*uFine,1.)))); }
 vec3 A(vec2 q, float r){ return A4(q,r).rgb; }
@@ -87,7 +87,7 @@ void main(){
       s = sqrt(s/20.); if(uArt==13){ a = mix(a,s,smoothstep(.0005,.003,r/side)); a = clamp(mix(vec3(dot(a,W)),a,1.35),0.,1.); } else a = mix(a,s,smoothstep(.05,.42,length(cp-uCropPx*.5)/max(uCropPx.x,uCropPx.y))); }
     o = mix(here,vec4(clamp(a,0.,1.),t.a),k);
   }
-  if(uCheck && o.a<1. && (here.a>0. || (min(cuv.x,cuv.y)>=0. && max(cuv.x,cuv.y)<=1.))){ vec2 k = floor(gl_FragCoord.xy/12.); o = vec4(mix(vec3(mod(k.x+k.y,2.)>0. ? .62 : .8),o.rgb,o.a),1.); }
+  if(uCheck>0. && o.a<1. && (here.a>0. || (min(cuv.x,cuv.y)>=0. && max(cuv.x,cuv.y)<=1.))){ vec2 k = floor(gl_FragCoord.xy/uCheck); o = vec4(mix(vec3(mod(k.x+k.y,2.)>0. ? .62 : .8),o.rgb,o.a),1.); }
 }`;
 
 const MAIN = HEAD + `
@@ -98,7 +98,7 @@ uniform float uFlip, uLod, uEv, uCon, uHi, uSh, uWh, uBl, uVib, uSat, uTex, uCla
 uniform vec4 uZa[6]; uniform vec3 uZb[6]; // zones peintes : exposition, ombres, saturation, clarté ; hautes lumières, contraste, température
 uniform vec4 uZr[6]; uniform vec3 uZd[6]; // portée d'une zone : sans les sombres, sans les clairs, inversée, limitée à une couleur ; cette couleur
 uniform vec2 uZe[6]; // flou, transparence
-uniform sampler2D uPatch; uniform bool uPatchOn, uCheck; uniform int uMatte;
+uniform sampler2D uPatch; uniform bool uPatchOn; uniform float uCheck; uniform int uMatte;
 uniform vec2 uPers, uCa; uniform float uDist, uLutMix; uniform sampler3D uLut3;
 uniform vec2 uDye; uniform bool uUnder; uniform int uZones, uShowZone;
 uniform vec3 uWb, uAir, uGrade[4], uHsl[8];
@@ -255,7 +255,7 @@ void main(){
   if(uShowClip){ if(max(v.r,max(v.g,v.b))>=.998) v = vec3(1.,.15,.1); else if(max(v.r,max(v.g,v.b))<=.004) v = vec3(.15,.35,1.); }
   if(uShowZone>=0) v = mix(v,vec3(1.,.1,.25),seen*.55);
   float al = src.a*(1.-clamp(ze.y,0.,1.)); v = clamp(v,0.,1.);
-  if(uCheck && al<1.){ vec2 k = floor(gl_FragCoord.xy/12.); v = mix(vec3(mod(k.x+k.y,2.)>0. ? .62 : .8),v,al); al = 1.; } // damier : ici, la photo est transparente
+  if(uCheck>0. && al<1.){ vec2 k = floor(gl_FragCoord.xy/uCheck); v = mix(vec3(mod(k.x+k.y,2.)>0. ? .62 : .8),v,al); al = 1.; } // damier : ici, la photo est transparente
   o = vec4(v,al);
 }`;
 
@@ -474,17 +474,17 @@ export function createEngine(canvas) {
     }
     const z = e.artOn ? e.strokes.find(q => q.su)?.z ?? -1 : -1; if (z >= 0 && key !== whoKey) { const q = Math.min(1, 1024 / big), w = Math.max(1, Math.round(cw * q)), h = Math.max(1, Math.round(ch * q)); if (who?.w !== w || who?.h !== h) { free(who); gl.activeTexture(gl.TEXTURE0); who = target(w, h, gl.RGBA8); } develop({ ...all(w, h), fbo: who.f, matte: z }); whoKey = key; }
     if (!part || part.w < W || part.h < H) { free(part); gl.activeTexture(gl.TEXTURE0); part = target(Math.max(W, part?.w ?? 0), Math.max(H, part?.h ?? 0), gl.RGBA16F); }
-    develop({ ...o, fbo: part.f, screen: false }); art ??= program(ART); const { p, u } = art, m = mul(frameToCrop(e.crop, sw, sh), toFrame);
+    develop({ ...o, fbo: part.f, screen: 0 }); art ??= program(ART); const { p, u } = art, m = mul(frameToCrop(e.crop, sw, sh), toFrame);
     gl.useProgram(p); gl.bindFramebuffer(gl.FRAMEBUFFER, o.fbo ?? null); gl.viewport(0, 0, W, H); bind(0, whole.t); bind(1, part.t); bind(2, z >= 0 ? who.t : whole.t); gl.uniform1i(u.uAll, 0); gl.uniform1i(u.uHere, 1); gl.uniform1i(u.uWho, 2);
     gl.uniformMatrix3fv(u.uToCrop, false, [m[0], m[1], 0, m[2], m[3], 0, m[4], m[5], 1]); gl.uniform2f(u.uOrigin, ...(o.origin ?? [0, 0])); gl.uniform2f(u.uCropPx, cw, ch); gl.uniform2f(u.uK, e.artAmt / 100, (e.artSize ?? 35) / 100); gl.uniform1f(u.uFlip, o.flip ?? 0); gl.uniform1f(u.uFine, whole.w / cw); gl.uniform1f(u.uLod, Math.max(0, Math.log2(whole.w / cw * big / need)));
-    gl.uniform1i(u.uArt, code); gl.uniform1i(u.uZone, z < 0 ? 0 : e.artOn === 'front' ? 1 : 2); gl.uniform1i(u.uCheck, !o.fbo || !!o.screen); gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.uniform1i(u.uArt, code); gl.uniform1i(u.uZone, z < 0 ? 0 : e.artOn === 'front' ? 1 : 2); gl.uniform1f(u.uCheck, o.screen || (o.fbo ? 0 : 12)); gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
 
   // Pendant un geste, sur un appareil qui peine : la même vue calculée en plus petit (s), puis étirée à l'écran.
   let low, sync = null, sent = 0;
   function rough(o, s) {
     const W = Math.max(1, Math.round(o.W * s)), H = Math.max(1, Math.round(o.H * s)), kx = o.W / W, ky = o.H / H; if (low?.w !== W || low?.h !== H) { free(low); gl.activeTexture(gl.TEXTURE0); low = target(W, H, gl.RGBA8); }
-    draw({ ...o, W, H, flip: H, fbo: low.f, screen: true, toFrame: mul(o.toFrame, [kx, 0, 0, ky, 0, 0]), clipX: o.clipX ? Math.max(1, Math.round(o.clipX / kx)) : 0 });
+    draw({ ...o, W, H, flip: H, fbo: low.f, screen: 12 / kx, toFrame: mul(o.toFrame, [kx, 0, 0, ky, 0, 0]), clipX: o.clipX ? Math.max(1, Math.round(o.clipX / kx)) : 0 });
     gl.bindFramebuffer(gl.READ_FRAMEBUFFER, low.f); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, null); gl.blitFramebuffer(0, 0, W, H, 0, 0, o.W, o.H, gl.COLOR_BUFFER_BIT, gl.LINEAR);
   }
   // Temps que met la carte graphique : send() après un dessin, spent() rend 0 tant qu'elle travaille encore, sinon la durée en ms.
@@ -492,7 +492,7 @@ export function createEngine(canvas) {
   function spent() { if (!sync) return -1; if (gl.clientWaitSync(sync, 0, 0) === gl.TIMEOUT_EXPIRED && performance.now() - sent < 2000) return 0; gl.deleteSync(sync); sync = null; return performance.now() - sent; }
 
   // toFrame : pixel de sortie -> repère cadre. bound : 0 rien, 1 limite à l'image, 2 limite au recadrage.
-  function develop({ fbo = null, W, H, flip = 0, origin = [0, 0], toFrame, e, bound = 0, showClip = false, showZone = -1, clipX = 0, matte = -1, screen = false }) {
+  function develop({ fbo = null, W, H, flip = 0, origin = [0, 0], toFrame, e, bound = 0, showClip = false, showZone = -1, clipX = 0, matte = -1, screen = 0 }) {
     const fixed = patches(e.heals?.filter(q => q.ai && getMask(q.id)) ?? []), hand = e.strokes.some(s => !s.c), dyed = e.strokes.some(s => s.c), zones = hand ? e.zones.map(z => (z.off ? { exp: 0, con: 0, hi: 0, sh: 0, temp: 0, sat: 0, cla: 0 } : z)) : []; if (hand || dyed) paintMask(e.strokes);
     const { p, u } = main, n = k => (e[k] ?? 0) / 100, f = (k, v) => gl.uniform1f(u[k], v);
     gl.useProgram(p); gl.bindFramebuffer(gl.FRAMEBUFFER, fbo); gl.viewport(0, 0, W, H);
@@ -508,7 +508,7 @@ export function createEngine(canvas) {
     bind(11, healTex); gl.uniform1i(u.uHeal, 11); gl.uniform1i(u.uHealOn, healed); gl.uniform1i(u.uCubic, Math.hypot(toFrame[0], toFrame[1]) < .99);
     bind(0, src); bind(1, (fixed || !plain ? loc : plain).t); bind(2, lut); bind(3, toneLut); for (const l of layers()) bind(l.unit, l.tex); if (e.spread && washed) bind(4, wash);
     gl.uniform1i(u.uTint, 4); gl.uniform1iv(u.uMask, [5, 6, 7, 8, 9, 10]); gl.uniform1i(u.uZones, Math.min(zones.length, masks.length)); gl.uniform1i(u.uShowZone, hand ? showZone : -1);
-    if (patch) bind(13, patch); gl.uniform1i(u.uPatch, 13); gl.uniform1i(u.uPatchOn, fixed); f('uPatchLod', patch?.lod ?? 0); gl.uniform1i(u.uMatte, matte < masks.length ? matte : -1); gl.uniform1i(u.uCheck, !fbo || screen);
+    if (patch) bind(13, patch); gl.uniform1i(u.uPatch, 13); gl.uniform1i(u.uPatchOn, fixed); f('uPatchLod', patch?.lod ?? 0); gl.uniform1i(u.uMatte, matte < masks.length ? matte : -1); gl.uniform1f(u.uCheck, screen || (fbo ? 0 : 12));
     zones.forEach((z, i) => { ze.set([(z.flo ?? 0) / 100, (z.fad ?? 0) / 100], i * 2); za.set([z.exp, z.sh / 100, z.sat / 100, z.cla / 100], i * 4); zb.set([z.hi / 100, z.con / 100, z.temp / 100], i * 3); zr.set([(z.dark ?? 0) / 100, (z.pale ?? 0) / 100, z.inv ? 1 : 0, z.col ? 1 : 0], i * 4); if (z.col) zd.set([1, 3, 5].map(k => toLinear(parseInt(z.col.slice(k, k + 2), 16) / 255)), i * 3); });
     gl.uniform2fv(u.uZe, ze); gl.uniform4fv(u.uZr, zr); gl.uniform3fv(u.uZd, zd); gl.uniform2f(u.uPers, n('persH') * .6, n('persV') * .6); f('uDist', n('dist') * .25); gl.uniform2f(u.uCa, n('caR') * .004, n('caB') * .004);
     const lut3 = e.lut && luts.has(e.lut); gl.activeTexture(gl.TEXTURE12); gl.bindTexture(gl.TEXTURE_3D, luts.get(lut3 ? e.lut : '')); gl.uniform1i(u.uLut3, 12); f('uLutMix', lut3 ? n('lutAmt') : 0);

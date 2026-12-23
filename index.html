@@ -28,6 +28,7 @@
 <script type="module" src="app.js"></script>
 </head>
 <body class="empty">
+<script>try { if (JSON.parse(localStorage.open).length) document.body.className = 'opening'; } catch {}</script>
 <header>
   <img src="icons/logo.svg" alt="" width="28" height="28">
   <h1>Virage</h1>

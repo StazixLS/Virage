@@ -140,8 +140,7 @@ async function resume() {
   if (heavy) store.set('limit', 4096);
   toast(ai ? "L'appareil a manqué de mémoire pendant une IA. Ta photo est là, et le détourage passe en version légère." : heavy ? "L'appareil a manqué de mémoire en ouvrant la photo : elle est limitée à 4096 px pour rester stable." : "On reprend où tu t'étais arrêté…");
   for (const key of keys) { const f = await disk.get('f:' + key).catch(() => null); if (f) files.push(Object.assign(f, { key })); }
-  if (tabsNow().includes(last.tab)) { tab = last.tab; buildTabs(); }
-  await addFiles(files, last.key); document.body.classList.remove('back');
+  await addFiles(files, last.key); if (!cur) opening(false);
   if (files.length < keys.length) store.set('open', photos.map(q => q.key));
 }
 const readInfo = async p => facts(readExif(new Uint8Array(await p.file.slice(0, 4e6).arrayBuffer()))), shotLine = q => [q.speed, q.open, q.iso, q.zoom].filter(Boolean).join(', ');
@@ -181,14 +180,24 @@ async function addFonts(files) {
 }
 async function dropFont(id) { L.fonts.delete(id); store.set('fonts', Object.fromEntries(L.fonts)); const l = cur.e.layers[sel]; l.f = 'Moderne'; commit(); refresh(); toast('Police retirée de Virage.'); } // shortcut: son fichier reste stocké, un autre projet peut encore s'en servir
 $('#fontFile').onchange = ev => { const f = [...ev.target.files]; ev.target.value = ''; addFonts(f); };
+const bone = () => el('div', { className: 'bone' });
+// Ce que chaque onglet contient, dans l'ordre, pour en dessiner la forme : h titre, t outils, s vignettes, c et g choix, b couleurs, l curseur, f tiroir.
+const SHAPES = { styles: 'h1 c7 s7 t1 h1 t3', magic: 'h1 t13 h1 t1', light: 'h1 t3 l7', color: 'h1 t2 l4 h1 b8 l2', fx: 'h1 l3 f2 h1 l3', brush: 'h1 g4 c3 t6 l3', layers: 'h1 t5', crop: 'h1 t3 l1 h1 c10 h1 l2' };
+const KINDS_ = { h: 'head', t: 'tools', s: 'strip', c: 'chips', g: 'seg', b: 'row bands' };
+const shapeOf = k => (SHAPES[k] ?? SHAPES.light).split(' ').flatMap(q => (KINDS_[q[0]] ? [el('div', { className: KINDS_[q[0]] + ' ghosts', attrs: { 'aria-hidden': 'true' } }, ...Array.from({ length: +q.slice(1) }, () => el('div', { className: 'bone' + (q[0] === 's' ? ' pic' : '') })))]
+  : Array.from({ length: +q.slice(1) }, () => el('div', { className: q[0] === 'l' ? 'sl ghosts' : 'fold ghosts', attrs: { 'aria-hidden': 'true' } }, ...(q[0] === 'l' ? [bone(), bone(), el('i')] : [bone()])))));
+const mould = p => { const [w, h] = M.cropSize(p.e.crop, p.thumb.width, p.thumb.height); $('#stage').style.setProperty('--ar', w / h); }; // la place de la photo, à ses proportions
+function opening(on) { // la forme de l'éditeur, en attendant la première photo
+  if (on && cur) return; const c = document.body.classList; c.toggle('opening', on); c.toggle('empty', !on && !cur); $('#stage').setAttribute('aria-busy', on); if (on) { panel.replaceChildren(...shapeOf(tab)); if (!$('#side').hidden) $('#side').replaceChildren(...shapeOf('styles')); }
+}
 async function addFiles(files, first) {
   const bug = files.find(isBug); if (bug) { openBug(bug); files = files.filter(f => !isBug(f)); if (!files.length) return; }
   for (const f of files.filter(P.isProject)) try { const b = await P.read(f); if (b.head.kind === 'prefs') { await usePrefs(await P.unpackPrefs(b)); files = files.filter(q => q !== f); continue; } const p = await P.unpack(b, DEF); await keepFonts(p.fonts); const id = 'e:v' + f.size + '-' + M.hash(new TextEncoder().encode(JSON.stringify(b.head))); files = files.map(q => (q === f ? Object.assign(p.file, { key: id, fresh: true, e: p.e }) : q)); } catch (err) { console.warn(f.name, err); files = files.filter(q => q !== f); toast(tr`« ${f.name} » n'est pas un projet Virage lisible.`); }
   const letters = files.filter(isFont); if (letters.length) { await addFonts(letters); files = files.filter(f => !isFont(f)); }
   const looks = files.filter(isPreset); if (looks.length) await importLooks(looks);
   files = files.filter(f => !isPreset(f));
-  let last = null;
-  for (const file of files) {
+  let last = null; const holes = files.map(() => el('div', { className: 'bone pic' })); if (files.length) opening(true); if (files.length + photos.length > 1) { $('#film').append(...holes); $('#film').hidden = false; }
+  for (const [i, file] of files.entries()) {
     try {
       const key = file.key ?? 'e:' + file.size + '-' + M.hash(new Uint8Array(await file.slice(0, 65536).arrayBuffer()));
       const known = photos.find(p => p.key === key);
@@ -197,19 +206,19 @@ async function addFiles(files, first) {
       const before = store.get(key, null), p = { file, key, e: complete(file.e ?? before ?? {}), undo: file.e && before ? [JSON.stringify(complete(before))] : [], redo: [], thumb: el('canvas', { width: small?.width ?? 120, height: 120 }) };
       if (small) { p.thumb.getContext('2d').drawImage(small, 0, 0); small.close(); }
       p.btn = el('button', { draggable: true, oncontextmenu: ev => { ev.preventDefault(); if (busy || home || !$('#spot').showPopover) return; popMenu([['help', 'Infos de la photo', () => photoInfo(p)], ...(visible().length > 1 ? [['split', 'Comparer et trier', sortShots]] : []), ['trash', 'Fermer cette photo', () => closePhoto(p), 1]], ev.clientX, ev.clientY); }, ondragstart: ev => ev.dataTransfer.setData('text/virage', key), title: I.raw(file.name), onclick: () => show(p), attrs: { 'aria-label': file.name } }, p.thumb);
-      photos.push(p); $('#film').append(p.btn); if (first ? key === first : !last) last = p; if (file.e) store.set(key, p.e); if (!file.key || file.fresh) remember(p);
-    } catch (err) { console.warn(file.name, err); toast(unreadable(file)); }
+      photos.push(p); if (holes[i].isConnected) holes[i].replaceWith(p.btn); else $('#film').append(p.btn); if (first ? key === first : !last) { last = p; if (!cur) mould(p); } if (file.e) store.set(key, p.e); if (!file.key || file.fresh) remember(p);
+    } catch (err) { console.warn(file.name, err); toast(unreadable(file)); } finally { holes[i].remove(); }
   }
-  last ??= first && photos[0]; if (last) await show(last);
+  last ??= first && photos[0]; if (last) await show(last); if (!cur) opening(false); else filmBar();
 }
 async function show(p) {
   if (busy) return;
   if (home && !p.sub && p !== home.p) return toast("Termine d'abord le calque que tu retouches.");
-  const id = ++loadId;
+  const id = ++loadId, stage = $('#stage'), slow = setTimeout(() => { mould(p); stage.classList.add('fetching'); }, 200); // rien ne clignote quand c'est rapide
   if (isRaw(p.file)) toast('Développement du RAW…');
-  store.set('opening', p.key); try { if (!await loadInEngine(p, () => id === loadId)) return; } catch (err) { if (id === loadId) toast(err.message); return; } finally { store.set('opening', null); }
-  store.set('last', { key: (home?.p ?? p).key, tab }); cur = p; sel = -1; view.fit = true; picking = false; dose = ideas = null;
-  document.body.classList.remove('empty');
+  store.set('opening', p.key); try { if (!await loadInEngine(p, () => id === loadId)) return; } catch (err) { if (id === loadId) toast(err.message); return; } finally { store.set('opening', null); clearTimeout(slow); if (id === loadId) stage.classList.remove('fetching'); }
+  views.clear(); store.set('last', { key: (home?.p ?? p).key, tab, ar: M.cropSize(p.e.crop, ...engine.size).reduce((w, h) => w / h) }); cur = p; sel = -1; view.fit = true; picking = false; dose = ideas = null;
+  document.body.classList.remove('empty', 'opening'); stage.setAttribute('aria-busy', false);
   $('#name').textContent = p.file.name;
   for (const q of photos) q.btn.setAttribute('aria-pressed', q === p);
   canvas.classList.remove('fresh'); void canvas.offsetWidth; canvas.classList.add('fresh');
@@ -269,7 +278,7 @@ let queued = false, histoTimer;
 let pace = 1, cost = 0, asked = 0, streak = false, settle, still = false; // cost : durée de la dernière image ; streak : un geste est en cours ; still : il est fini, il faut l'image nette
 function paint() { if (!engine) return; marks(); const now = performance.now(); streak = !still && now - asked < Math.max(150, cost * 2); asked = now; if (!queued) { queued = true; requestAnimationFrame(next); } }
 function next() { if (poll() === 0) return requestAnimationFrame(next); queued = false; const moving = streak && !still; still = false; render(moving); } // image d'avant pas finie : on attend, sans en empiler d'autres
-function poll() { const t = engine.spent(); if (t > 0) { cost = t; if (t > 28) pace = Math.max(.25, pace * Math.max(.4, Math.sqrt(16 / t))); } return t; }
+function poll() { const t = engine.spent(); if (t > 0 && filled) filled = false; else if (t > 0) { cost = t; if (t > 28) pace = Math.max(.25, pace * Math.max(.4, Math.sqrt(16 / t))); } return t; }
 function clock() { if (poll() === 0) requestAnimationFrame(clock); } // mesure la carte graphique même quand plus rien n'est demandé
 const frame = () => M.oriented(cur.e.crop, ...engine.size);
 function fitView() {
@@ -291,7 +300,19 @@ function shown() {
 // Position dans la photo d'origine (0 à 1) sous un point de l'écran.
 const toSource = at => M.warp(cur.e, M.apply(M.mul(M.frameToSrc(cur.e.crop, ...engine.size), toFrame()), ...at), ...engine.size);
 // Petite image de la photo avec les réglages e, pour les analyses et les vignettes.
-const probe = (e, max) => { const [w, h] = M.cropSize(e.crop, ...engine.size), s = max / Math.max(w, h); return engine.region(e, Math.max(1, Math.round(w * s)), Math.max(1, Math.round(h * s))); };
+const sized = (e, max) => { const [w, h] = M.cropSize(e.crop, ...engine.size), s = max / Math.max(w, h); return [w, h].map(v => Math.max(1, Math.round(v * s))); }, probe = (e, max) => engine.region(e, ...sized(e, max));
+// Vignettes : leur place d'abord (squelette), l'image ensuite, quelques-unes par trame. Toutes d'un coup, elles bloquaient l'ouverture d'une photo.
+let due = [], filled = false; const views = new Map(); // views : l'image d'avant, montrée pendant le recalcul pour ne pas clignoter
+function soon(id, e, max) {
+  const [width, height] = sized(e, max), old = views.get(id), c = el('canvas', { width, height }); if (old?.width === width && old.height === height) c.getContext('2d').drawImage(old, 0, 0); else c.className = 'bone';
+  if (!due.length) requestAnimationFrame(() => requestAnimationFrame(fill)); due.push([c, id, e, max, cur]); return c; // une trame plus tard : la photo passe avant
+}
+function fill() {
+  const t = performance.now(); if (!busy && engine.ready() && !engine.lost() && !(fingers.size && cost > 28)) while (due.length && performance.now() - t < 10) {
+    const [c, id, e, max, of] = due.shift(); if (!c.isConnected || of !== cur) continue; c.getContext('2d').putImageData(probe(e, max), 0, 0); c.className = ''; views.set(id, c); filled = true;
+  }
+  if (due.length) requestAnimationFrame(fill);
+}
 function render(moving) {
   if (!cur || busy || !engine.ready() || engine.lost()) return;
   if (view.fit) fitView();
@@ -523,7 +544,7 @@ $('#moodFile').onchange = async ev => {
 const pic = (img, w = img.width, h = img.height) => { const c = el('canvas', { width: w, height: h }); c.getContext('2d').putImageData(img, 0, 0); return c; };
 function tile(name, e) {
   return el('button', { className: 'look', title: name, onclick: () => (name === 'Aucun' ? unwear() : wear(name, e)), attrs: { 'aria-pressed': name === 'Aucun' ? bare() : dose?.name === name } },
-    pic(probe({ ...complete(e), crop: cur.e.crop, gra: (e.gra ?? 0) * .3 }, 170)), el('span', { textContent: name }));
+    soon('s:' + name, { ...complete(e), crop: cur.e.crop, gra: (e.gra ?? 0) * .3 }, 170), el('span', { textContent: name }));
 }
 
 let lucky = [], drawn_ = 0; // mélanges tirés au hasard
@@ -942,7 +963,7 @@ const PANELS = {
         more('mix', 'Opacité et mélange', sl('o', 'Opacité', 0, 100, 1, 100), el('label', { className: 'pickone' }, 'Mélange', el('select', { onchange: ev => put({ bm: ev.target.value || undefined }) }, ...Object.entries(L.MODES).map(([k, t]) => el('option', { value: k, textContent: t, selected: (l.bm ?? '') === k })))))] : [])];
   },
   fx: () => [h2('Effets', TABS.fx[1]), ...all('tex', 'cla', 'deh'), lazy('arts', cur.e.art ? tr`Effet d'artiste : ${I.t(ARTS[cur.e.art][0])}` : "Effets d'artiste", () => [
-    el('div', { className: 'strip' }, ...[['', ['Aucun']], ...Object.entries(ARTS)].map(([k, [n]]) => el('button', { className: 'look', title: n, onclick: () => setArt(k), attrs: { 'aria-pressed': (cur.e.art || '') === k } }, pic(probe({ ...cur.e, art: k, artOn: '', artAmt: 100 }, 150)), el('span', { textContent: n })))),
+    el('div', { className: 'strip' }, ...[['', ['Aucun']], ...Object.entries(ARTS)].map(([k, [n]]) => el('button', { className: 'look', title: n, onclick: () => setArt(k), attrs: { 'aria-pressed': (cur.e.art || '') === k } }, soon('a:' + k, { ...cur.e, art: k, artOn: '', artAmt: 100 }, 150), el('span', { textContent: n })))),
     ...(cur.e.art ? [slider('artAmt'), ...(ARTS[cur.e.art][1] ? [slider('artSize')] : []), seg(...[['', 'Partout'], ['back', 'Derrière le sujet'], ['front', 'Sur le sujet']].map(([k, t]) => btn(t, async () => { if (k && !await needSubject()) return; cur.e.artOn = k; commit(); refresh(); }, { attrs: { 'aria-pressed': (cur.e.artOn || '') === k } })))] : [])]),
     lazy('airs', 'Ambiance : neige, pluie, lumière…', () => [hint('Se pose dans un calque : choisis ensuite là-bas son opacité, ou de la glisser derrière le sujet.'), el('div', { className: 'goals plans' }, ...Object.entries(AIRS).map(([k, n]) => el('button', { onclick: () => setAir(k), attrs: { 'aria-pressed': cur.e.layers.some(l => l.nm === I.t(n)) } }, airIcon(k), n)))]),
     h2('Vignettage', ['vig', 'vigMid', 'vigFea']), ...all('vig', 'vigMid', 'vigFea'), h2('Grain', ['gra', 'graSize']), ...all('gra', 'graSize'), ...PANELS.detail()],
@@ -987,7 +1008,7 @@ const PANELS = {
     const [ow, oh] = frame(), size = M.cropSize(c(), ...engine.size);
     const sizeField = (name, i) => { const n = el('input', { type: 'number', className: 'live', min: 1, max: Math.round([ow, oh][i]), value: Math.round(size[i]), onchange: ev => { const v = +ev.target.value; if (!(v > 0)) return refresh(); const k = c(), z = Math.min(1, v / [ow, oh][i]), o = i ? { h: z } : { w: z }; if (k.ratio) { const q = k.ratio * oh / ow; i ? o.w = z * q : o.h = z / q; } put(M.constrain({ ...k, ...o, auto: false }, ow, oh)); }, onkeydown: ev => { if (ev.key === 'Enter') n.blur(); } }); return el('label', {}, name, n); };
     const ratios = [['Libre', 0], ['Original', ow / oh], ['1:1', 1], ['4:5', 4 / 5], ['5:4', 5 / 4], ['3:2', 3 / 2], ['2:3', 2 / 3], ['16:9', 16 / 9], ['9:16', 9 / 16], ['Identité', ID]];
-    const picks = (ideas ?? []).map((k, i) => el('button', { className: 'look', onclick: () => put(k), attrs: { 'aria-label': tr`Cadrage proposé ${i + 1}`, 'aria-pressed': JSON.stringify(k) === JSON.stringify(c()) } }, pic(probe({ ...cur.e, crop: k }, 200))));
+    const picks = (ideas ?? []).map((k, i) => el('button', { className: 'look', onclick: () => put(k), attrs: { 'aria-label': tr`Cadrage proposé ${i + 1}`, 'aria-pressed': JSON.stringify(k) === JSON.stringify(c()) } }, soon('c:' + JSON.stringify(k), { ...cur.e, crop: k }, 200)));
     const top = h2(tabName('crop'), TABS.crop[1]); top.append(btn('Terminé', leaveCrop, { className: 'primary done', title: 'Garder ce cadrage (Entrée)' }));
     return [top, hint('« Cadrage auto » redresse la photo et propose trois cadrages. Rien n\'est perdu : tu peux toujours revenir au cadre entier.'), tools(['crop', 'Cadrage auto', autoFrame], ['level', 'Horizon', level, { title: "Redresser l'horizon" }], ['build', 'Immeubles', upright, { title: 'Redresser les immeubles' }], ...(subject() ? [['person', 'Sur le sujet', frameSubject]] : [])), ...(picks.length ? [el('div', { className: 'strip short' }, ...picks)] : []), angle, h2('Format'), el('div', { className: 'chips' }, ...ratios.map(([n, r]) => btn(n, () => put(r ? M.autoCrop({ ...c(), ratio: r }, ...frame()) : { ...c(), ratio: 0 }),
       { attrs: { 'aria-pressed': Math.abs(c().ratio - r) < 1e-6 } }))),
@@ -2082,10 +2103,11 @@ $('#demo').onclick = () => demo(); for (const b of document.querySelectorAll('[d
 
 shapeUp(); addEventListener('pagehide', () => { store.set('opening', null); try { localStorage.removeItem('iaBusy'); } catch { /* bloqué */ } }); // fermeture normale : ce n'est pas un plantage
 $('#subOk').onclick = () => closeLayer(true); $('#subNo').onclick = async () => { if (!cur?.undo.length || await ask('Abandonner ces retouches ?', 'Le calque redevient comme avant de l\'ouvrir.', 'Abandonner', true)) closeLayer(false); };
-quickBar(); buildTabs(); refresh(); if (store.get('open', []).length) document.body.classList.add('back');
+const left = store.get('open', []).length ? store.get('last', {}) : null; if (left && tabsNow().includes(left.tab)) tab = left.tab;
+quickBar(); buildTabs(); refresh(); if (left) { $('#stage').style.setProperty('--ar', +left.ar || 1.5); opening(true); }
 receiveLook(); addEventListener('hashchange', receiveLook);
-try { engine = createEngine(canvas); } catch (err) { $('#drop').replaceChildren(el('p', { textContent: err.message })); }
-const resumed = engine ? loadFonts().then(resume).catch(err => { console.warn(err); document.body.classList.remove('back'); }) : Promise.resolve();
+try { engine = createEngine(canvas); } catch (err) { opening(false); $('#drop').replaceChildren(el('p', { textContent: err.message })); }
+const resumed = engine ? loadFonts().then(resume).catch(err => { console.warn(err); opening(false); }) : Promise.resolve();
 if (!store.get('open', []).length) strips(); resumed.then(() => { if (!cur) strips(); });
 async function shared() { // photos reçues par « Partager », gardées par sw.js
   const c = await caches.open('virage-partage'), files = await Promise.all((await c.keys()).map(async k => { const r = await c.match(k); return new File([await r.blob()], decodeURIComponent(r.headers.get('x-nom') || 'photo.jpg'), { type: r.headers.get('content-type') ?? '' }); })); await caches.delete('virage-partage'); if (files.length) await addFiles(files);
