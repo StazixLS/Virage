@@ -1326,4 +1326,5 @@ export default {
   "Zoom": "Zoom",
   "Régler le zoom (touche Z : ajuster ou 100 %)": "Set the zoom (Z key: fit or 100%)",
   "Ajuster": "Fit",
+  "Régler le zoom (+ et − au clavier, Z : ajuster ou 100 %)": "Set the zoom (+ and − keys, Z: fit or 100%)",
 };

@@ -321,7 +321,7 @@ function render(moving) {
   put({ ...o, e: shown(), showZone: before ? -1 : flash >= 0 ? flash : tab === 'brush' && brush.mode === 'adjust' && (brush.show || (stroke && !stroke.c)) ? brush.zone : -1 });
   if (half) put({ ...o, e: original(), clipX: Math.round(split * canvas.width) });
   $('#split').hidden = !half; $('#split').style.left = split * 100 + '%';
-  $('#zoom').hidden = tab === 'crop'; $('#zoom').textContent = view.fit ? I.t('Ajusté') : Math.round(view.z * 100) + ' %';
+  $('#zoom').hidden = tab === 'crop'; $('#zoom').textContent = Math.round(view.z * 100) + ' %';
   engine.send(); requestAnimationFrame(clock); placeCrop(); drawOver(half); ants();
   clearTimeout(histoTimer); histoTimer = setTimeout(calmHisto, 60);
 }
@@ -2046,6 +2046,7 @@ addEventListener('keydown', ev => {
   else if (tab === 'brush' && cur.e.sel && !home && /^(delete|backspace)$/.test(k)) wipeSel();
   else if (tab === 'crop' && k === 'enter' && !ev.target.matches('button, input, summary, a')) leaveCrop();
   else if (mod || (ev.altKey && !gr)) return;
+  else if (/^[+-]$/.test(k) && !action && tab !== 'crop') zoomAt((Math.round(view.z * 100) + (k === '+' ? 1 : -1)) / 100, canvas.width / 2, canvas.height / 2);
   else if (tab === 'layers' && cur.e.layers[sel] && ev.target.type !== 'range' && /^(delete|backspace|arrow)/.test(k)) {
     if (k[0] !== 'a') dropLayer(); else { const [ow, oh] = frame(), d = (ev.shiftKey ? 10 : 1) / view.z * dpr(); for (const l of L.block(cur.e.layers, sel)) if (k === 'arrowleft' || k === 'arrowright') l.x += (k === 'arrowleft' ? -d : d) / ow; else l.y += (k === 'arrowup' ? -d : d) / oh; commit(); paint(); }
   }
