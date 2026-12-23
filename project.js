@@ -4,6 +4,7 @@ import * as disk from './disk.js';
 import { tr } from './i18n.js';
 import * as M from './math.js';
 import { cleanLook } from './tools.js';
+import { NIBS } from './nibs.js';
 import { SHAPES, MODES, tidy } from './layers.js';
 const MAGIC = 'VIRAGE01', ID = /^[a-z0-9]{1,40}$/, HEX = /^#[0-9a-f]{6}$/i, MIME = 'application/x-virage';
 export const isProject = f => /\.virage$/i.test(f.name);
@@ -31,7 +32,7 @@ async function store(parts) {
 const piece = async (kind, id, prefix) => { const v = await disk.get(prefix + id); return v && { kind, id, blob: v instanceof Blob ? v : v.d ? new Blob([new Uint32Array([v.w, v.h, v.n]), v.d]) : new Blob([v.data ?? v]) }; };
 const lutPiece = id => piece('lut', id, 'l:');
 
-export const masksOf = e => new Set([...e.strokes.map(q => q.m), ...e.heals.filter(q => q.ai).map(q => q.id)].filter(Boolean));
+export const masksOf = e => new Set([e.sel, ...e.strokes.flatMap(q => [q.m, q.k]), ...e.heals.filter(q => q.ai).map(q => q.id)].filter(Boolean));
 const fontPiece = async id => { const v = await piece('font', id, 'p:'); return v && [v]; }, fontsIn = (all, ids) => Object.fromEntries(Object.entries(all).filter(([id]) => ids.has(id)));
 export const cleanFonts = v => Object.fromEntries(Object.entries(v && typeof v === 'object' ? v : {}).filter(([id, n]) => ID.test(id) && typeof n === 'string').slice(0, 200).map(([id, n]) => [id, n.slice(0, 60)]));
 export async function pack(p, all = {}) {
@@ -52,9 +53,9 @@ export const unpackPrefs = async ({ head, parts }) => { await store(parts); retu
 const num = (v, a, b, d) => (Number.isFinite(v) ? M.clamp(v, a, b) : d), list = (v, n) => (Array.isArray(v) ? v.slice(0, n).filter(q => q && typeof q === 'object') : []), int = (v, a, b) => Math.round(num(v, a, b, a));
 export const cleanLut = v => (typeof v === 'string' && ID.test(v) ? v : '');
 export function cleanEdit(raw, def) {
-  raw = raw && typeof raw === 'object' ? raw : {}; const e = cleanLook(raw, def), c = raw.crop ?? {}; e.lut = cleanLut(raw.lut); e.spread = raw.spread === true;
+  raw = raw && typeof raw === 'object' ? raw : {}; const e = cleanLook(raw, def), c = raw.crop ?? {}; e.lut = cleanLut(raw.lut); e.spread = raw.spread === true; e.sel = cleanLut(raw.sel);
   e.crop = { ...M.newCrop(), cx: num(c.cx, -1, 1, 0), cy: num(c.cy, -1, 1, 0), w: num(c.w, .001, 1, 1), h: num(c.h, .001, 1, 1), a: num(c.a, -45, 45, 0), r: int(c.r, 0, 3), f: c.f ? 1 : 0, ratio: num(c.ratio, 0, 100, 0), auto: c.auto !== false };
-  e.strokes = list(raw.strokes, 5000).filter(s => Array.isArray(s.p) && s.p.length >= 3 && s.p.length % 3 === 0 && s.p.length < 3e5 && s.p.every(v => Number.isFinite(v) && Math.abs(v) < 100) && (!s.g || s.p.length === 6)).map(s => ({ r: num(s.r, 0, 2, .05), h: num(s.h, 0, 1, 0), o: num(s.o, 0, 1, 1), ...(s.x ? { x: 1 } : {}), ...(HEX.test(s.c) ? { c: s.c } : { z: int(s.z, 0, 5) }), ...(['line', 'disc'].includes(s.g) ? { g: s.g } : {}), ...(typeof s.m === 'string' && ID.test(s.m) ? { m: s.m, ...(s.su ? { su: 1 } : {}), ...(s.ai ? { ai: 1 } : {}), gr: num(s.gr, -100, 100, 0), so: num(s.so, 0, 100, 0) } : {}), p: s.p }));
+  e.strokes = list(raw.strokes, 5000).filter(s => Array.isArray(s.p) && s.p.length >= 3 && s.p.length % 3 === 0 && s.p.length < 3e5 && s.p.every(v => Number.isFinite(v) && Math.abs(v) < 100) && (!s.g || s.p.length === 6)).map(s => ({ r: num(s.r, 0, 2, .05), h: num(s.h, 0, 1, 0), o: num(s.o, 0, 1, 1), ...(s.x ? { x: 1 } : {}), ...(HEX.test(s.c) ? { c: s.c } : { z: int(s.z, 0, 5) }), ...(cleanLut(s.k) ? { k: s.k } : {}), ...(s.t !== 'brush' && Object.hasOwn(NIBS, s.t ?? '') ? { t: s.t } : {}), ...(['line', 'disc'].includes(s.g) ? { g: s.g } : {}), ...(typeof s.m === 'string' && ID.test(s.m) ? { m: s.m, ...(s.su ? { su: 1 } : {}), ...(s.ai ? { ai: 1 } : {}), gr: num(s.gr, -100, 100, 0), so: num(s.so, 0, 100, 0) } : {}), p: s.p }));
   e.zones = list(raw.zones, 6).map(z => ({ exp: num(z.exp, -3, 3, 0), ...Object.fromEntries(['con', 'hi', 'sh', 'temp', 'sat', 'cla', 'dark', 'pale', 'flo', 'fad'].map(k => [k, num(z[k], -100, 100, 0)])), inv: z.inv ? 1 : 0, col: HEX.test(z.col) ? z.col : 0 })); if (!e.zones.length) delete e.zones;
   e.layers = list(raw.layers, 200).filter(l => (['text', 'img', 'dir'].includes(l.t) || Object.hasOwn(SHAPES, l.t ?? '')) && (!['img', 'dir'].includes(l.t) || ID.test(l.id))).map(l => ({ t: l.t, x: num(l.x, -5, 5, 0), y: num(l.y, -5, 5, 0), s: num(l.s, .001, 5, .1), a: num(l.a, -360, 360, 0), o: num(l.o, 0, 100, 100), c: HEX.test(l.c) ? l.c : '#ffffff',
     ...(l.s2 ? { s2: num(l.s2, .001, 5, .1) } : {}), ...Object.fromEntries(['b', 'it', 'sh', 'off', 'bg', 'bh', 'lk', 'gr', 'nf'].filter(k => l[k]).map(k => [k, true])), ...Object.fromEntries(['out', 'c2', 'sc', 'st', 'bx', 'dc'].filter(k => HEX.test(l[k])).map(k => [k, l[k]])), ...Object.fromEntries([['sb', 0, 100], ['so', 0, 100], ['sd', 0, 100], ['ga', -360, 360], ['gz', 5, 300], ['gd', -100, 100], ['gx', -100, 100], ['gy', -100, 100], ['d3', 0, 100], ['da', -360, 360], ['kx', -60, 60], ['ky', -60, 60], ['cv', -100, 100], ['ls', -20, 200], ['sw', 0, 60], ['rd', 0, 100]].filter(([k]) => Number.isFinite(l[k])).map(([k, a, b]) => [k, num(l[k], a, b, 0)])), ...(l.bm && Object.hasOwn(MODES, l.bm) ? { bm: l.bm } : {}), ...(['left', 'center', 'right'].includes(l.al) ? { al: l.al } : {}),

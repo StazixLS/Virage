@@ -3,6 +3,7 @@
 import { half, luma, toGamma, mul, frameToSrc, frameToCrop, cropSize, oriented, curveLut, wbGains, toLinear } from './math.js';
 import { grid, merge } from './heal.js';
 import { shape, get as getMask } from './masks.js';
+import { NIBS, dab, print, finish } from './nibs.js';
 
 const VS = `#version 300 es
 void main(){ gl_Position = vec4(gl_VertexID==1?3.:-1., gl_VertexID==2?3.:-1., 0., 1.); }`;
@@ -268,13 +269,7 @@ export function createEngine(canvas) {
 
   // ---------- Pinceau : une couche par zone de réglage, une pour la couleur, peintes sur canvas puis envoyées au GPU ----------
   const sheet = unit => { const c = document.createElement('canvas'); return { unit, tex: texture(), c, x: c.getContext('2d', { willReadFrequently: true }), dirty: false }; };
-  const tint = sheet(4), masks = [], layers = () => [tint, ...masks], dabs = new Map(); // masks[z] n'est créé que si la zone z sert
-  function dab(color, hard) { // tampon rond ; hard : 0 bord fondu, 1 bord net
-    const key = color + hard; if (dabs.has(key)) return dabs.get(key); if (dabs.size > 60) dabs.clear();
-    const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'), g = x.createRadialGradient(64, 64, 0, 64, 64, 64);
-    g.addColorStop(0, color + 'ff'); g.addColorStop(hard * .94, color + 'ff'); g.addColorStop(hard * .94 + (1 - hard * .94) * .5, color + '70'); g.addColorStop(1, color + '00');
-    x.fillStyle = g; x.fillRect(0, 0, 128, 128); dabs.set(key, c); return c;
-  }
+  const tint = sheet(4), masks = [], layers = () => [tint, ...masks]; // masks[z] n'est créé que si la zone z sert
   // Couleurs étendues aux formes : remplacent les traits bruts quand elles sont prêtes.
   const wash = texture(), healTex = texture(gl.NEAREST); let washed = false, healKey = '', patch = null, plain = null, patchKey = '', toneAt = null, matteKey = '', matteCanvas = null;
   bind(11, healTex); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST); gl.activeTexture(gl.TEXTURE0);
@@ -289,36 +284,50 @@ export function createEngine(canvas) {
   function marks(strokes, w, h) { paintMask(strokes.map(s => (s.c && !s.g && !s.x ? { ...s, r: s.r * .35 } : s))); // le cœur du trait seulement : déborder un peu ne doit pas teinter le voisin
      const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'); x.drawImage(tint.c, 0, 0, w, h); return x.getImageData(0, 0, w, h).data; }
   const ze = new Float32Array(12), za = new Float32Array(24), zb = new Float32Array(18), zr = new Float32Array(24), zd = new Float32Array(18);
+  const sheets = {}, side = k => { const c = sheets[k] ??= document.createElement('canvas'), { width: w, height: h } = tint.c; if (c.width !== w || c.height !== h) { c.width = w; c.height = h; } return c.getContext('2d', { willReadFrequently: true }); }; // feuilles à part, faites à la demande
   let drawn = { list: null };
   function resetMask() { drawn = { list: null }; washed = false; healKey = patchKey = matteKey = ''; gl.deleteTexture(patch); free(plain); patch = plain = null; const s = Math.min(1, 1536 / Math.max(sw, sh)); for (const l of masks.splice(0)) gl.deleteTexture(l.tex); for (const { c } of [tint]) { c.width = Math.max(1, Math.round(sw * s)); c.height = Math.max(1, Math.round(sh * s)); } }
-  // strokes : [{ r: rayon / grand côté, x: gomme, c: couleur, ou z: numéro de zone, h: netteté, o: force, p: [u, v, pression, …] }]. Ne peint que ce qui est nouveau.
+  // strokes : [{ r: rayon / grand côté, x: gomme, c: couleur, ou z: numéro de zone, h: netteté, o: force, k: sélection à ne pas dépasser, t: pinceau, p: [u, v, pression, …] }]. Ne peint que ce qui est nouveau.
   function paintMask(strokes) {
-    const last = strokes.at(-1);
-    if (drawn.list === strokes && drawn.stroke >= strokes.length - 1 && drawn.point >= last.p.length) return;
+    const end = strokes.at(-1);
+    if (drawn.list === strokes && drawn.stroke >= strokes.length - 1 && drawn.point >= end.p.length) return;
     const W = tint.c.width, H = tint.c.height, big = Math.max(W, H);
     if (drawn.list !== strokes) { drawn = { list: strokes, stroke: 0, point: 0, at: null }; for (const l of layers()) { l.x.clearRect(0, 0, W, H); l.dirty = true; } }
     for (; drawn.stroke < strokes.length; drawn.stroke++, drawn.point = 0, drawn.at = null) {
-      const s = strokes[drawn.stroke], stamp = dab(s.x || !s.c ? '#ffffff' : s.c, s.h ?? 0), z = s.z ?? 0;
+      const s = strokes[drawn.stroke], z = s.z ?? 0, ink = s.x || !s.c ? '#ffffff' : s.c, last = drawn.stroke === strokes.length - 1, bound = s.k && shape({ m: s.k });
+      if (drawn.point >= s.p.length || (s.k && !bound)) { drawn.point = s.p.length; if (last) break; continue; } // déjà peint, ou sélection perdue : ne rien peindre plutôt que déborder
       for (let i = masks.length; !s.c && i <= z; i++) { const m = sheet(5 + i); m.c.width = W; m.c.height = H; masks.push(m); }
       const l = s.c ? tint : masks[z]; l.dirty = true; l.x.globalCompositeOperation = s.x ? 'destination-out' : 'source-over';
+      // Trait d'un autre pinceau (t) ou limité à une sélection (k) : peint à part, puis posé d'un coup. S'il s'allonge, la couche repart de ce qu'il y avait dessous.
+      const apart = s.k || s.t, x = apart ? side('ink') : l.x, core = s.t && side('core'), power = apart ? 1 : s.o ?? 1, box = drawn.box = drawn.point ? drawn.box : [W, H, 0, 0], grew = (x0, y0, x1, y1) => { box[0] = Math.min(box[0], x0); box[1] = Math.min(box[1], y0); box[2] = Math.max(box[2], x1); box[3] = Math.max(box[3], y1); };
+      if (apart && !drawn.point) { drawn.laid = false; for (const c of [x, core]) if (c) { c.globalAlpha = 1; c.clearRect(0, 0, W, H); } if (last) { const u = side('under'); u.globalCompositeOperation = 'copy'; u.drawImage(l.c, 0, 0); u.globalCompositeOperation = 'source-over'; } } if (s.m || s.g) grew(0, 0, W, H);
       if (s.m) { // masque ou couleurs tout prêts, étirés sur toute la photo
-        const k = shape(s); l.x.globalAlpha = s.o ?? 1; l.x.imageSmoothingQuality = 'high'; if (k) l.x.drawImage(k, 0, 0, W, H); drawn.point = s.p.length;
+        const k = shape(s); x.globalAlpha = power; x.imageSmoothingQuality = 'high'; if (k) x.drawImage(k, 0, 0, W, H); drawn.point = s.p.length;
       }
       if (s.g) { // dégradé (du plein vers rien) ou cercle, du point de départ à celui d'arrivée
-        const [x0, y0, x1, y1] = [s.p[0] * W, s.p[1] * H, s.p[3] * W, s.p[4] * H], R = Math.max(1, Math.hypot(x1 - x0, y1 - y0)), col = s.x || !s.c ? '#ffffff' : s.c;
-        const g = s.g === 'line' ? l.x.createLinearGradient(x0, y0, x1, y1) : l.x.createRadialGradient(x0, y0, R * Math.min(.98, s.h ?? 0), x0, y0, R);
-        for (let i = 0; i <= 8; i++) { const t = i / 8; g.addColorStop(t, col + Math.round(255 * (1 - t * t * (3 - 2 * t))).toString(16).padStart(2, '0')); }
-        l.x.globalAlpha = s.o ?? 1; l.x.fillStyle = g; l.x.fillRect(0, 0, W, H); drawn.point = s.p.length;
+        const [x0, y0, x1, y1] = [s.p[0] * W, s.p[1] * H, s.p[3] * W, s.p[4] * H], R = Math.max(1, Math.hypot(x1 - x0, y1 - y0));
+        const g = s.g === 'line' ? x.createLinearGradient(x0, y0, x1, y1) : x.createRadialGradient(x0, y0, R * Math.min(.98, s.h ?? 0), x0, y0, R);
+        for (let i = 0; i <= 8; i++) { const t = i / 8; g.addColorStop(t, ink + Math.round(255 * (1 - t * t * (3 - 2 * t))).toString(16).padStart(2, '0')); }
+        x.globalAlpha = power; x.fillStyle = g; x.fillRect(0, 0, W, H); drawn.point = s.p.length;
       }
       for (; drawn.point < s.p.length; drawn.point += 3) {
-        const now = [s.p[drawn.point] * W, s.p[drawn.point + 1] * H, s.p[drawn.point + 2]], from = drawn.at ?? now, gap = Math.max(.5, s.r * big * .16), steps = Math.max(1, Math.ceil(Math.hypot(now[0] - from[0], now[1] - from[1]) / gap));
+        const now = [s.p[drawn.point] * W, s.p[drawn.point + 1] * H, s.p[drawn.point + 2]], from = drawn.at ?? now, gap = Math.max(.5, s.r * big * NIBS[s.t ?? 'brush'][2]), steps = Math.max(1, Math.ceil(Math.hypot(now[0] - from[0], now[1] - from[1]) / gap));
         for (let i = 1; i <= steps; i++) {
-          const [x, y, f] = now.map((v, k) => from[k] + (v - from[k]) * i / steps), r = Math.max(.7, s.r * big * (.35 + .65 * f));
-          l.x.globalAlpha = Math.min(1, .08 + .32 * f) * (s.o ?? 1); l.x.drawImage(stamp, x - r, y - r, 2 * r, 2 * r);
+          const [px, py, f] = now.map((v, k) => from[k] + (v - from[k]) * i / steps), r = Math.max(.7, s.r * big * (.35 + .65 * f)); grew(px - r - 2, py - r - 2, px + r + 2, py + r + 2);
+          if (s.t) print(x, core, s.t, ink, px, py, r, drawn.point * 977 + i); else { x.globalAlpha = Math.min(1, .08 + .32 * f) * power; x.drawImage(dab(ink, s.h ?? 0), px - r, py - r, 2 * r, 2 * r); }
         }
         drawn.at = now;
       }
-      if (drawn.stroke === strokes.length - 1) break; // le dernier trait peut encore s'allonger
+      if (apart) {
+        const x0 = Math.max(0, Math.floor(box[0])), y0 = Math.max(0, Math.floor(box[1])), w = Math.min(W, Math.ceil(box[2])) - x0, h = Math.min(H, Math.ceil(box[3])) - y0;
+        if (w > 0 && h > 0) {
+          const d = side('dry'), only = c => { c.save(); c.beginPath(); c.rect(x0, y0, w, h); c.clip(); };
+          only(d); d.clearRect(x0, y0, w, h); d.drawImage(x.canvas, 0, 0); if (s.t) finish(d, core.canvas, s.t, W, H); if (bound) { d.globalCompositeOperation = 'destination-in'; d.drawImage(bound, 0, 0, W, H); } d.restore();
+          only(l.x); if (drawn.laid) { l.x.globalCompositeOperation = 'source-over'; l.x.globalAlpha = 1; l.x.clearRect(x0, y0, w, h); l.x.drawImage(side('under').canvas, 0, 0); }
+          l.x.globalCompositeOperation = s.x ? 'destination-out' : 'source-over'; l.x.globalAlpha = (s.o ?? 1) * NIBS[s.t ?? 'brush'][1]; l.x.drawImage(d.canvas, 0, 0); l.x.restore(); drawn.laid = true;
+        }
+      }
+      if (last) break; // le dernier trait peut encore s'allonger
     }
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); // sinon un liseré noir au bord des traits
     for (const l of layers()) if (l.dirty) { bind(l.unit, l.tex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, l.c); l.dirty = false; }

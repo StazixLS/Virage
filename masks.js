@@ -45,6 +45,15 @@ export function placeIn(a, w, h, W, H, x0, y0, bw, bh) {
   const o = new Uint8Array(W * H); for (let y = Math.max(0, Math.floor(y0)); y < Math.min(H, y0 + bh); y++) for (let x = Math.max(0, Math.floor(x0)); x < Math.min(W, x0 + bw); x++) o[y * W + x] = a[Math.min(h - 1, Math.floor((y - y0) / bh * h)) * w + clamp(Math.floor((x - x0) / bw * w), 0, w - 1)] ?? 0;
   return o;
 }
+// Ajoute (add) ou enlève (cut) b à la sélection a, qui garde sa taille.
+export function mix(a, b, how) {
+  const d = new Uint8Array(a.d.length); for (let y = 0, i = 0; y < a.h; y++) { const r = Math.floor((y + .5) / a.h * b.h) * b.w; for (let x = 0; x < a.w; x++, i++) { const v = b.d[r + Math.floor((x + .5) / a.w * b.w)]; d[i] = how === 'add' ? Math.max(a.d[i], v) : Math.min(a.d[i], 255 - v); } }
+  return { w: a.w, h: a.h, n: 1, d };
+}
+export function shift(m, dx, dy) { // décale la sélection ; ce qui sort de la photo est perdu
+  const d = new Uint8Array(m.d.length); for (let y = Math.max(0, dy); y < Math.min(m.h, m.h + dy); y++) { const from = (y - dy) * m.w, a = Math.max(0, -dx), b = Math.min(m.w, m.w - dx); if (b > a) d.set(m.d.subarray(from + a, from + b), y * m.w + a + dx); }
+  return { ...m, d };
+}
 export function bounds(a, w, h) { let x0 = w, y0 = h, x1 = -1, y1 = -1; for (let i = 0; i < a.length; i++) if (a[i] > 127) { const x = i % w, y = (i / w) | 0; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; } return x1 < 0 ? null : [x0 / w, y0 / h, (x1 + 1) / w, (y1 + 1) / h]; }
 
 // Dessin d'un trait « masque » : blanc ou de la couleur du trait, ou avec ses propres couleurs. gr, so : marge et douceur, en millièmes du grand côté.

@@ -136,7 +136,7 @@ export function stamp(x, e, engine, W, H, ox = 0, oy = 0) {
 }
 
 // Dispositions d'un montage : place n images dans un cadre W × H. Renvoie de quoi compléter chaque calque.
-export const LAYOUTS = { grid: 'Grille', cols: 'Côte à côte', rows: 'Empilées', hero: 'Une grande', mosaic: 'Mosaïque', center: 'Au centre', film: 'Pellicule', ring: 'En cercle', loose: 'En vrac', fan: 'En éventail', mine: 'La tienne' };
+export const LAYOUTS = { grid: 'Grille', cols: 'Côte à côte', rows: 'Empilées', hero: 'Une grande', mosaic: 'Mosaïque', center: 'Au centre', film: 'Pellicule', whole: 'Sans recadrer', stack: 'En pile', ring: 'En cercle', loose: 'En vrac', fan: 'En éventail', mine: 'La tienne' };
 // Habillages : ce que chaque photo porte, l'écart entre elles et le fond.
 export const SKINS = {
   plain: { n: 'Simple' }, none: { n: 'Bord à bord', gap: 0 }, wide: { n: 'Aéré', gap: .05, bg: ['#f4f4f4'] }, modern: { n: 'Moderne', gap: .03, o: { rd: 16, sh: true, sb: 35, so: 45 }, bg: ['#8ec5fc', '#e0c3fc', 45] },
@@ -144,16 +144,47 @@ export const SKINS = {
   bubble: { n: 'Bulles', gap: .035, o: { rd: 100, bd: '#ffffff', bw: 3 }, bg: ['#ff9a9e', '#fecfef', 90], ar: 1 }, sunset: { n: 'Coucher de soleil', gap: .035, o: { rd: 10, sh: true, sb: 40 }, bg: ['#ff7e5f', '#feb47b', 100] },
   mag: { n: 'Magazine', gap: .012, bg: ['#ffffff'], o: { bd: undefined } }, noir: { n: 'Galerie noire', gap: .06, o: { bd: '#f5f5f5', bw: 2 }, bg: ['#141414'] }, mint: { n: 'Menthe', gap: .03, o: { rd: 22 }, bg: ['#a8edea', '#fed6e3', 45] }, scrap: { n: 'Carnet', gap: .05, o: { bd: '#ffffff', bw: 3, sh: true, sb: 22, so: 45 }, tilt: 3, bg: ['#efe3cf', '#e2cfa9', 30] },
 };
-// Disposition faite à la main : un arbre de coupes. { v: vrai si côte à côte, r: part de a, a, b }, ou null pour une case.
-export const leaves = (t, x = 0, y = 0, w = 1, h = 1, path = '') => (t ? (t.v ? [...leaves(t.a, x, y, w * t.r, h, path + 'a'), ...leaves(t.b, x + w * t.r, y, w * (1 - t.r), h, path + 'b')] : [...leaves(t.a, x, y, w, h * t.r, path + 'a'), ...leaves(t.b, x, y + h * t.r, w, h * (1 - t.r), path + 'b')]) : [[x, y, w, h, path]]);
+// Disposition faite à la main : un arbre de coupes. { v: vrai si côte à côte, r: part de a, a, b } ; une case vaut null (une photo), 'pile' (plusieurs) ou 'void' (vide).
+const isCut = t => !!t && typeof t === 'object';
+export const leaves = (t, x = 0, y = 0, w = 1, h = 1, path = '') => (isCut(t) ? (t.v ? [...leaves(t.a, x, y, w * t.r, h, path + 'a'), ...leaves(t.b, x + w * t.r, y, w * (1 - t.r), h, path + 'b')] : [...leaves(t.a, x, y, w, h * t.r, path + 'a'), ...leaves(t.b, x, y + h * t.r, w, h * (1 - t.r), path + 'b')]) : [[x, y, w, h, path, t]]);
 export const edit = (t, path, f) => (path ? { ...t, [path[0]]: edit(t[path[0]], path.slice(1), f) } : f(t));
 export const removeLeaf = (t, path) => (path ? edit(t, path.slice(0, -1), q => q[path.at(-1) === 'a' ? 'b' : 'a']) : null); // la voisine prend la place
-export function fit(t, n, ar = 1) { for (;;) { const l = leaves(t); if (l.length === n) return t; if (l.length > n) t = removeLeaf(t, l.at(-1)[4]); else { const [, , w, h, p] = l.reduce((a, b) => (b[2] * b[3] > a[2] * a[3] + 1e-9 ? b : a)); t = edit(t, p, () => ({ v: w * ar >= h, r: .5, a: null, b: null })); } } }
-export const cleanTree = (t, d = 0) => (t && typeof t === 'object' && d < 8 ? { v: !!t.v, r: clamp(+t.r || .5, .1, .9), a: cleanTree(t.a, d + 1), b: cleanTree(t.b, d + 1) } : null);
-export function arrange(kind, n, W, H, skin = 'plain', tree = null) {
-  const big = Math.max(W, H), K = SKINS[skin] ?? SKINS.plain, free = ['loose', 'fan', 'ring'].includes(kind), gap = (K.gap ?? .014) * big, cells = [], fill = (x, y, w, h, count, across) => { for (let i = 0; i < count; i++) cells.push(across ? [x + w * i / count, y, w / count, h] : [x, y + h * i / count, w, h / count]); };
+// Coupe des cases tant que les n photos n'ont pas toutes leur place. Les cases en trop restent vides.
+export function fit(t, n, ar = 1) {
+  for (;;) {
+    const l = leaves(t), open = l.filter(q => q[5] !== 'void'); if (open.length >= n || open.some(q => q[5] === 'pile')) return t;
+    const [, , w, h, p] = (open.length ? open : l).reduce((a, b) => (b[2] * b[3] > a[2] * a[3] + 1e-9 ? b : a)); t = edit(t, p, () => (open.length ? { v: w * ar >= h, r: .5, a: null, b: null } : null));
+  }
+}
+// Nombre de photos dans chaque case : deux ou plus par pile d'abord, puis une par case.
+export function seats(t, n) {
+  const l = leaves(t), out = l.map(() => 0), piles = l.flatMap((q, i) => (q[5] === 'pile' ? [i] : [])), put = (i, c) => { c = Math.min(c, n); out[i] += c; n -= c; };
+  piles.forEach(i => put(i, 2)); l.forEach((q, i) => { if (!q[5]) put(i, 1); }); for (let i = 0; n > 0 && piles.length; i++) put(piles[i % piles.length], 1); return out;
+}
+export const cleanTree = (t, d = 0) => (t === 'pile' || t === 'void' ? t : isCut(t) && d < 8 ? { v: !!t.v, r: clamp(+t.r || .5, .1, .9), a: cleanTree(t.a, d + 1), b: cleanTree(t.b, d + 1) } : null);
+// Quelle photo dans quelle case : les plus larges ensemble, les plus hautes ensemble. À cases égales, l'ordre d'origine reste.
+export function match(ars, cells) {
+  const by = v => v.map((_, i) => i).sort((a, b) => v[a] - v[b] || a - b), z = cells.map(q => +q.toFixed(3)), p = by(ars), c = by(z), out = [];
+  for (let i = 0, j; i < c.length; i = j) { for (j = i; j < c.length && z[c[j]] === z[c[i]];) j++; p.slice(i, j).sort((a, b) => a - b).forEach((q, k) => { out[c[i + k]] = q; }); }
+  return out;
+}
+// Rangées où chaque photo garde sa forme. Le nombre de rangées retenu est celui qui remplit le mieux le cadre.
+function whole(ars, W, H) {
+  const sum = ars.reduce((a, b) => a + b, 0); let best, top = 0;
+  for (let n = 1; n <= ars.length; n++) {
+    const rows = []; let at = 0; for (const a of ars) { (rows[Math.min(n - 1, Math.floor((at + a / 2) / sum * n))] ??= []).push(a); at += a; }
+    const full = rows.filter(Boolean).map(r => ({ r, h: W / r.reduce((a, b) => a + b, 0) })), T = full.reduce((t, q) => t + q.h, 0), k = Math.min(1, H / T); if (k * k * T <= top) continue;
+    top = k * k * T; let y = (H - T * k) / 2; best = full.flatMap(({ r, h }) => { let x = (W - W * k) / 2; const out = r.map(a => { const q = [x / W, y / H, a * h * k / W, h * k / H, 0, 1, a]; x += a * h * k; return q; }); y += h * k; return out; });
+  }
+  return best ?? [];
+}
+export const LOOSE = ['loose', 'fan', 'ring', 'stack']; // photos libres : ni écart ni marge
+export function arrange(kind, n, W, H, skin = 'plain', tree = null, { gap: space, pad = 0, ars = [] } = {}) {
+  const big = Math.max(W, H), K = SKINS[skin] ?? SKINS.plain, free = LOOSE.includes(kind), gap = (space ?? K.gap ?? .014) * big, cells = [], fill = (x, y, w, h, count, across) => { for (let i = 0; i < count; i++) cells.push(across ? [x + w * i / count, y, w / count, h] : [x, y + h * i / count, w, h / count]); };
   const grid = (x, y, w, h, m) => { const rows = Math.max(1, Math.round(Math.sqrt(m * (h * H) / (w * W)))), r = Math.min(rows, m); for (let i = 0, left = m; i < r; i++) { const c = Math.ceil(left / (r - i)); fill(x, y + h * i / r, w, h / r, c, true); left -= c; } }, wide = W >= H;
-  if (kind === 'mine') cells.push(...leaves(fit(tree, n, W / H)).map(q => q.slice(0, 4)));
+  if (kind === 'mine') { const t = fit(tree, n, W / H), l = leaves(t); seats(t, n).forEach((c, i) => { for (let j = 0; j < c; j++) cells.push([...l[i].slice(0, 4), j, c]); }); }
+  else if (kind === 'whole') cells.push(...whole(Array.from({ length: n }, (_, i) => ars[i] ?? [1.5, .75, 1][i % 3]), W, H));
+  else if (kind === 'stack') for (let i = 0; i < n; i++) cells.push([0, 0, 1, 1, i, n]);
   else if (kind === 'cols' || kind === 'rows') fill(0, 0, 1, 1, n, kind === 'cols');
   else if (kind === 'hero' && n > 1) { cells.push(wide ? [0, 0, .64, 1] : [0, 0, 1, .64]); wide ? fill(.64, 0, .36, 1, n - 1, false) : fill(0, .64, 1, .36, n - 1, true); }
   else if (kind === 'mosaic' && n > 2) { // rangées de deux et d'une, en alternance
@@ -163,9 +194,14 @@ export function arrange(kind, n, W, H, skin = 'plain', tree = null) {
   else if (kind === 'center' && n > 2) { const side = n - 1, a = Math.ceil(side / 2); cells.push(wide ? [.27, 0, .46, 1] : [0, .27, 1, .46]); wide ? (fill(0, 0, .27, 1, a, false), fill(.73, 0, .27, 1, side - a, false)) : (fill(0, 0, 1, .27, a, true), fill(0, .73, 1, .27, side - a, true)); }
   else if (kind === 'film') wide ? fill(0, .14, 1, .72, n, true) : fill(.14, 0, .72, 1, n, false);
   else if (kind === 'fan' || kind === 'ring') for (let i = 0; i < n; i++) cells.push([0, 0, 1, 1]); else grid(0, 0, 1, 1, n);
-  return cells.map(([x, y, w, h], i) => {
-    const cw = w * W - gap, ch = h * H - gap, look = { bd: undefined, bw: undefined, sh: undefined, sb: undefined, so: undefined, sc: undefined, sd: undefined, rd: undefined, pola: undefined, ...K.o }, m = look.bd ? (look.bw ?? 4.5) / 100 : 0; let at = { x: x + w / 2 - .5, y: y + h / 2 - .5, ...look };
-    if (!free) { const inW = cw / (1 + 2 * m), inH = ch / (1 + (look.pola ? 5 : 2) * m), ar = K.ar ?? inW / inH, s = Math.min(inW, inH * ar), shift = look.pola ? -1.5 * m * Math.min(s, s / ar) / H : 0; return { ...at, y: at.y + shift, s: s / big, ar, a: K.tilt ? [-1, 1, -.5, .8][i % 4] * K.tilt : 0 }; }
+  const px = free ? 0 : Math.min(.4, pad * big / W), py = free ? 0 : Math.min(.4, pad * big / H);
+  return cells.map(([x, y, w, h, rank = 0, of = 1, own], i) => {
+    x = px + x * (1 - 2 * px); y = py + y * (1 - 2 * py); w *= 1 - 2 * px; h *= 1 - 2 * py;
+    const cw = Math.max(w * W - gap, w * W * .2), ch = Math.max(h * H - gap, h * H * .2), look = { bd: undefined, bw: undefined, sh: undefined, sb: undefined, so: undefined, sc: undefined, sd: undefined, rd: undefined, pola: undefined, ...K.o }, m = look.bd ? (look.bw ?? 4.5) / 100 : 0; let at = { x: x + w / 2 - .5, y: y + h / 2 - .5, ...look };
+    if (of > 1 || kind === 'stack') { // posées l'une sur l'autre, un peu de travers, la dernière presque droite
+      const ar = clamp(ars[i] ?? cw / ch, .7, 1.4), z = Math.min(cw, ch * ar) * .76, last = rank === of - 1; return { ...at, bd: at.bd ?? '#ffffff', sh: at.sh ?? true, x: at.x + (last ? 0 : [-.05, .05, .02][rank % 3] * z / W), y: at.y + (last ? 0 : [.02, -.03, .04][rank % 3] * z / H), s: z / big, ar, a: last ? -2 : [-9, 7, 13, -5][rank % 4] };
+    }
+    if (!free) { const inW = cw / (1 + 2 * m), inH = ch / (1 + (look.pola ? 5 : 2) * m), ar = own ?? K.ar ?? inW / inH, s = Math.min(inW, inH * ar), shift = look.pola ? -1.5 * m * Math.min(s, s / ar) / H : 0; return { ...at, y: at.y + shift, s: s / big, ar, a: K.tilt ? [-1, 1, -.5, .8][i % 4] * K.tilt : 0 }; }
     const base = { bd: at.bd ?? (skin === 'plain' ? '#ffffff' : undefined), sh: at.sh ?? true };
     if (kind === 'fan') { const t = n > 1 ? i / (n - 1) - .5 : 0, side = Math.min(W, H) * (n > 4 ? .5 : .58); return { ...at, ...base, x: t * .52, y: Math.abs(t) * .16 - .02, s: side / big, ar: .8, a: t * 34 }; }
     if (kind === 'ring') { const a = i / n * 2 * Math.PI - Math.PI / 2, side = Math.min(W, H) * Math.min(.42, 1.5 / n + .08), rx = (W - side * 1.15) / 2 / W, ry = (H - side * 1.15) / 2 / H; return { ...at, ...base, x: Math.cos(a) * rx, y: Math.sin(a) * ry, s: side / big, ar: 1, a: 0 }; }
@@ -174,6 +210,7 @@ export function arrange(kind, n, W, H, skin = 'plain', tree = null) {
 }
 export const backdrop = skin => { const b = SKINS[skin]?.bg; return b && { t: 'rect', bg: true, x: 0, y: 0, a: 0, o: 100, s: 1, s2: 1, c: b[0], ...(b[1] ? { c2: b[1], ga: b[2] } : {}) }; };
 
+export const picture = id => images.get(id);
 // Les images ajoutées sont gardées dans le navigateur, pour être retrouvées à la prochaine ouverture.
 // shortcut: une image retirée d'une photo reste stockée ; à nettoyer si le stockage devient un problème.
 // Renvoie le calque et dit s'il pourra être retrouvé plus tard.

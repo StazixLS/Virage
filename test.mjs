@@ -113,11 +113,18 @@ const Y = await import('./layers.js');
   const c = Y.copy(l, 3); assert.ok(c[2].id !== 'dY' && c[1].g === c[2].id && c[0].g === c[1].id); assert.equal(ids(Y.tidy([D('X'), Q('a', 'dX'), Q('b', 'nul'), D('P', 'dR'), D('R', 'dP')])), 'aXbRP'.replace('RP', 'PR').replace('PR', ids(Y.tidy([D('P', 'dR'), D('R', 'dP')]))));
 }
 for (const skin in Y.SKINS) for (const k in Y.LAYOUTS) for (const n of [1, 2, 3, 5, 12]) for (const [w, h] of [[1080, 1350], [1920, 1080]]) {
-  const big = Math.max(w, h), a = Y.arrange(k, n, w, h, skin); assert.equal(a.length, n); if (['loose', 'fan', 'ring'].includes(k) || Y.SKINS[skin].tilt) continue; let area = 0;
+  const big = Math.max(w, h), a = Y.arrange(k, n, w, h, skin); assert.equal(a.length, n); if (Y.LOOSE.includes(k) || Y.SKINS[skin].tilt) continue; let area = 0;
   for (const o of a) { const m = o.bd ? (o.bw ?? 4.5) / 100 * Math.min(o.s, o.s / o.ar) : 0, hw = (o.s / 2 + m) * big / w, hh = o.s / o.ar / 2 * big / h, my = m * big / h; area += o.s * o.s / o.ar * big * big / w / h; assert.ok(o.x - hw >= -.501 && o.x + hw <= .501 && o.y - hh - my >= -.501 && o.y + hh + my * (o.pola ? 4 : 1) <= .501, JSON.stringify([skin, k, n, o])); }
-  if (skin === 'none' && k !== 'film') near(area, 1, 1e-6); // bord à bord : tout le cadre est couvert, sans chevauchement
+  if (skin === 'none' && k !== 'film' && k !== 'whole') near(area, 1, 1e-6); // bord à bord : tout le cadre est couvert, sans chevauchement
 }
 { let t = Y.fit(null, 5, 1.5); assert.equal(Y.leaves(t).length, 5); near(Y.leaves(t).reduce((s, q) => s + q[2] * q[3], 0), 1, 1e-9); t = Y.removeLeaf(t, Y.leaves(t)[1][4]); assert.equal(Y.leaves(t).length, 4); near(Y.leaves(t).reduce((s, q) => s + q[2] * q[3], 0), 1, 1e-9); assert.equal(Y.removeLeaf(null, ''), null); assert.deepEqual(Y.cleanTree({ v: 1, r: 9, a: 'x', b: {} }), { v: true, r: .9, a: null, b: { v: false, r: .5, a: null, b: null } }); }
+{ // montage : vide, piles, écart, marge et choix des photos
+  const cut = (a, b) => ({ v: true, r: .5, a, b }), n = (t, k) => Y.seats(Y.fit(t, k, 1), k);
+  assert.deepEqual(n(cut(null, 'void'), 1), [1, 0]); assert.deepEqual(n(cut(null, 'void'), 2), [1, 1, 0]); assert.deepEqual(n(cut(cut(null, null), null), 2), [1, 1, 0]); assert.deepEqual(n(cut(null, 'pile'), 2), [0, 2]); assert.deepEqual(n(cut('pile', 'pile'), 7), [4, 3]); assert.deepEqual(n('void', 2), [1, 1]);
+  assert.deepEqual(Y.match([1.5, 1, .7], [.7, 1, 1.5]), [2, 1, 0]); assert.deepEqual(Y.match([.7, 1.5, 1], [1, 1, 1]), [0, 1, 2]); assert.deepEqual(Y.match([2, .5, 1], [1.2, 1.2, .6]), [0, 2, 1]);
+  const [a, b] = Y.arrange('cols', 2, 1000, 1000, 'none', null, { gap: .1, pad: .1 }); near(a.x - a.s / 2, -.35, 1e-9); near(b.x - b.s / 2 - (a.x + a.s / 2), .1, 1e-9);
+  for (const o of Y.arrange('whole', 3, 1000, 800, 'none', null, { ars: [1.5, .75, 1] }).map((o, i) => [o.ar, [1.5, .75, 1][i]])) near(...o, 1e-9);
+}
 // ---------- functions/api/report.js : Discord est remplacé par un faux ----------
 { const { onRequestPost } = await import('./functions/api/report.js'), real = globalThis.fetch, sent = []; globalThis.fetch = async (u, o) => { sent.push([String(u), o]); return new Response('{}'); };
   const post = (b, env = { DISCORD_WEBHOOK: 'https://discord.invalid/hook' }) => onRequestPost({ env, request: new Request('https://x.invalid/api/report', { method: 'POST', body: typeof b === 'string' ? b : JSON.stringify(b) }) }).then(r => r.status);
@@ -134,6 +141,8 @@ const spots = image(40, 30, (x, y) => ((x < 10 || x > 30) && y > 5 ? [200, 40, 4
 const C = await import('./wheel.js'); for (const h of ['#ff0000', '#12ab7f', '#ffffff', '#000000', '#7a5cff']) assert.equal(C.fromHsv(...C.toHsv(h)), h); assert.equal(C.matching('#ff0000')[0], '#00ffff');
 for (const persV of [-100, 40, 100]) for (const persH of [-100, 0, 100]) for (const dist of [-100, 0, 100]) for (const p of [[0, 0], [1, 0], [0, 1], [1, 1], [.5, 0], [.3, .9]]) for (const q of M.warp({ persV, persH, dist }, p, 600, 400)) assert.ok(q > -1e-9 && q < 1 + 1e-9);
 M.warp({}, [.2, .7], 6, 4).forEach((q, i) => near(q, [.2, .7][i]));
+const box = { w: 4, h: 3, n: 1, d: Uint8Array.from([0, 0, 0, 0, 0, 9, 8, 0, 0, 0, 0, 0]) }; assert.deepEqual([...K.shift(box, 1, 1).d], [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 9, 8]); assert.deepEqual([...K.shift(box, -1, -1).d], [9, 8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]); assert.equal(K.bounds(K.shift(box, 9, 0).d, 4, 3), null);
+assert.deepEqual([...K.mix({ ...box, d: box.d.map(v => v && 255) }, { ...box, d: box.d.map((_, i) => (i === 5 ? 255 : 0)) }, 'cut').d], [0, 0, 0, 0, 0, 0, 255, 0, 0, 0, 0, 0]);
 // Traduction : mêmes valeurs insérées des deux côtés.
 const marks = q => (q.match(/\{\d\}/g) ?? []).sort().join(); for (const [fr, en] of Object.entries((await import('./lang/en.js')).default)) { assert.equal(marks(en), marks(fr), fr); assert.ok(en.trim(), fr); }
 console.log('ok');
