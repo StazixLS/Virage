@@ -24,3 +24,14 @@ export function writeExif(jpeg, x, gps) {
   if (end + 8 > 65535) return jpeg; let i = 2; if (jpeg[2] === 0xff && jpeg[3] === 0xe0) i += 2 + (jpeg[4] << 8 | jpeg[5]); // après l'en-tête JFIF
   const n = end + 8, r = new Uint8Array(jpeg.length + n + 2); r.set(jpeg.subarray(0, i)); r.set([0xff, 0xe1, n >> 8, n & 255, 0x45, 0x78, 0x69, 0x66, 0, 0], i); r.set(out, i + 10); r.set(jpeg.subarray(i), i + 10 + end); return r;
 }
+
+const num = ([, type, count, raw], i = 0) => { const v = new DataView(raw.buffer, raw.byteOffset); return type === 5 ? v.getUint32(i * 8, true) / v.getUint32(i * 8 + 4, true) : type === 10 ? v.getInt32(i * 8, true) / v.getInt32(i * 8 + 4, true) : type === 3 ? v.getUint16(i * 2, true) : type === 4 ? v.getUint32(i * 4, true) : raw[i]; }, txt = q => new TextDecoder().decode(q[3]).replace(/\0.*$/s, '').trim();
+// En clair : { camera, lens, date, speed, open, iso, zoom, lat, lon }, seulement ce qui est connu.
+export function facts(x) {
+  if (!x) return {}; const get = (l, id) => l.find(q => q[0] === id), out = {}, put = (k, v) => { if (v) out[k] = v; }, m = id => get(x.main, id), s = id => get(x.shot, id), g = id => get(x.gps, id), n = (q, f) => { const v = q && num(q); return Number.isFinite(v) && v > 0 ? f(v) : ''; };
+  const brand = m(0x10f) ? txt(m(0x10f)) : '', model = m(0x110) ? txt(m(0x110)) : ''; put('camera', model.toLowerCase().startsWith(brand.split(' ')[0].toLowerCase()) ? model : `${brand} ${model}`.trim()); if (s(0xa434)) put('lens', txt(s(0xa434)));
+  const d = s(0x9003) && /^(\d{4}):(\d\d):(\d\d) (\d\d):(\d\d)/.exec(txt(s(0x9003))); if (d) put('date', new Date(+d[1], d[2] - 1, +d[3], +d[4], +d[5]));
+  put('speed', n(s(0x829a), v => (v < .4 ? `1/${Math.round(1 / v)} s` : `${Math.round(v * 10) / 10} s`))); put('open', n(s(0x829d), v => `f/${Math.round(v * 10) / 10}`)); put('iso', n(s(0x8827), v => `ISO ${v}`)); put('zoom', n(s(0x920a), v => `${Math.round(v)} mm`));
+  if (g(2)?.[2] === 3 && g(4)?.[2] === 3) { const deg = (q, ref, neg) => (num(q) + num(q, 1) / 60 + num(q, 2) / 3600) * (ref && txt(ref) === neg ? -1 : 1), a = deg(g(2), g(1), 'S'), b = deg(g(4), g(3), 'W'); if (Number.isFinite(a + b)) { out.lat = a; out.lon = b; } }
+  return out;
+}

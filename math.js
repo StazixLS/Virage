@@ -130,3 +130,10 @@ export function warp(e, [u, v], sw, sh) {
   const w = (1 - (Math.abs(px) + Math.abs(py)) / 2) / (1 + px * x + py * y); x *= w; y *= w;
   const q = (1 + k * ((x * sw * d) ** 2 + (y * sh * d) ** 2)) / (1 + Math.max(k, 0)); return [x * q + .5, y * q + .5];
 }
+
+// Netteté d'une photo : force des détails dans les 10 % de carrés les plus nets, pour qu'un fond flou voulu ne compte pas contre elle.
+export function sharpness(d, w, h) {
+  const g = (x, y) => { const i = (y * w + x) * 4; return .3 * d[i] + .59 * d[i + 1] + .11 * d[i + 2]; }, out = [], B = 24;
+  for (let Y = 1; Y + B < h; Y += B) for (let X = 1; X + B < w; X += B) { let s = 0; for (let y = Y; y < Y + B; y++) for (let x = X; x < X + B; x++) s += Math.abs(4 * g(x, y) - g(x - 1, y) - g(x + 1, y) - g(x, y - 1) - g(x, y + 1)); out.push(s / B / B); }
+  out.sort((a, b) => b - a); const n = Math.max(1, Math.ceil(out.length / 10)); return out.slice(0, n).reduce((a, b) => a + b, 0) / n;
+}

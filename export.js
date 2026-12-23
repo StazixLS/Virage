@@ -49,8 +49,8 @@ export function bmp({ data, width: w, height: h }) {
   for (let y = 0; y < h; y++) for (let x = 0, o = 54 + (h - 1 - y) * line, i = y * w * 4; x < w; x++, o += 3, i += 4) { b[o] = data[i + 2]; b[o + 1] = data[i + 1]; b[o + 2] = data[i]; }
   return new Blob([b], { type: 'image/bmp' });
 }
-export function pdf(jpeg, w, h) {
-  const [pw, ph] = [w, h].map(v => +(v * 72 / 300).toFixed(2)), draw = `q ${pw} 0 0 ${ph} 0 0 cm /I Do Q`, enc = s => new TextEncoder().encode(s);
+export function pdf(jpeg, w, h, dpi = 300) {
+  const [pw, ph] = [w, h].map(v => +(v * 72 / dpi).toFixed(2)), draw = `q ${pw} 0 0 ${ph} 0 0 cm /I Do Q`, enc = s => new TextEncoder().encode(s);
   const parts = [enc('%PDF-1.4\n')], at = []; let pos = parts[0].length;
   const put = (...p) => { for (const q of p) { parts.push(q); pos += q.length; } };
   [[`<</Type/Catalog/Pages 2 0 R>>`], [`<</Type/Pages/Kids[3 0 R]/Count 1>>`], [`<</Type/Page/Parent 2 0 R/MediaBox[0 0 ${pw} ${ph}]/Resources<</XObject<</I 4 0 R>>>>/Contents 5 0 R>>`],
@@ -89,6 +89,13 @@ async function deepTiff(engine, e, { W, H, TW, TH, x, y }, back, tick) {
   return tiff(TW, TH, rows, strips);
 }
 
+// Planche de 8 photos d'identité (35 × 45 mm) sur une feuille 10 × 15 cm, à 600 points par pouce, avec un trait de coupe.
+export function sheet(photo, k = 1) {
+  const mm = 600 / 25.4 * k, c = document.createElement('canvas'), x = c.getContext('2d'); c.width = Math.round(150 * mm); c.height = Math.round(100 * mm); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.imageSmoothingQuality = 'high';
+  const { width: w, height: h } = photo, r = 35 / 45, sw = Math.min(w, h * r), sh = sw / r;
+  for (let j = 0; j < 2; j++) for (let i = 0; i < 4; i++) { const X = (2 + i * 37) * mm, Y = (10 / 3 + j * (45 + 10 / 3)) * mm; x.drawImage(photo, (w - sw) / 2, (h - sh) / 2, sw, sh, X, Y, 35 * mm, 45 * mm); x.strokeStyle = '#bbb'; x.lineWidth = Math.max(1, .15 * mm); x.strokeRect(X, Y, 35 * mm, 45 * mm); }
+  return c;
+}
 // tick(part faite, 0 à 1) est appelé entre deux morceaux ; s'il lève une erreur, l'export s'arrête.
 export async function renderFile(engine, p, opt, tick = () => {}) {
   if (opt.type === 'virage') return new File([await pack(p, Object.fromEntries(fonts))], p.file.name.replace(/\.[^.]*$/, '') + '.virage', { type: FORMATS.virage.mime });
@@ -107,6 +114,7 @@ export async function renderFile(engine, p, opt, tick = () => {}) {
   if (framed || ['jpg', 'bmp', 'pdf'].includes(type)) { x.globalCompositeOperation = 'destination-over'; x.fillStyle = opt.color; x.fillRect(0, 0, TW, TH); }
   // Au-delà de la limite d'un appareil (iPhone surtout), le canvas reste vide sans erreur : on vérifie.
   if (engine.region(p.e, W, H, W - 1, H - 1, 1, 1).data[3] && !x.getImageData(L.x + W - 1, L.y + H - 1, 1, 1).data[3]) throw fail();
+  if (opt.sheet) { const k = sheet(c); c.width = k.width; c.height = k.height; x.globalCompositeOperation = 'source-over'; x.drawImage(k, 0, 0); k.width = 0; }
   const info = type === 'jpg' && opt.meta ? readExif(new Uint8Array(await p.file.slice(0, 4e6).arrayBuffer())) : null; // l'en-tête suffit
   const encode = async (q, k = c) => {
     const { width: TW, height: TH } = k, x = k.getContext('2d');
@@ -114,7 +122,8 @@ export async function renderFile(engine, p, opt, tick = () => {}) {
     const mime = type === 'pdf' ? 'image/jpeg' : form.mime;
     if (type !== 'avif' && type !== 'jxl') {
       const b = await new Promise(r => k.toBlob(r, mime, q / 100)); if (!b) throw fail();
-      if (type === 'pdf') return pdf(new Uint8Array(await b.arrayBuffer()), TW, TH);
+      if (type === 'pdf') return pdf(new Uint8Array(await b.arrayBuffer()), TW, TH, opt.sheet ? 600 : 300);
+      if (opt.sheet && b.type === 'image/jpeg') { const j = new Uint8Array(await b.arrayBuffer()); if (j[3] === 0xe0) j.set([1, 600 >> 8, 600 & 255, 600 >> 8, 600 & 255], 13); return new Blob([j], { type: mime }); } // 600 ppp écrits dans le fichier : il s'imprime à la vraie taille
       if (info && b.type === 'image/jpeg') return new Blob([writeExif(new Uint8Array(await b.arrayBuffer()), info, opt.meta === 'all')], { type: mime });
       if (b.type === mime) return b; // Safari ne sait pas écrire le WebP et rend un PNG à la place
     }

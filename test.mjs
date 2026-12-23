@@ -165,3 +165,11 @@ console.log('ok');
   assert.equal(E.readExif(plain), null); for (let i = 0; i < 300; i++) { const bad = all.slice(); for (let k = 0; k < 8; k++) bad[20 + (i * 37 + k * 53) % (bad.length - 20)] = (i * 91 + k * 17) & 255; E.readExif(bad); } // un fichier abîmé ne casse rien
 }
 console.log('fusion et infos ok');
+
+{ // netteté, infos en clair, sans donnée absurde
+  const M = await import('./math.js'), E = await import('./exif.js'), W = 200, img = f => { const d = new Uint8ClampedArray(W * W * 4); for (let i = 0; i < W * W; i++) d[i * 4] = d[i * 4 + 1] = d[i * 4 + 2] = f(i % W, i / W | 0); return d; };
+  assert.ok(M.sharpness(img((x, y) => (x + y) % 8 < 4 ? 40 : 220), W, W) > 3 * M.sharpness(img((x, y) => 130 + 90 * Math.sin((x + y) / 6)), W, W)); const half = M.sharpness(img((x, y) => (x < 100 && (x + y) % 8 < 4 ? 40 : 220)), W, W); assert.ok(half > 100, 'un fond uni ne fait pas baisser la note');
+  const r = (...v) => { const b = new Uint8Array(v.length * 4), d = new DataView(b.buffer); v.forEach((q, i) => d.setUint32(i * 4, q, true)); return b; }, s = t => new TextEncoder().encode(t + '\0'), q = E.facts({ main: [[0x10f, 2, 6, s('Canon')], [0x110, 2, 9, s('Canon R5')]], shot: [[0x829a, 5, 1, r(1, 250)], [0x829d, 5, 1, r(28, 10)], [0x8827, 3, 1, new Uint8Array([144, 1])], [0x9003, 2, 20, s('2026:12:23 10:05:00')], [0x920a, 5, 1, r(50, 0)]], gps: [[1, 2, 2, s('S')], [2, 5, 3, r(10, 1, 30, 1, 0, 1)], [3, 2, 2, s('E')], [4, 5, 3, r(2, 1, 0, 1, 0, 1)]] });
+  assert.equal(q.camera, 'Canon R5'); assert.equal(q.speed, '1/250 s'); assert.equal(q.open, 'f/2.8'); assert.equal(q.iso, 'ISO 400'); assert.equal(q.zoom, undefined); assert.equal(q.date.getMinutes(), 5); near(q.lat, -10.5, 1e-9); near(q.lon, 2, 1e-9); assert.deepEqual(E.facts(null), {});
+}
+console.log('tri ok');
