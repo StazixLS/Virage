@@ -1343,7 +1343,7 @@ function preview() {
 let stopExport = false, ready = null; // ready : fichiers prêts, en attente d'un choix
 const go = $('#outGo'), quit = $('#outQuit');
 function exportState(state) { // choose, work, done
-  dlg.dataset.state = state; go.disabled = state === 'work'; quit.textContent = state === 'done' ? 'Fermer' : 'Annuler'; go.style.setProperty('--done', 0);
+  dlg.dataset.state = state; go.disabled = state === 'work'; quit.textContent = state === 'done' ? 'Fermer' : 'Annuler'; quit.hidden = state === 'done'; go.style.setProperty('--done', 0);
   $('#outShare').hidden = state === 'work';
 }
 $('#export').onclick = () => { if (!cur || busy) return; ready = null; if (visible().length < 2) sendAll = false; dlg.showModal(); exportState('choose'); exportPanel(); };
@@ -1355,7 +1355,7 @@ dlg.onclose = () => { ready = null; paint(); };
 const canSend = () => { try { return !!navigator.canShare?.({ files: ready }); } catch { return false; } };
 async function send() { try { await navigator.share({ files: ready }); toast('Partagé.'); return true; } catch (err) { if (err.name === 'AbortError') return true; console.warn(err); return false; } }
 $('#outShare').onclick = async () => {
-  if (!ready) { await exportNow(); if (!ready) return; }
+  if (!ready) { await makeFiles(); if (!ready) return; }
   if (matchMedia('(pointer: coarse)').matches && canSend() && navigator.userActivation?.isActive !== false && await send()) return;
   const files = ready, close = () => $('#shareDlg').close(), one = files.length === 1 && opt.type !== 'virage';
   $('#shareBody').replaceChildren(tools(
@@ -1364,9 +1364,16 @@ $('#outShare').onclick = async () => {
     ...(canSend() ? [['send', 'Une autre appli', async () => { if (await send()) close(); else toast("Cet appareil n'a pas voulu partager. Copie l'image ou enregistre-la."); }]] : []),
     ['save', 'Enregistrer', async () => { await save(files); close(); toast('Enregistré dans tes téléchargements.'); }])); $('#shareDlg').showModal();
 };
-go.onclick = () => exportNow();
-async function exportNow() {
-  if (ready) { await save(ready); toast(ready?.length > 1 ? `${ready.length} photos enregistrées.` : 'Photo enregistrée dans tes téléchargements.'); return; }
+// Un seul clic : le fichier se fabrique puis s'enregistre. Le bouton dit ensuite ce qui s'est passé et ferme la fenêtre.
+go.onclick = async () => {
+  if (dlg.dataset.state === 'done') return dlg.close();
+  if (!ready) await makeFiles(); if (!ready) return;
+  const files = ready; await save(files); if (ready !== files) return;
+  exportState('done'); go.replaceChildren(icon('check'), 'Terminé'); const told = files.length > 1 ? `${files.length} photos enregistrées` : 'Photo enregistrée'; toast(files.length > 1 ? `${files.length} photos enregistrées dans tes téléchargements.` : 'Photo enregistrée dans tes téléchargements.');
+  $('#outInfo').replaceChildren(el('b', { textContent: told }), files.length > 1 ? `${files.length} photos, ${weight(files)}` : `${files[0].name}, ${weight(files)}`);
+};
+const weight = files => bytes(files.reduce((n, f) => n + f.size, 0));
+async function makeFiles() {
   const list = sendAll && visible().length ? visible() : [cur], done = [], errors = []; let stopped = false;
   busy = true; stopExport = false; loadId++; exportState('work');
   try {
@@ -1379,8 +1386,8 @@ async function exportNow() {
   busy = false; paint();
   if (errors.length) toast(`${errors.length > 1 ? errors.length + ' photos en échec. ' : ''}${errors[0]}`);
   if (stopped || !done.length) { exportState('choose'); return exportPanel(); }
-  ready = done; exportState('done'); go.replaceChildren(icon('check'), 'Enregistrer');
-  $('#outInfo').replaceChildren(el('b', { textContent: done.length > 1 ? `${done.length} photos prêtes` : 'Photo prête' }), bytes(done.reduce((n, f) => n + f.size, 0)));
+  ready = done; exportState('ready'); go.textContent = 'Enregistrer';
+  $('#outInfo').replaceChildren(el('b', { textContent: done.length > 1 ? `${done.length} photos prêtes` : 'Photo prête' }), weight(done));
 }
 
 // ---------- Commandes générales ----------
