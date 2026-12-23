@@ -396,7 +396,7 @@ new ResizeObserver(() => {
 
 // ---------- Panneaux ----------
 const { disc, colorWheel } = C;
-const ICONS = {
+const ICONS = { wide: 'M3 6q9 3.5 18 0v12q-9-3.5-18 0zM9 7.4v9.2M15 7.4v9.2',
   music: 'M9 18V5l11-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0M20 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0', slide: 'M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4M9 12h6M13 9.500l2.500 2.500-2.500 2.500',  smile: 'M20 12V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h6zM12 20v-6a2 2 0 0 1 2-2h6', mask: 'M12 4a3.500 3.500 0 1 0 0 7 3.500 3.500 0 0 0 0-7M5 20c0-4 3-6.500 7-6.500s7 2.500 7 6.500M3 7V3h4M17 3h4v4', dice: 'M5 4h14a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1M8.500 8.500h.1M15.500 8.500h.1M12 12h.1M8.500 15.500h.1M15.500 15.500h.1', film: 'M4 5h16v14H4zM8 5v14M16 5v14M4 9.500h4M4 14.500h4M16 9.500h4M16 14.500h4',  find: 'M10.500 4a6.500 6.500 0 1 0 0 13 6.500 6.500 0 0 0 0-13M15.300 15.300 20.500 20.500',  swap: 'M4 8h15l-4-4M20 16H5l4 4',  cut: 'M4 4h9v9H4zM11 16v4h9v-9h-4M15 15l-3-3M15 12v3h-3',
   arrows: 'M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3',
   paste: 'M8 5H5v15.500h14V5h-3M9 3.500h6v4H9zM9 12h6M9 16h4',  lasso: 'M8.500 16.500C5.500 15.500 3.500 13.300 3.500 10.800 3.500 7 7.300 4 12 4s8.500 3 8.500 6.800-3.800 6.700-8.500 6.700c-.6 0-1.200 0-1.700-.1M8.500 14.500a2 2 0 1 0 0 4 2 2 0 0 0 0-4M8 18.500c.3 1.200 0 2-1 2.500', rect: 'M4 7V4h3M10.500 4h3M17 4h3v3M20 10.500v3M20 17v3h-3M13.500 20h-3M7 20H4v-3M4 13.500v-3', oval: 'M9 5.300a8 8 0 0 1 6 0M18 7.300a8 8 0 0 1 2 5M19 15.800a8 8 0 0 1-4 3M12 20a8 8 0 0 1-5-1.700M4.800 15.500a8 8 0 0 1 .3-7', minus: 'M5 12h14',
@@ -1270,6 +1270,22 @@ function peek(l) {
 const photoPeek = () => { const n = el('canvas', { width: 72, height: 72, className: 'peek' }), t = cur.thumb, z = Math.max(72 / t.width, 72 / t.height); n.getContext('2d').drawImage(t, (72 - t.width * z) / 2, (72 - t.height * z) / 2, t.width * z, t.height * z); return n; };
 // « Tu retouches : La photo » ; un clic ouvre la liste des calques, du dessus vers le dessous, la photo en dernier.
 const target = () => (home || ['layers', 'crop'].includes(tab) || !cur.e.layers.some(q => q.t !== 'dir') ? [] : [el('button', { className: 'target', title: 'Choisir ce que tu retouches', onclick: ev => popMenu([...cur.e.layers.map((q, i) => q.t !== 'dir' && [peek(q), I.raw(layerName(q)), () => openLayer(i, tab)]).filter(Boolean).reverse(), [photoPeek(), 'La photo', () => {}, false, true]], 0, 0, ev.currentTarget), attrs: { 'aria-haspopup': 'menu' } }, photoPeek(), el('span', {}, el('small', { textContent: 'Tu retouches' }), el('b', { textContent: 'La photo' })), icon('down'))]);
+// Copier, couper, coller, dupliquer, renommer, supprimer : le même geste pour une zone peinte et pour un calque.
+let clipped = null; // ce qui a été copié. Le presse-papiers n'en garde que l'étiquette : si on copie autre chose ailleurs, c'est l'autre chose qui se colle.
+const thing = () => (tab === 'layers' && cur.e.layers[sel] ? 'layer' : tab === 'brush' && brush.mode === 'adjust' && (cur.e.strokes.some(q => !q.c && (q.z ?? 0) === brush.zone) || changed(['zone'])) ? 'zone' : '');
+function takeThing(ev) { // événement « copy » ou « cut » du navigateur : immédiat, sans autorisation
+  const k = thing(), i = brush.zone; clipped = k === 'layer' ? { k, d: L.copy(cur.e.layers, sel) } : { k, z: { ...zone(), n: I.t(String(zoneName(i))) }, s: structuredClone(cur.e.strokes.filter(q => !q.c && (q.z ?? 0) === i).map(({ su, ...q }) => q)) };
+  clipped.mark = `Virage ${disk.newId()}`; ev.clipboardData.setData('text/plain', clipped.mark); ev.preventDefault(); if (ev.type === 'cut') k === 'layer' ? dropLayer() : dropZone(); toast(k === 'layer' ? 'Calque copié. Ctrl + V le colle, ici ou sur une autre photo.' : 'Zone copiée. Ctrl + V la colle, ici ou sur une autre photo.');
+}
+async function putThing() {
+  const p = cur; if (clipped.k === 'layer') {
+    if (home) return toast('Termine ce calque avant de coller.'); await L.loadImages(clipped.d, f => createImageBitmap(f)); if (p !== cur) return; goTab('layers'); const b = L.copy(clipped.d, clipped.d.length - 1), list = p.e.layers; for (const q of b) { if (!q.bg) { q.x += .04; q.y += .04; } if (q.g && ![...b, ...list].some(d => d.t === 'dir' && d.id === q.g)) delete q.g; }
+    list.splice(sel < 0 ? list.length : sel + 1, 0, ...b); sel = (sel < 0 ? list.length : sel + 1 + b.length) - 1; commit(); return refresh();
+  }
+  await K.load(clipped.s.flatMap(q => [q.m, q.k]).filter(Boolean)); if (p !== cur) return; const z = freeZone(structuredClone({ ...clipped.z, n: undefined })); if (z === null) return; p.e.strokes = [...p.e.strokes, ...structuredClone(clipped.s).map(q => ({ ...q, z }))]; goTab('brush'); brush.mode = 'adjust'; brush.zone = z; delete p.e.zones[z].n; nameZone(clipped.z.n); commit(); refresh(); flashZone(z);
+}
+for (const t of ['copy', 'cut']) addEventListener(t, ev => { if (cur && !busy && thing() && !(tab === 'brush' && cur.e.sel) && !document.querySelector('dialog[open]') && !ev.target.matches?.('textarea, input') && !getSelection().toString()) takeThing(ev); });
+function dropZone() { cutZone(brush.zone); commit(); refresh(); toast('Zone supprimée. « Annuler » la remet.'); }
 function dropLayer() { const b = L.block(cur.e.layers, sel), dir = cur.e.layers[sel]?.t === 'dir'; cur.e.layers = cur.e.layers.filter(q => !b.includes(q)); toast(dir ? 'Dossier supprimé avec son contenu. « Annuler » le remet.' : 'Calque supprimé. « Annuler » le remet.'); sel = Math.min(sel, cur.e.layers.length - 1); commit(); refresh(); }
 $('#layerFile').oncancel = () => { backImage = false; };
 $('#layerFile').onchange = async ev => {
@@ -1306,6 +1322,7 @@ async function newImage({ id, w, h, c, name }, e) {
 }
 // ---------- Fusionner des photos d'une même scène ----------
 const MERGES = { // nom, icône, ce qu'il faut, nombre minimum
+  pano: ['Panorama', 'wide', "Tourne sur place en prenant 2 à 12 photos, avec un tiers de l'image en commun à chaque fois. L'ordre n'a pas d'importance.", 2],
   people: ['Enlever les passants', 'person', 'Au moins 3 photos du même endroit. Ce qui ne reste pas en place disparaît.', 3], hdr: ['Ciel et ombres (HDR)', 'light', "La même vue, plus claire et plus sombre : le résultat garde les détails partout.", 2],
   focus: ['Tout net', 'circle', 'La même vue, avec la mise au point à des distances différentes. Utile en macro.', 2], clean: ['Moins de bruit', 'detail', 'Une rafale prise de nuit. Plus il y a de photos, plus le grain baisse.', 2],
   long: ['Pose longue', 'drop', "Une rafale sur de l'eau, une foule ou des nuages : le mouvement devient flou.", 3], light: ['Traînées de lumière', 'star', "Étoiles, phares ou feux d'artifice : tout ce qui brille s'additionne.", 2],
@@ -1319,13 +1336,13 @@ function mergePanel() {
 }
 async function mergePhotos() {
   const list = batch(); if (busy) return; if (visible().length < 2) { $('#newDlg').close(); awaiting = 'merge'; toast('Choisis les photos à fusionner.'); return pickFiles(); }
-  if (list.length < MERGES[fusion][3]) return; $('#newDlg').close(); busy = true; loadId++; $('#stage').classList.add('working'); const small = matchMedia('(pointer: coarse)').matches, size = fusion === 'hdr' || fusion === 'focus' ? (small ? 2048 : 3200) : small ? 2560 : 4096, images = []; let file; // ce que la mémoire d'un téléphone ou d'un PC courant supporte
+  if (list.length < MERGES[fusion][3]) return; $('#newDlg').close(); busy = true; loadId++; $('#stage').classList.add('working'); const small = matchMedia('(pointer: coarse)').matches, size = fusion === 'pano' ? Math.min(small ? 2560 : 4096, Math.round(Math.sqrt((small ? 24e6 : 80e6) / list.length * 4 / 3))) : fusion === 'hdr' || fusion === 'focus' ? (small ? 2048 : 3200) : small ? 2560 : 4096, images = []; let file; // ce que la mémoire d'un téléphone ou d'un PC courant supporte
   try {
     for (const [i, p] of list.entries()) { toast(tr`Photo ${i + 1} sur ${list.length}…`); await loadInEngine(p); await washColors(p.e); images.push(await createImageBitmap(await renderFile(engine, p, { ...PLAIN, quality: 98, size }))); }
     const { width: w, height: h } = images[0]; if (images.some(q => Math.abs(q.width - w) > 2 || Math.abs(q.height - h) > 2)) throw new Error("Ces photos n'ont pas la même taille. Prends-les dans le même sens, sans les recadrer.");
-    toast('Fusion en cours…'); const r = await fuser({ kind: fusion, images: [...images] }, images), c = el('canvas', { width: r.w, height: r.h }); c.getContext('2d').putImageData(new ImageData(r.data, r.w, r.h), 0, 0);
+    toast('Fusion en cours…'); const r = await fuser({ kind: fusion, images: [...images], room: small ? 8192 : 16000, area: small ? 12e6 : 32e6 }, images), c = el('canvas', { width: r.w, height: r.h }); c.getContext('2d').putImageData(new ImageData(r.data, r.w, r.h), 0, 0);
     const b = await new Promise(q => c.toBlob(q, 'image/jpeg', .98)); c.width = 0; if (!b) throw new Error(tr`${r.w} × ${r.h} px, c'est trop grand pour cet appareil.`); file = Object.assign(new File([b], `${I.t(MERGES[fusion][0])}.jpg`, { type: 'image/jpeg' }), { fresh: true });
-  } catch (err) { console.warn(err); images.forEach(q => q.close()); toast(err.message); } finally { busy = false; $('#stage').classList.remove('working'); }
+  } catch (err) { console.warn(err); images.forEach(q => q.close()); const odd = err.message.match(/^apart ?([\d,]*)$/)?.[1]; if (odd) for (const i of odd.split(',')) apart.add(list[i].key); toast(odd ? 'Certaines photos ne se raccordent pas aux autres : je les ai mises de côté. Relance pour assembler le reste.' : odd === '' ? "Ces photos ne se raccordent pas. Il faut environ un tiers de l'image en commun, et tourner sans se déplacer." : err.message); } finally { busy = false; $('#stage').classList.remove('working'); }
   if (!file) return cur && show(cur); await addFiles([file]); toast('Fusion prête. Tes photos de départ sont toujours là.');
 }
 let making = 'blank'; // ce que fabrique la fenêtre « Créer » : une image vide, un montage ou une fusion
@@ -1665,7 +1682,7 @@ function signBox() { // la signature, posée sur toutes les photos exportées
   return el('details', { open: !!opened.sign, ontoggle: ev => { opened.sign = ev.target.open; } }, el('summary', { textContent: sign.on ? 'Ta signature : posée' : 'Ta signature' }),
     el('input', { type: 'text', className: 'wide', maxLength: 80, value: sign.text, placeholder: I.t('© Ton nom'), oninput: ev => live({ text: ev.target.value, on: !!ev.target.value.trim() || !!sign.id }), onchange: () => again({}), attrs: { 'aria-label': 'Texte de la signature' } }),
     tools(['image', sign.id ? 'Changer le logo' : 'Mettre un logo', () => $('#signFile').click(), { on: !!sign.id, title: 'Une image, de préférence avec un fond transparent' }], sign.id && ['trash', 'Enlever le logo', () => { disk.del(sign.id).catch(() => {}); again({ id: undefined, on: !!sign.text.trim() }); }, { danger: true }], (sign.text.trim() || sign.id) && ['eye', sign.on ? 'Ne pas la mettre' : 'La mettre', () => again({ on: !sign.on }), { on: sign.on }]),
-    ...(sign.on ? [spots, pick([['Partout, en filigrane', 9]], 'at'), ...(sign.id ? [] : [pick([['Blanc', '#ffffff'], ['Noir', '#000000'], ['Gris', '#808080']], 'c'), pick(Object.keys(L.FONTS).map(k => [k, k]), 'f')]), ...[['Taille', 's', 2, 20], ['Opacité', 'o', 10, 100]].map(([t, k, a, b]) => slider('', { def: [t, a, b, 1, k === 's' ? 5 : 80], get: () => sign[k], set: v => keepSign({ [k]: v }), done: exportPanel, redraw: preview }))] : []));
+    ...(sign.on ? [spots, pick([['Partout, en filigrane', 9]], 'at'), el('p', { className: 'hint', textContent: 'Gardée sur cet appareil pour tes prochaines photos.' }), ...(sign.id ? [] : [pick([['Blanc', '#ffffff'], ['Noir', '#000000'], ['Gris', '#808080']], 'c'), pick(Object.keys(L.FONTS).map(k => [k, k]), 'f')]), ...[['Taille', 's', 2, 20], ['Opacité', 'o', 10, 100]].map(([t, k, a, b]) => slider('', { def: [t, a, b, 1, k === 's' ? 5 : 80], get: () => sign[k], set: v => keepSign({ [k]: v }), done: exportPanel, redraw: preview }))] : []));
 }
 $('#signFile').onchange = async ev => { const f = ev.target.files[0]; ev.target.value = ''; if (!f) return; try { const { bitmap } = await openPhoto(f, 4096, () => {}), k = Math.min(1, 1200 / Math.max(bitmap.width, bitmap.height)), c = el('canvas', { width: Math.max(1, Math.round(bitmap.width * k)), height: Math.max(1, Math.round(bitmap.height * k)) }); c.getContext('2d').drawImage(bitmap, 0, 0, c.width, c.height); const b = await new Promise(r => c.toBlob(r, 'image/png')), { layer } = await L.addImage(b, await createImageBitmap(b)); if (sign.id) disk.del(sign.id).catch(() => {}); keepSign({ id: layer.id, w: layer.w, h: layer.h, on: true }); exportPanel(); } catch (err) { console.warn(err); toast(unreadable(f)); } };
 function exportPanel() {
@@ -2020,7 +2037,7 @@ function popMenu(list, x, y, from) {
 }
 $('#spot').onkeydown = ev => { const d = { ArrowDown: 1, ArrowUp: -1 }[ev.key]; if (!d) return; ev.preventDefault(); ev.stopPropagation(); const all = [...$('#spot').children]; all[(all.indexOf(document.activeElement) + d + all.length) % all.length].focus(); };
 // Coller une image (Ctrl + V) : elle s'ouvre, ou se pose en calque si une photo est déjà là.
-addEventListener('paste', ev => { if (document.querySelector('dialog[open]') || busy || ev.target.matches?.('textarea, input:not([type=range])')) return; const f = [...ev.clipboardData.files].filter(q => /^image\//.test(q.type)); if (!f.length) return; ev.preventDefault(); if (!cur || home) return addFiles(f); goTab('layers'); addImages(f); });
+addEventListener('paste', ev => { if (document.querySelector('dialog[open]') || busy || ev.target.matches?.('textarea, input:not([type=range])')) return; if (cur && clipped && ev.clipboardData.getData('text/plain') === clipped.mark) { ev.preventDefault(); return putThing(); } const f = [...ev.clipboardData.files].filter(q => /^image\//.test(q.type)); if (!f.length) return; ev.preventDefault(); if (!cur || home) return addFiles(f); goTab('layers'); addImages(f); });
 
 // Barre de raccourcis sur la photo : cinq au plus, choisis dans « Ton interface ». Pensée pour le doigt, utile aussi à la souris.
 const FACE = { find: 'find', move: 'arrows', surprise: 'dice', film: 'film', past: 'undo', sky: 'cloud', before: 'eye', compare: 'split', zoom: 'big', clip: 'light', help: 'help', all: 'all', crop: 'crop', layers: 'layers', brush: 'brush', heal: 'erase', lasso: 'lasso', erase: 'erase', line: 'grad', text: 'type', ink: 'drop', mono: 'invert', undo: 'undo', redo: 'redo', auto: 'magic', subject: 'person', blurBack: 'blur', colorize: 'palette', frame: 'crop', styles: 'styles', image: 'image' };
@@ -2033,7 +2050,7 @@ function showKeys() {
   const now = Object.fromEntries(Object.entries(keysNow()).map(([k, a]) => [a, k])), mine = Object.keys(store.get('keys', {})[ui] ?? {}).length;
   const rows = l => el('dl', {}, ...l.flatMap(([k, t]) => [el('dt', { textContent: k }), el('dd', { textContent: t })])), acts = Object.entries(ACTIONS).filter(([a]) => a !== 'all' || ui === 'lr').sort(([a], [b]) => !!now[b] - !!now[a]); if (learning) opened.keysTools = true;
   $('#keysBody').replaceChildren(rows([['Ctrl + K', 'Chercher un outil ou un réglage'], ['Ctrl + Z / Maj + Z', 'Annuler, rétablir'], ['Espace + glisser', 'Se déplacer dans la photo'], ...(now.before ? [[now.before.toUpperCase(), ACTIONS.before[0]]] : []), ['Double-clic', 'Remettre un réglage à zéro'], ['Ctrl + C / V', 'Copier, coller une image'], ['Ctrl + O / E', 'Ouvrir, exporter']]),
-    more('keysSel', 'Sélection et calques', rows([['Ctrl + A / D', 'Tout sélectionner, désélectionner'], ['Maj / Alt + glisser', 'Ajouter ou enlever un morceau à la sélection'], ['Ctrl + Maj + I', 'Inverser la sélection'], ['Ctrl + J', 'Copier en calque'], ['Suppr', "Retirer l'ajout choisi"], ['Entrée', 'Garder le cadrage']])),
+    more('keysSel', 'Sélection et calques', rows([['Ctrl + A / D', 'Tout sélectionner, désélectionner'], ['Ctrl + C / X / V', 'Copier, couper, coller une zone ou un calque'], ['Ctrl + D', 'Dupliquer la zone ou le calque choisi'], ['F2', 'Renommer la zone ou le calque'], ['Maj / Alt + glisser', 'Ajouter ou enlever un morceau à la sélection'], ['Ctrl + Maj + I', 'Inverser la sélection'], ['Ctrl + J', 'Copier en calque'], ['Suppr', 'Supprimer la zone ou le calque'], ['Entrée', 'Garder le cadrage']])),
     more('keysNav', 'Photos et réglages', rows([ui === 'lr' ? ['0 à 5', 'Noter la photo'] : [tr`1 à ${tabsNow().length}`, "Changer d'onglet"], ['← →', 'Photo précédente ou suivante'], ['Maj + glisser', 'Réglage dix fois plus précis']])),
     more('keysTools', 'Outils : voir et changer les touches', hint('Clique sur une case, puis appuie sur la touche que tu veux.'), el('dl', {}, ...acts.flatMap(([a, [t]]) => [el('dt', {}, btn(learning === a ? 'Appuie…' : now[a]?.toUpperCase() ?? '+', () => { learning = a; showKeys(); }, { type: 'button', title: 'Changer cette touche', attrs: { 'aria-label': tr`${I.t(t)} : ${now[a] ?? I.t('aucune touche')}. Changer`, 'aria-pressed': learning === a } })), el('dd', { textContent: t })]))));
   $('#keysReset').hidden = !mine; $('#prefsDlg').close(); if (!$('#keysDlg').open) $('#keysDlg').showModal(); if (learning) $('#keysDlg dt [aria-pressed=true]').focus();
@@ -2055,7 +2072,8 @@ addEventListener('drop', ev => { ev.preventDefault(); document.body.classList.re
   if (files.length) addFiles(files);
 });
 addEventListener('keydown', ev => {
-  if (document.querySelector('dialog[open]') || busy || ev.target.matches?.('textarea, select, input:not([type=range])')) return;
+  const twice = (ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 'd' && ev.target.type === 'number'; if (twice) ev.target.blur(); // un nombre qu'on vient de taper ne bloque pas Ctrl + D
+  if (document.querySelector('dialog[open]') || busy || (!twice && ev.target.matches?.('textarea, select, input:not([type=range])'))) return;
   // AltGr (pour [ ] \\ sur un clavier français) se présente comme Ctrl + Alt. Les chiffres se lisent à leur place, Maj ou pas.
   const gr = ev.getModifierState('AltGraph'), k = ev.key.toLowerCase(), mod = (ev.ctrlKey || ev.metaKey) && !gr, digit = +ev.code.match(/^Digit([1-9])$/)?.[1], action = ACTIONS[keysNow()[k]];
   if (mod && k === 'o') pickFiles();
@@ -2065,10 +2083,10 @@ addEventListener('keydown', ev => {
   else if (mod && k === 'z') travel('undo', 'redo');
   else if (mod && k === 'e') $('#export').click();
   else if (mod && k === 'a') { goTab('brush'); allSel(); }
-  else if (mod && k === 'd') { if (cur.e.sel) unselect(); else if (tab === 'layers') { sel = -1; refresh(); } }
+  else if (mod && k === 'd') { if (cur.e.sel) unselect(); else if (thing()) thing() === 'layer' ? double() : doubleZone(); else toast('Rien à dupliquer : choisis une zone peinte ou un calque.'); }
   else if (mod && k === 'i' && ev.shiftKey) { if (cur.e.sel) flipSel(); }
   else if (mod && k === 'j') { if (home) return; if (tab === 'brush' && cur.e.sel) subjectLayer(cur.e.sel); else if (tab === 'layers' && cur.e.layers[sel]) double(); else return; }
-  else if (mod && k === 'c') { if (getSelection().toString()) return; copyOut(); }
+  else if (mod && k === 'c') { if (getSelection().toString()) return; if (thing() && !(tab === 'brush' && cur.e.sel)) return; copyOut(); }
   else if (tab === 'brush' && cur.e.sel && !home && /^(delete|backspace)$/.test(k)) wipeSel();
   else if (tab === 'crop' && k === 'enter' && !ev.target.matches('button, input, summary, a')) leaveCrop();
   else if (mod || (ev.altKey && !gr)) return;
@@ -2076,10 +2094,13 @@ addEventListener('keydown', ev => {
   else if (tab === 'layers' && cur.e.layers[sel] && ev.target.type !== 'range' && /^(delete|backspace|arrow)/.test(k)) {
     if (k[0] !== 'a') dropLayer(); else { const [ow, oh] = frame(), d = (ev.shiftKey ? 10 : 1) / view.z * dpr(); for (const l of L.block(cur.e.layers, sel)) if (k === 'arrowleft' || k === 'arrowright') l.x += (k === 'arrowleft' ? -d : d) / ow; else l.y += (k === 'arrowup' ? -d : d) / oh; commit(); paint(); }
   }
-  else if (tab === 'layers' && cur.e.layers[sel] && k === 'f2') nameIt();
+  else if (k === 'f2' && tab === 'layers' && cur.e.layers[sel]) nameIt();
+  else if (k === 'f2' && tab === 'brush' && brush.mode === 'adjust') renameZone(brush.zone);
+  else if (/^(delete|backspace)$/.test(k) && ev.target.type !== 'range' && thing() === 'zone') dropZone();
   else if (tab === 'crop' && k.startsWith('arrow') && ev.target.type !== 'range') { const [ow, oh] = frame(), d = ev.shiftKey ? 10 : 1, c = cur.e.crop, dx = { arrowleft: -d, arrowright: d }[k] ?? 0, dy = { arrowup: -d, arrowdown: d }[k] ?? 0; cur.e.crop = { ...M.slide(c, { ...c, cx: c.cx + dx / ow, cy: c.cy + dy / oh }, ow, oh), auto: false }; commit(); paint(); }
   else if (tab === 'brush' && ['move', 'slide'].includes(brush.shape) && cur.e.sel && k.startsWith('arrow') && ev.target.type !== 'range') { const d = ev.shiftKey ? 10 : 1; (brush.shape === 'move' ? takeSel : slideSel)({ arrowleft: -d, arrowright: d }[k] ?? 0, { arrowup: -d, arrowdown: d }[k] ?? 0); }
   else if (k === 'escape' && tab === 'brush' && cur.e.sel) unselect();
+  else if (k === 'escape' && tab === 'layers' && cur.e.layers[sel]) { sel = -1; refresh(); }
   else if (action) { if (!ev.repeat || /er$/.test(keysNow()[k])) action[1](); }
   else if (k === '?') { learning = null; showKeys(); }
   else if (ui === 'lr' && !gr && /^Digit[0-5]$/.test(ev.code)) rate(+ev.code[5]);
