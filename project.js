@@ -1,6 +1,7 @@
 // Fichier .virage : la photo d'origine, les réglages et tout ce qu'il faut pour reprendre ailleurs. Sert aussi à sauvegarder les préférences.
 // 8 octets « VIRAGE01 », longueur de l'en-tête (4 octets), en-tête JSON, puis les morceaux bout à bout.
 import * as disk from './disk.js';
+import { tr } from './i18n.js';
 import * as M from './math.js';
 import { cleanLook } from './tools.js';
 import { SHAPES, MODES, tidy } from './layers.js';
@@ -36,7 +37,7 @@ export const cleanFonts = v => Object.fromEntries(Object.entries(v && typeof v =
 export async function pack(p, all = {}) {
   const parts = [{ kind: 'photo', id: '', blob: p.file }];
   for (const q of p.e.heals) if (!q.ai) parts.push(await piece('heal', q.id, 'h:')); for (const id of masksOf(p.e)) parts.push(await piece('mask', id, 'm:')); for (const id of new Set(p.e.layers.map(l => l.id).filter(Boolean))) parts.push(await piece('image', id, '')); if (p.e.lut) parts.push(await lutPiece(p.e.lut));
-  if (parts.includes(undefined)) throw new Error(`« ${p.file.name} » : un morceau de la retouche est introuvable sur cet appareil. Le projet serait incomplet.`);
+  if (parts.includes(undefined)) throw new Error(tr`« ${p.file.name} » : un morceau de la retouche est introuvable sur cet appareil. Le projet serait incomplet.`);
   const fonts = fontsIn(all, new Set(p.e.layers.map(l => l.f?.startsWith('p:') && l.f.slice(2)))); for (const id in fonts) parts.push(...await fontPiece(id) ?? []);
   return write({ kind: 'photo', name: p.file.name, e: p.e, fonts }, parts);
 }

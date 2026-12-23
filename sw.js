@@ -1,6 +1,6 @@
 // Réseau d'abord, cache en secours : toujours à jour en ligne, utilisable hors ligne.
 const CACHE = 'virage', FILES = ['./', 'style.css', 'app.js', 'engine.js', 'math.js', 'manifest.webmanifest', 'icons/192.png', 'icons/512.png', 'icons/180.png',
-  'formats.js', 'tools.js', 'export.js', 'presets.js', 'layers.js', 'project.js', 'pages.css', 'aide.html', 'confidentialite.html', 'mentions.html', 'heal.js', 'disk.js', 'masks.js', 'recolor.js', 'looks.js', 'wheel.js', 'ai.js', 'ai.worker.js', 'fill.js', 'fill.worker.js', 'codec.worker.js', 'fonts/archivo.woff2', 'icons/logo.svg', 'icons/fichier-48.png', 'icons/fichier-256.png', 'icons/bug-48.png', 'icons/bug-256.png',
+  'formats.js', 'tools.js', 'export.js', 'presets.js', 'layers.js', 'project.js', 'pages.css', 'aide.html', 'confidentialite.html', 'mentions.html', 'help.html', 'privacy.html', 'legal.html', 'heal.js', 'disk.js', 'masks.js', 'recolor.js', 'i18n.js', 'lang/en.js', 'looks.js', 'wheel.js', 'ai.js', 'ai.worker.js', 'fill.js', 'fill.worker.js', 'codec.worker.js', 'fonts/archivo.woff2', 'icons/logo.svg', 'icons/fichier-48.png', 'icons/fichier-256.png', 'icons/bug-48.png', 'icons/bug-256.png',
   ...['avif_enc', 'jxl_enc', 'webp_enc', 'jxl_dec'].flatMap(f => [`vendor/jsquash/${f}.js`, `vendor/jsquash/${f}.wasm`]),
   'decode.worker.js', 'vendor/utif/UTIF.js', 'vendor/libheif/libheif-bundle.js',
   ...['worker.browser.js', 'worker-protocol.js', 'errors.js', 'worker-entry.browser.js', 'browser.js', 'core.js', 'flashraw_bindgen.js', 'threads.js', 'flashraw_simd.wasm'].map(f => 'vendor/flashraw/' + f)];

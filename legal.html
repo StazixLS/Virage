@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Legal and licenses, Virage</title>
+<meta name="description" content="Virage's publisher, host, terms of use and licenses.">
+<link rel="icon" href="icons/logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="pages.css">
+<script>try { const m = JSON.parse(localStorage.theme); if (m === 'light' || m === 'dark') document.documentElement.dataset.theme = m; } catch {}</script>
+</head>
+<body>
+<nav><a href="./"><img src="icons/logo.svg" alt="" width="28" height="28">Virage</a><a href="help.html">Help</a><a href="privacy.html">Privacy</a><a href="legal.html">Legal and licenses</a><a href="mentions.html" lang="fr" hreflang="fr">Français</a></nav>
+<main>
+<h1>Legal and licenses</h1>
+<p class="dim">This is a translation. If it differs from the <a href="mentions.html" lang="fr">French version</a>, the French one applies.</p>
+<h2>Publisher</h2><p>StazixLS, as a private individual, not a business. Contact: <a href="https://github.com/StazixLS">github.com/StazixLS</a>.</p>
+<h2>Host</h2><p>GitHub, Inc., 88 Colin P. Kelly Jr. Street, San Francisco, CA 94107, United States. <a href="https://support.github.com">support.github.com</a></p>
+<h2>Terms of use</h2>
+<ul><li>Using Virage is free, including for paid work.</li><li>Your photos and creations stay yours. Virage claims no rights over them.</li><li>Only edit images you have the right to use, and respect the people in them.</li><li>The app is provided as is, without warranty. Always keep your original photos.</li></ul>
+<h2>Rights to the app</h2>
+<p>© 2026 StazixLS, all rights reserved. The code, name, logo and interface may not be copied, modified or redistributed without written permission. Full text: <a href="LICENSE.txt">license</a> (in French). The components below keep their own licenses, which take precedence over these rules.</p>
+<h2>Open source components used</h2>
+<div class="scroll"><table><thead><tr><th>Component</th><th>Used for</th><th>License</th></tr></thead><tbody>
+<tr><td><a href="https://github.com/ybouane/flashraw">FlashRaw</a></td><td>Developing RAW files</td><td><a href="vendor/flashraw/LICENSE-MIT">MIT</a></td></tr>
+<tr><td><a href="https://github.com/catdad-experiments/libheif-js">libheif</a></td><td>Reading HEIC</td><td><a href="vendor/libheif/LICENSE">LGPL 3.0</a></td></tr>
+<tr><td><a href="https://github.com/photopea/UTIF.js">UTIF.js</a></td><td>Reading TIFF</td><td><a href="vendor/utif/LICENSE">MIT</a></td></tr>
+<tr><td><a href="https://github.com/jamsinclair/jSquash">jSquash</a></td><td>Writing AVIF, WebP and JPEG XL</td><td><a href="vendor/jsquash/LICENSE">Apache 2.0</a></td></tr>
+<tr><td><a href="https://github.com/Omnibus-Type/Archivo">Archivo</a></td><td>Font</td><td><a href="fonts/LICENSE">OFL 1.1</a></td></tr></tbody></table></div>
+<h2 id="ia">The AIs, and who made them</h2>
+<p>They are free and run on your device. Each one is downloaded only once, the first time you ask for it. Thanks to their authors.</p>
+<div class="scroll"><table><thead><tr><th>AI</th><th>Used in Virage for</th><th>Authors</th><th>License</th></tr></thead><tbody>
+<tr><td><a href="https://github.com/xuebinqin/U-2-Net">U²-Net</a></td><td>Isolating the subject, blurring or changing the background</td><td>Xuebin Qin and team</td><td><a href="ia/licences/U2-Net-LICENSE.txt">Apache 2.0</a></td></tr>
+<tr><td><a href="https://github.com/Picsart-AI-Research/MI-GAN">MI-GAN</a></td><td>Erasing an object</td><td>Picsart AI Research</td><td><a href="ia/licences/MI-GAN-LICENSE.txt">MIT</a></td></tr>
+<tr><td><a href="https://github.com/piddnad/DDColor">DDColor</a></td><td>Colorizing a black and white photo</td><td>Xiaoyang Kang and team</td><td><a href="ia/licences/DDColor-LICENSE.txt">Apache 2.0</a></td></tr>
+<tr><td><a href="https://github.com/microsoft/onnxruntime">ONNX Runtime Web</a></td><td>Running the AIs in the browser</td><td>Microsoft</td><td><a href="ia/licences/ONNX-Runtime-LICENSE.txt">MIT</a></td></tr></tbody></table></div>
+<p>U²-Net and DDColor were modified for Virage: converted to ONNX and compressed to make them lighter.</p>
+<p>libheif is a separate, unmodified file. You can replace it with your own version, as its license allows.</p>
+<h2>Trademarks</h2><p>Lightroom and Photoshop are trademarks of Adobe. Capture One, DaVinci Resolve and the other names mentioned belong to their owners. Virage is not affiliated with any of them.</p>
+</main>
+</body>
+</html>

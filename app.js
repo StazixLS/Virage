@@ -13,15 +13,18 @@ import * as R from './recolor.js';
 import * as A from './ai.js';
 import { LOOKS as MOODS, PRESETS } from './looks.js';
 import * as C from './wheel.js';
+import * as I from './i18n.js';
+import { tr } from './i18n.js';
 
 // Au-delà de 2 pixels par point, l'œil ne voit plus rien et le GPU travaille pour rien.
 const dpr = () => Math.min(2, devicePixelRatio);
 const $ = s => document.querySelector(s);
 const el = (tag, props = {}, ...kids) => {
-  const { data, attrs, ...rest } = props, n = Object.assign(document.createElement(tag), tag === 'button' ? { type: 'button' } : {}, rest);
-  Object.assign(n.dataset, data);
-  for (const k in attrs) n.setAttribute(k, attrs[k]);
-  n.append(...kids); return n;
+  const { data, attrs, ...rest } = props, was = rest.textContent; for (const k of ['textContent', 'title', 'placeholder', 'alt']) if (k in rest) rest[k] = I.t(rest[k]);
+  const n = Object.assign(document.createElement(tag), tag === 'button' ? { type: 'button' } : {}, rest);
+  if (rest.textContent !== was) n.dataset.fr = was; Object.assign(n.dataset, data); // fr : le nom d'origine, qui sert de repère au rangement
+  for (const k in attrs) n.setAttribute(k, k === 'aria-label' ? I.t(attrs[k]) : attrs[k]);
+  n.append(...kids.map(I.t)); return n;
 };
 
 // ---------- Réglages ----------
@@ -80,7 +83,7 @@ const store = {
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { toast("Stockage du navigateur indisponible ou plein : les réglages ne seront pas gardés après fermeture."); return false; } },
 };
 let toastTimer;
-function toast(msg) { const t = $('#toast'); try { t.hidePopover?.(); t.showPopover?.(); } catch { /* vieux navigateur */ } t.textContent = msg; void t.offsetWidth; t.classList.add('on'); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('on'), 5000); } // popover : visible aussi par-dessus une fenêtre ouverte
+function toast(msg) { const t = $('#toast'); try { t.hidePopover?.(); t.showPopover?.(); } catch { /* vieux navigateur */ } t.textContent = I.t(msg); void t.offsetWidth; t.classList.add('on'); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('on'), 5000); } // popover : visible aussi par-dessus une fenêtre ouverte
 // Question courte avec deux boutons. Renvoie vrai si on accepte.
 function ask(title, text, yes, danger) {
   return new Promise(ok => { const d = el('dialog', { className: 'light ask', onclose: () => { d.remove(); ok(d.returnValue === 'oui'); }, onclick: ev => { if (ev.target === d) d.close(); } }, el('h2', { textContent: title }), el('p', { textContent: text }), el('menu', {}, el('button', { textContent: 'Annuler', onclick: () => d.close() }), el('button', { className: danger ? 'danger' : 'primary', textContent: yes, onclick: () => d.close('oui') }))); document.body.append(d); d.showModal(); });
@@ -97,7 +100,7 @@ let before = false, clip = false, picking = false, busy = false, loadId = 0;
 const view = { fit: true, z: 1, x: 0, y: 0 }; // z : pixels écran par pixel photo ; x, y : centre dans le repère cadre
 
 // ---------- Photos ----------
-const unreadable = f => `« ${f.name} » : format non reconnu ou fichier abîmé.`;
+const unreadable = f => tr`« ${f.name} » : format non reconnu ou fichier abîmé.`;
 async function loadLuts() { // filtres des styles et des photos ouvertes, envoyés une fois au GPU
   for (const id of new Set([...Object.values(store.get('presets', {})), ...photos.map(p => p.e)].map(e => e.lut).filter(Boolean))) if (!engine.luts.has(id)) { const l = await disk.get('l:' + id).catch(() => null); if (l) engine.addLut(id, l); else if (cur?.e.lut === id) toast('Le filtre de cette photo est introuvable sur cet appareil.'); }
 }
@@ -110,7 +113,7 @@ async function loadInEngine(p, stillWanted = () => true) {
     if (big > max) {
       const [w, h] = [bmp.width, bmp.height].map(v => Math.floor(v * max / big)), full = bmp;
       bmp = photo.bitmap = await createImageBitmap(full, { premultiplyAlpha: 'none', resizeWidth: w, resizeHeight: h, resizeQuality: 'high' }); full.close();
-      toast(`« ${p.file.name} » dépasse la limite de cet appareil : elle est réduite à ${w} × ${h} px, export compris.`);
+      toast(tr`« ${p.file.name} » dépasse la limite de cet appareil : elle est réduite à ${w} × ${h} px, export compris.`);
     }
     if (await L.loadImages(p.e.layers, async f => (await openPhoto(f, max, () => {})).bitmap)) toast('Une image ajoutée à cette photo est introuvable sur cet appareil.');
     if (await H.load(p.e.heals)) toast('Un objet effacé sur cette photo est introuvable sur cet appareil : il réapparaît.');
@@ -144,14 +147,14 @@ const isFont = f => /\.(ttf|otf|woff2?)$/i.test(f.name), readFont = async (id, b
 async function loadFonts() { for (const [id, name] of Object.entries(P.cleanFonts(store.get('fonts', {})))) if (!L.fonts.has(id)) try { await readFont(id, await disk.get('p:' + id)); L.fonts.set(id, name); } catch (err) { console.warn(name, err); } }
 async function keepFonts(got) { store.set('fonts', { ...got, ...store.get('fonts', {}) }); await loadFonts(); }
 async function addFonts(files) {
-  let last; for (const f of files) try { const id = disk.newId(); await readFont(id, f); L.fonts.set(id, f.name.replace(/\.\w+$/, '').slice(0, 60)); last = id; await disk.put('p:' + id, f).catch(lost); } catch (err) { console.warn(f.name, err); toast(`« ${f.name} » n'est pas une police lisible.`); }
-  if (!last) return; store.set('fonts', { ...store.get('fonts', {}), ...Object.fromEntries(L.fonts) }); const l = cur?.e.layers[sel]; if (l?.t === 'text') { l.f = 'p:' + last; commit(); } refresh(); toast(`« ${L.fonts.get(last)} » est prête. Elle reste sur cet appareil.`);
+  let last; for (const f of files) try { const id = disk.newId(); await readFont(id, f); L.fonts.set(id, f.name.replace(/\.\w+$/, '').slice(0, 60)); last = id; await disk.put('p:' + id, f).catch(lost); } catch (err) { console.warn(f.name, err); toast(tr`« ${f.name} » n'est pas une police lisible.`); }
+  if (!last) return; store.set('fonts', { ...store.get('fonts', {}), ...Object.fromEntries(L.fonts) }); const l = cur?.e.layers[sel]; if (l?.t === 'text') { l.f = 'p:' + last; commit(); } refresh(); toast(tr`« ${L.fonts.get(last)} » est prête. Elle reste sur cet appareil.`);
 }
 async function dropFont(id) { L.fonts.delete(id); store.set('fonts', Object.fromEntries(L.fonts)); const l = cur.e.layers[sel]; l.f = 'Moderne'; commit(); refresh(); toast('Police retirée de Virage.'); } // shortcut: son fichier reste stocké, un autre projet peut encore s'en servir
 $('#fontFile').onchange = ev => { const f = [...ev.target.files]; ev.target.value = ''; addFonts(f); };
 async function addFiles(files, first) {
   const bug = files.find(isBug); if (bug) { openBug(bug); files = files.filter(f => !isBug(f)); if (!files.length) return; }
-  for (const f of files.filter(P.isProject)) try { const b = await P.read(f); if (b.head.kind === 'prefs') { await usePrefs(await P.unpackPrefs(b)); files = files.filter(q => q !== f); continue; } const p = await P.unpack(b, DEF); await keepFonts(p.fonts); const id = 'e:v' + f.size + '-' + M.hash(new TextEncoder().encode(JSON.stringify(b.head))); files = files.map(q => (q === f ? Object.assign(p.file, { key: id, fresh: true, e: p.e }) : q)); } catch (err) { console.warn(f.name, err); files = files.filter(q => q !== f); toast(`« ${f.name} » n'est pas un projet Virage lisible.`); }
+  for (const f of files.filter(P.isProject)) try { const b = await P.read(f); if (b.head.kind === 'prefs') { await usePrefs(await P.unpackPrefs(b)); files = files.filter(q => q !== f); continue; } const p = await P.unpack(b, DEF); await keepFonts(p.fonts); const id = 'e:v' + f.size + '-' + M.hash(new TextEncoder().encode(JSON.stringify(b.head))); files = files.map(q => (q === f ? Object.assign(p.file, { key: id, fresh: true, e: p.e }) : q)); } catch (err) { console.warn(f.name, err); files = files.filter(q => q !== f); toast(tr`« ${f.name} » n'est pas un projet Virage lisible.`); }
   const letters = files.filter(isFont); if (letters.length) { await addFonts(letters); files = files.filter(f => !isFont(f)); }
   const looks = files.filter(isPreset); if (looks.length) await importLooks(looks);
   files = files.filter(f => !isPreset(f));
@@ -164,7 +167,7 @@ async function addFiles(files, first) {
       const small = await thumb(file, engine.maxTexture);
       const before = store.get(key, null), p = { file, key, e: complete(file.e ?? before ?? {}), undo: file.e && before ? [JSON.stringify(complete(before))] : [], redo: [], thumb: el('canvas', { width: small?.width ?? 120, height: 120 }) };
       if (small) { p.thumb.getContext('2d').drawImage(small, 0, 0); small.close(); }
-      p.btn = el('button', { draggable: true, ondragstart: ev => ev.dataTransfer.setData('text/virage', key), title: file.name, onclick: () => show(p), attrs: { 'aria-label': file.name } }, p.thumb);
+      p.btn = el('button', { draggable: true, ondragstart: ev => ev.dataTransfer.setData('text/virage', key), title: I.raw(file.name), onclick: () => show(p), attrs: { 'aria-label': file.name } }, p.thumb);
       photos.push(p); $('#film').append(p.btn); if (first ? key === first : !last) last = p; if (file.e) store.set(key, p.e); if (!file.key || file.fresh) remember(p);
     } catch (err) { console.warn(file.name, err); toast(unreadable(file)); }
   }
@@ -216,7 +219,7 @@ function rate(n) { const all = store.get('stars', {}); if (!n || all[cur.key] ==
 function filmBar() {
   const n = cur ? starsOf(cur) : 0; for (const p of photos) { p.btn.dataset.stars = '★'.repeat(starsOf(p)); p.btn.hidden = starsOf(p) < least; } $('#film').hidden = photos.length < 2;
   $('#rate').hidden = ui !== 'lr' && !Object.keys(store.get('stars', {})).length; // utile à qui trie ses photos, bruyant pour les autres
-  $('#rate').replaceChildren(el('div', {}, ...[1, 2, 3, 4, 5].map(i => btn('★', () => rate(i), { title: `${i} étoile${i > 1 ? 's' : ''}`, className: i <= n ? 'on' : '', attrs: { 'aria-label': `Noter ${i} sur 5`, 'aria-pressed': i === n } }))),
+  $('#rate').replaceChildren(el('div', {}, ...[1, 2, 3, 4, 5].map(i => btn('★', () => rate(i), { title: i > 1 ? tr`${i} étoiles` : '1 étoile', className: i <= n ? 'on' : '', attrs: { 'aria-label': tr`Noter ${i} sur 5`, 'aria-pressed': i === n } }))),
     el('select', { title: 'Photos affichées et exportées', onchange: ev => { least = +ev.target.value; filmBar(); }, attrs: { 'aria-label': 'Filtrer par note' } }, ...['Toutes', '★ et plus', '★★ et plus', '★★★ et plus', '★★★★ et plus', '★★★★★'].map((t, i) => el('option', { value: i, textContent: t, selected: i === least }))));
 }
 // ---------- Rendu ----------
@@ -250,7 +253,7 @@ function render() {
   engine.draw({ ...o, e: shown(), showZone: before ? -1 : flash >= 0 ? flash : tab === 'brush' && brush.mode === 'adjust' && (brush.show || (stroke && !stroke.c)) ? brush.zone : -1 });
   if (half) engine.draw({ ...o, e: original(), clipX: Math.round(split * canvas.width) });
   $('#split').hidden = !half; $('#split').style.left = split * 100 + '%';
-  $('#zoom').hidden = tab === 'crop'; $('#zoom').textContent = view.fit ? 'Ajusté' : Math.round(view.z * 100) + ' %';
+  $('#zoom').hidden = tab === 'crop'; $('#zoom').textContent = view.fit ? I.t('Ajusté') : Math.round(view.z * 100) + ' %';
   placeCrop(); drawOver(half);
   clearTimeout(histoTimer); histoTimer = setTimeout(histogram, 60);
 }
@@ -372,12 +375,12 @@ const tools = (...list) => el('div', { className: 'tools' }, ...list.filter(Bool
 const opened = {}; // sections dépliées, retenues d'un affichage à l'autre
 const more = (id, title, ...k) => el('details', { className: 'fold', open: !!opened[id], ontoggle: ev => { opened[id] = ev.target.open; } }, el('summary', { textContent: title }), el('div', { className: 'foldBody' }, ...k));
 // Choix d'une couleur : pastilles, cercle, pipette. live : pendant le geste ; done : pastille choisie ; settle : geste fini.
-const colorPick = ({ id, value, live, done, pip, settle = () => cur && commit() }) => { const show = c => { live(c); for (const b of box.querySelectorAll('.inks:first-child button')) b.setAttribute('aria-pressed', b.title.toLowerCase() === c.toLowerCase()); }, box = el('div', { className: 'pickc' }, el('div', { className: 'inks' }, ...INKS.map(c => btn('', () => done(c), { title: c, attrs: { 'aria-label': 'Couleur ' + c, 'aria-pressed': c === value, style: `--c:${c}` } }))),
+const colorPick = ({ id, value, live, done, pip, settle = () => cur && commit() }) => { const show = c => { live(c); for (const b of box.querySelectorAll('.inks:first-child button')) b.setAttribute('aria-pressed', b.title.toLowerCase() === c.toLowerCase()); }, box = el('div', { className: 'pickc' }, el('div', { className: 'inks' }, ...INKS.map(c => btn('', () => done(c), { title: c, attrs: { 'aria-label': tr`Couleur ${c}`, 'aria-pressed': c === value, style: `--c:${c}` } }))),
   more(id, 'Cercle des couleurs', colorWheel(value || '#ffffff', show, c => { show(c); settle(); })), ...(pip ? [tools(['drop', 'Prendre dans la photo', pip, { on: !!picking }])] : [])); return box; };
 const row = (...k) => el('div', { className: 'row' }, ...k);
 const seg = (...k) => el('div', { className: 'seg' }, ...k);
 // Titre de section, avec sa remise à zéro qui n'apparaît que si quelque chose a changé.
-const h2 = (t, keys) => el('div', { className: 'head' }, el('h2', { textContent: t }), ...(keys?.length ? [el('button', { className: 'undoAll', onclick: () => resetKeys(keys), data: { keys: keys.join(' ') }, attrs: { 'aria-label': 'Réinitialiser : ' + t } }, icon('reset'), 'Réinitialiser')] : []));
+const h2 = (t, keys) => el('div', { className: 'head' }, el('h2', { textContent: t }), ...(keys?.length ? [el('button', { className: 'undoAll', onclick: () => resetKeys(keys), data: { keys: keys.join(' ') }, attrs: { 'aria-label': tr`Réinitialiser : ${I.t(t)}` } }, icon('reset'), 'Réinitialiser')] : []));
 
 const fine = el('div', { id: 'fine', hidden: true }); document.body.append(fine);
 const tag = (ev, text) => { fine.hidden = !text; fine.textContent = text; fine.style.left = M.clamp(ev.clientX, 70, innerWidth - 70) + 'px'; fine.style.top = Math.max(40, ev.clientY - 26) + 'px'; }; // étiquette qui suit le doigt
@@ -385,11 +388,11 @@ function slider(key, { get = () => cur.e[key], set = v => { cur.e[key] = v; }, t
   const [name, min, max, step, dflt] = def, attrs = { 'aria-label': name };
   const range = el('input', { type: 'range', min, max, step, attrs }), num = el('input', { type: 'number', min, max, step, attrs });
   const scale = el('div', { className: track ? 'scale hue' : 'scale' }, el('b'), range);
-  const back = el('button', { className: 'back', title: 'Remettre à zéro', onclick: () => { change(dflt); done(); }, attrs: { 'aria-label': `Remettre à zéro : ${name}` } }, icon('reset'));
+  const back = el('button', { className: 'back', title: 'Remettre à zéro', onclick: () => { change(dflt); done(); }, attrs: { 'aria-label': tr`Remettre à zéro : ${I.t(name)}` } }, icon('reset'));
   // − et + : un pas à la fois, en continu si on reste appuyé.
   const nudge = d => {
     let wait, moved = false; const go = () => { moved = true; change(get() + d * step); }, stop = () => { clearTimeout(wait); wait = 0; if (moved) { moved = false; done(); } }, again = ms => { wait = setTimeout(() => { if (!b.isConnected) return stop(); go(); again(60); }, ms); };
-    const b = el('button', { textContent: d < 0 ? '−' : '+', tabIndex: -1, onpointerdown: ev => { if (ev.button || !ev.isPrimary) return; b.setPointerCapture(ev.pointerId); again(400); }, onpointerup: ev => { if (!wait) return; if (!moved) go(); stop(); }, onpointercancel: () => { clearTimeout(wait); wait = 0; if (moved) stop(); }, onclick: ev => { if (!ev.detail) { go(); stop(); } }, oncontextmenu: ev => ev.preventDefault(), attrs: { 'aria-label': `${d < 0 ? 'Baisser' : 'Monter'} : ${name}` } }); return b;
+    const b = el('button', { textContent: d < 0 ? '−' : '+', tabIndex: -1, onpointerdown: ev => { if (ev.button || !ev.isPrimary) return; b.setPointerCapture(ev.pointerId); again(400); }, onpointerup: ev => { if (!wait) return; if (!moved) go(); stop(); }, onpointercancel: () => { clearTimeout(wait); wait = 0; if (moved) stop(); }, onclick: ev => { if (!ev.detail) { go(); stop(); } }, oncontextmenu: ev => ev.preventDefault(), attrs: { 'aria-label': d < 0 ? tr`Baisser : ${I.t(name)}` : tr`Monter : ${I.t(name)}` } }); return b;
   };
   const box = el('div', { className: 'sl' }, el('span', { textContent: name, title: text ?? name }), back, el('div', { className: 'num' }, nudge(-1), num, nudge(1)), scale, ...(text ? [el('small', { className: 'help', textContent: text })] : []));
   const pc = x => (x - min) / (max - min) * 100 + '%', digits = String(step).split('.')[1]?.length ?? 0;
@@ -414,7 +417,7 @@ function slider(key, { get = () => cur.e[key], set = v => { cur.e[key] = v; }, t
     if (!grab.moved) { grab.moved = true; box.classList.add('drag'); const at = min + (grab.x0 - r.left) / r.width * (max - min); if (ev.pointerType === 'mouse' && Math.abs(at - grab.v) / (max - min) * r.width > 14) grab.v = at; } // à la souris, le repère vient sous le curseur
     grab.v += (ev.clientX - grab.x) / r.width * (max - min) / slow; // non borné : passé le bout, le repère attend que le curseur revienne dessus
     grab.x = ev.clientX; change(grab.v);
-    fine.hidden = slow === 1; fine.textContent = `Précis ×${slow}`; fine.style.left = M.clamp(ev.clientX, 50, innerWidth - 50) + 'px'; fine.style.top = Math.max(40, ev.clientY - 26) + 'px';
+    fine.hidden = slow === 1; fine.textContent = tr`Précis ×${slow}`; fine.style.left = M.clamp(ev.clientX, 50, innerWidth - 50) + 'px'; fine.style.top = Math.max(40, ev.clientY - 26) + 'px';
   };
   scale.addEventListener('touchmove', ev => { if (grab?.moved) ev.preventDefault(); }, { passive: false }); // une fois le réglage commencé, s'écarter ne doit plus faire défiler
   const end = ev => {
@@ -450,15 +453,15 @@ function receiveLook() {
   history.replaceState(null, '', location.pathname);
   let e = {}; try { e = T.cleanLook(JSON.parse(atob(code.replaceAll('-', '+').replaceAll('_', '/'))), LOOKS); } catch { /* lien abîmé */ }
   if (!Object.keys(e).length) return toast('Ce lien de style est incomplet ou abîmé.');
-  const mine = store.get('presets', {}); let n = 'Style reçu', i = 2; while (Object.hasOwn(mine, n)) n = `Style reçu ${i++}`;
-  if (store.set('presets', { ...mine, [n]: e })) toast(`« ${n} » est rangé dans l'onglet Styles.`);
+  const mine = store.get('presets', {}); let n = 'Style reçu', i = 2; while (Object.hasOwn(mine, n)) n = tr`Style reçu ${i++}`;
+  if (store.set('presets', { ...mine, [n]: e })) toast(tr`« ${n} » est rangé dans l'onglet Styles.`);
 }
 async function matchTo(source, name) { // source : image ou canvas
   toast('Recherche des réglages…'); await new Promise(r => setTimeout(r, 30));
   const c = el('canvas', { width: 56, height: 56 }), x = c.getContext('2d'); x.drawImage(source, 0, 0, 56, 56);
   const plain = original();
   const e = T.matchMood(v => engine.region({ ...plain, ...v }, 40, 40), T.mood(x.getImageData(0, 0, 56, 56)));
-  wear('Ambiance de ' + name, e); toast('Ambiance reproduite. Tous les curseurs restent modifiables.');
+  wear(tr`Ambiance de ${name}`, e); toast('Ambiance reproduite. Tous les curseurs restent modifiables.');
 }
 $('#moodFile').onchange = async ev => {
   const f = ev.target.files[0]; ev.target.value = ''; if (!f || !cur) return;
@@ -476,7 +479,7 @@ function auto(light, color) {
   if (color && !tinted && !light) return toast('Pas assez de zones grises pour juger. Utilise la « Pipette de blanc ».');
   if (tinted) { const w = M.wbFromPixel(tinted); Object.assign(next, { temp: w.temp, tint: Math.round(w.tint / 2) }); } // une dominante verte ou rose est rare, le vert vient souvent du sujet
   morphFrom(cur.e); Object.assign(cur.e, next); commit(); refresh();
-  if (color && tinted && !light) toast(Math.abs(next.temp) + Math.abs(next.tint) < 4 ? 'Les couleurs étaient déjà équilibrées.' : `Dominante ${Math.abs(next.temp) >= Math.abs(next.tint) ? (next.temp > 0 ? 'bleue' : 'jaune') : next.tint > 0 ? 'verte' : 'rose'} corrigée.`);
+  if (color && tinted && !light) toast(Math.abs(next.temp) + Math.abs(next.tint) < 4 ? 'Les couleurs étaient déjà équilibrées.' : tr`Dominante ${Math.abs(next.temp) >= Math.abs(next.tint) ? I.t(next.temp > 0 ? 'bleue' : 'jaune') : I.t(next.tint > 0 ? 'verte' : 'rose')} corrigée.`);
 }
 
 // ---------- Cadrage auto ----------
@@ -501,7 +504,7 @@ function level() {
   const c = cur.e.crop, a = T.horizon(probe({ ...original(), crop: { ...M.newCrop(), r: c.r, f: c.f } }, 400));
   if (a === null) return toast("Pas de ligne assez nette pour redresser seul. Utilise l'échelle « Redresser ».");
   cur.e.crop = c.auto ? M.autoCrop({ ...c, a }, ...frame()) : M.constrain({ ...c, a }, ...frame()); commit(); refresh();
-  toast(a ? `Redressé de ${String(Math.abs(a)).replace('.', ',')}°.` : "L'horizon est déjà droit.");
+  toast(a ? tr`Redressé de ${Math.abs(a).toLocaleString(I.lang)}°.` : "L'horizon est déjà droit.");
 }
 
 // ---------- IA : sujet, effacement, couleurs. Tout se calcule sur l'appareil, une seule à la fois ----------
@@ -510,9 +513,9 @@ const DOES = { subject: 'détourer', erase: 'effacer', color: 'coloriser' };
 async function think(job, image, extra) { // undefined : refusé, arrêté ou en échec
   if (thinking || busy) return; const mb = A.toLoad(job);
   if (A.tooHeavy(job) && !await ask('Cet appareil a déjà manqué de mémoire', "Cette IA peut refermer Virage. Ta photo et tes réglages sont gardés, tu les retrouveras.", 'Essayer quand même')) return;
-  if (mb && !await ask(`Télécharger l'IA pour ${DOES[job]} ?`, `${mb} Mo, une seule fois. Ensuite elle marche sans connexion, gratuitement et sans limite. Ta photo ne quitte pas ton appareil.`, 'Télécharger')) return;
+  if (mb && !await ask(tr`Télécharger l'IA pour ${I.t(DOES[job])} ?`, tr`${mb} Mo, une seule fois. Ensuite elle marche sans connexion, gratuitement et sans limite. Ta photo ne quitte pas ton appareil.`, 'Télécharger')) return;
   const bar = el('i'), text = el('span', { textContent: 'Préparation…' }), box = el('div', { id: 'work', attrs: { role: 'status' } }, text, bar, btn('Arrêter', A.stop)); $('#stage').append(box); thinking = true; $('#stage').classList.add('working');
-  try { return await A.run(job, image, extra, q => { bar.style.setProperty('--done', q ?? 1); bar.classList.toggle('busy', q === null); text.textContent = q === null ? "L'IA regarde ta photo…" : mb ? `Téléchargement, ${Math.round(q * 100)} %` : "Ouverture de l'IA…"; }); }
+  try { return await A.run(job, image, extra, q => { bar.style.setProperty('--done', q ?? 1); bar.classList.toggle('busy', q === null); text.textContent = q === null ? I.t("L'IA regarde ta photo…") : mb ? tr`Téléchargement, ${Math.round(q * 100)} %` : I.t("Ouverture de l'IA…"); }); }
   catch (err) { if (err.message !== 'arrêt') { console.warn(err); toast(/réseau|fetch|network/i.test(err.message) && navigator.onLine ? "Le téléchargement de l'IA s'est coupé. Relance, il reprendra." : navigator.onLine ? "L'IA n'a pas pu tourner sur cet appareil. Les outils à la main marchent toujours." : "Pas de connexion. L'IA se télécharge une première fois, puis marche partout."); } }
   finally { thinking = false; box.remove(); $('#stage').classList.remove('working'); }
 }
@@ -699,18 +702,18 @@ const PANELS = {
     return [h2(tabName('styles')), hint('Un style règle tout d\'un coup. Touche une tranche, dose-le, puis ajuste dans les autres onglets. Touche-la encore pour l\'enlever.'),
       el('div', { className: 'chips moods' }, ...Object.keys(MOODS).map(m => btn(m, () => { mood = m; refresh(); }, { attrs: { 'aria-pressed': m === mood } }))),
       el('div', { className: 'strip' }, ...[['Aucun', {}], ...Object.entries(MOODS[mood])].map(([n, e]) => el('div', {}, tile(n, e)))),
-      ...(dose ? [slider('', { def: ['Dosage : ' + dose.name, 0, 100, 1, 100], get: () => dose.t, done: () => { const d = dose; commit(); dose = d; },
+      ...(dose ? [slider('', { def: [tr`Dosage : ${I.t(dose.name)}`, 0, 100, 1, 100], get: () => dose.t, done: () => { const d = dose; commit(); dose = d; },
         set: t => { dose.t = t; cur.e = { ...cur.e, ...T.blend(dose.base, dose.target, t / 100) }; } })] : []),
       h2('Mes styles'),
       el('div', { className: 'strip' }, ...Object.entries(mine).map(([n, e]) => el('div', {}, tile(n, e),
-        btn('×', async () => { if (await ask('Supprimer ce style ?', `« ${n} » sera effacé de cet appareil.`, 'Supprimer', true)) { const { [n]: _, ...rest } = store.get('presets', {}); store.set('presets', rest); refresh(); } }, { className: 'del danger', attrs: { 'aria-label': 'Supprimer ' + n } })))),
+        btn('×', async () => { if (await ask('Supprimer ce style ?', tr`« ${n} » sera effacé de cet appareil.`, 'Supprimer', true)) { const { [n]: _, ...rest } = store.get('presets', {}); store.set('presets', rest); refresh(); } }, { className: 'del danger', attrs: { 'aria-label': tr`Supprimer ${n}` } })))),
       row(btn('Enregistrer ce style', () => {
         const n = prompt('Nom du style')?.trim(); if (!n) return;
         const now = store.get('presets', {});
-        if (Object.hasOwn(now, n) && !confirm(`Remplacer « ${n} » ?`)) return;
+        if (Object.hasOwn(now, n) && !confirm(tr`Remplacer « ${n} » ?`)) return;
         if (store.set('presets', { ...now, [n]: look(cur.e) })) refresh();
       }), btn('Partager par lien', shareLook), btn('Importer (Lightroom, .cube…)', () => $('#lookFile').click())), ...(cur.e.lut ? [slider('lutAmt'), row(btn('Retirer le filtre', () => resetKeys(['lut', 'lutAmt'])))] : []),
-      h2('Versions de cette photo'), hint('Garde plusieurs essais de la même photo et passe de l\'un à l\'autre.'), row(btn('Garder cette version', () => { const v = store.get('v:' + cur.key, []); if (store.set('v:' + cur.key, [...v, { n: 'Version ' + ((+v.at(-1)?.n.match(/\d+/) || 0) + 1), e: cur.e }])) refresh(); }), ...store.get('v:' + cur.key, []).flatMap((v, i, a) => [btn(v.n, () => { morphFrom(cur.e); cur.e = complete(v.e); commit(); H.load(cur.e.heals).then(() => refresh()); }, { attrs: { 'aria-pressed': JSON.stringify(complete(v.e)) === snap(cur) } }), el('button', { className: 'danger ghost', title: 'Supprimer ' + v.n, onclick: () => { store.set('v:' + cur.key, a.filter((_, j) => j !== i)); refresh(); }, attrs: { 'aria-label': 'Supprimer ' + v.n } }, icon('shut'))])),
+      h2('Versions de cette photo'), hint('Garde plusieurs essais de la même photo et passe de l\'un à l\'autre.'), row(btn('Garder cette version', () => { const v = store.get('v:' + cur.key, []); if (store.set('v:' + cur.key, [...v, { n: 'Version ' + ((+v.at(-1)?.n.match(/\d+/) || 0) + 1), e: cur.e }])) refresh(); }), ...store.get('v:' + cur.key, []).flatMap((v, i, a) => [btn(I.raw(v.n), () => { morphFrom(cur.e); cur.e = complete(v.e); commit(); H.load(cur.e.heals).then(() => refresh()); }, { attrs: { 'aria-pressed': JSON.stringify(complete(v.e)) === snap(cur) } }), el('button', { className: 'danger ghost', title: tr`Supprimer ${v.n}`, onclick: () => { store.set('v:' + cur.key, a.filter((_, j) => j !== i)); refresh(); }, attrs: { 'aria-label': tr`Supprimer ${v.n}` } }, icon('shut'))])),
       h2("Copier l'ambiance d'une image"),
       el('p', { className: 'hint help', textContent: 'Une affiche, un film, une autre photo\u00a0: les curseurs se règlent pour s\'en rapprocher.' }),
       row(btn('Choisir une image', () => $('#moodFile').click())),
@@ -719,7 +722,7 @@ const PANELS = {
         return el('button', { className: 'look', title: p.file.name, onclick: () => matchTo(p.thumb, p.file.name) }, c);
       }))] : []),
       h2('Copier vers d\'autres photos'), row(btn('Copier', copy), btn('Coller', paste, { disabled: !clipboard }),
-        btn(`Appliquer aux ${photos.length} photos`, () => {
+        btn(tr`Appliquer aux ${photos.length} photos`, () => {
           for (const p of others) setLook(look(cur.e), p);
           toast('Réglages appliqués partout, sauf cadrage et pinceau. Annulable photo par photo.');
         }, { disabled: !others.length }))];
@@ -728,7 +731,7 @@ const PANELS = {
     ...all('exp', 'con', 'hi', 'sh', 'wh', 'bl'), h2('Courbe', ['curve']), ...curveEditor()],
   color: () => [h2('Couleur', TABS.color[1]), ...whiteBalance(), ...all('vib', 'sat'), h2('Une couleur à la fois', band_('h', 's', 'l')), ...mixer(), ...grading(),
     h2('Palette de la photo'), hint('Les couleurs dominantes. Touche-en une pour copier son code.'), el('div', { className: 'colors' }, ...T.palette(probe(cur.e, 64), 6).map(c =>
-      btn('', () => navigator.clipboard.writeText(c).then(() => toast(`${c} copié.`), () => toast(c)), { title: 'Copier ' + c, attrs: { 'aria-label': 'Copier ' + c, style: `--c:${c}` } })))],
+      btn('', () => navigator.clipboard.writeText(c).then(() => toast(tr`${c} copié.`), () => toast(c)), { title: tr`Copier ${c}`, attrs: { 'aria-label': tr`Copier ${c}`, style: `--c:${c}` } })))],
   all: () => { // tous les réglages dans une colonne, sections repliables
     const fold = (name, keys, ...k) => el('details', { className: 'fold', open: folds[name] ?? false, ontoggle: ev => { folds[name] = ev.target.open; } }, el('summary', {}, name, el('i', { data: { keys: keys.join(' ') } })), el('div', { className: 'foldBody' }, ...k));
     return [h2('Réglages', TABS.all[1]), fold('Réglages de base', [...TABS.light[1].slice(0, 6), 'temp', 'tint', 'tex', 'cla', 'deh', 'vib', 'sat'], row(btn('Retouche auto', () => auto(true, true)), btn('Noir et blanc', mono, { attrs: { 'aria-pressed': cur.e.sat === -100 } })), ...whiteBalance(), ...all('exp', 'con', 'hi', 'sh', 'wh', 'bl'), h2('Présence'), ...all('tex', 'cla', 'deh', 'vib', 'sat')),
@@ -749,12 +752,12 @@ const PANELS = {
       tools(['type', 'Texte', () => addText()], ['image', 'Image', () => $('#layerFile').click()], ['shape', 'Forme', () => addLayer({ t: 'rect', s: .3, s2: .2, c: '#8f6bd8' })], ['folder', 'Dossier', newFolder], ['grad', 'Dégradé', () => { const plain = cur.key.startsWith('e:new-'), o = { t: 'rect', bg: true, x: 0, y: 0, a: 0, o: 100, s: 1, s2: 1, c: '#8ec5fc', c2: '#e0c3fc', ga: 60, ...(subject() ? { bh: true } : plain ? {} : { bm: 'soft-light' }) }; list.unshift(o); sel = 0; commit(); refresh(); if (!plain && !o.bh) toast('Dégradé posé en filtre coloré. « Mélange » change son effet.'); }, { title: 'Dégradé de fond' }]),
       ...(others.length ? [more('mine', 'Ajouter une photo ouverte', el('div', { className: 'strip short' }, ...others.slice(0, 24).map(p => { const k = el('canvas', { width: p.thumb.width, height: 120 }); k.getContext('2d').drawImage(p.thumb, 0, 0); return el('button', { className: 'look', title: p.file.name, onclick: () => photoLayer(p) }, k); })))] : []),
       ...(pics.length > 1 ? [more('mont', 'Montage', ...arranger((k, skin) => { place_(cur.e, k, ...M.cropSize(cur.e.crop, ...engine.size), skin); commit(); refresh(); }, pics.length, c.w * ow / c.h / oh))] : []),
-      ...(list.length ? [stack(L.rows(list).map(({ l: q, i, up }) => ({ on: i === sel, name: label(q), icon: q.bg ? 'grad' : { text: 'type', img: 'image', dir: 'folder' }[q.t] ?? 'shape', c: ['img', 'dir'].includes(q.t) ? '' : q.c2 ? strip(q) : q.c, off: q.off, lk: q.lk, i, depth: up.length, dir: q.t === 'dir', shut: q.cl, edit: i === naming })), { pick: i => { sel = i; naming = -1; refresh(); }, move: moveLayer, rename: i => { sel = i; nameIt(); }, name: (i, t) => { if (naming < 0) return; naming = -1; const q = list[i]; if (q && t !== label(q)) { if (t) q.nm = t.slice(0, 60); else delete q.nm; commit(); } whenUp(refresh); }, fold: i => { const q = list[i]; if (q.cl) delete q.cl; else { q.cl = true; if (sel !== i && L.block(list, i).includes(list[sel])) sel = i; } commit(); refresh(); }, eye: i => { list[i].off = !list[i].off; commit(); refresh(); }, lock: i => { const q = list[i]; q.lk ? delete q.lk : q.lk = true; commit(); refresh(); }, drop: i => { sel = i; dropLayer(); } })] : []),
+      ...(list.length ? [stack(L.rows(list).map(({ l: q, i, up }) => ({ on: i === sel, name: I.raw(label(q)), icon: q.bg ? 'grad' : { text: 'type', img: 'image', dir: 'folder' }[q.t] ?? 'shape', c: ['img', 'dir'].includes(q.t) ? '' : q.c2 ? strip(q) : q.c, off: q.off, lk: q.lk, i, depth: up.length, dir: q.t === 'dir', shut: q.cl, edit: i === naming })), { pick: i => { sel = i; naming = -1; refresh(); }, move: moveLayer, rename: i => { sel = i; nameIt(); }, name: (i, t) => { if (naming < 0) return; naming = -1; const q = list[i]; if (q && t !== label(q)) { if (t) q.nm = t.slice(0, 60); else delete q.nm; commit(); } whenUp(refresh); }, fold: i => { const q = list[i]; if (q.cl) delete q.cl; else { q.cl = true; if (sel !== i && L.block(list, i).includes(list[sel])) sel = i; } commit(); refresh(); }, eye: i => { list[i].off = !list[i].off; commit(); refresh(); }, lock: i => { const q = list[i]; q.lk ? delete q.lk : q.lk = true; commit(); refresh(); }, drop: i => { sel = i; dropLayer(); } })] : []),
       ...(l?.t === 'dir' ? [tools(['pen', 'Renommer', nameIt], ['copy', 'Dupliquer', () => double()], ['merge', 'Fusionner', () => fuse(L.low(list, sel), sel), { title: 'Faire une seule image de tout le dossier' }], ['up', 'Défaire', openFolder, { title: 'Enlever le dossier, garder son contenu' }]), sl('o', 'Opacité', 0, 100, 1, 100), inFolder()] : []),
       ...(l && l.t !== 'dir' && !home ? [tools(['brush', 'Colorier', () => { brush.mode = 'color'; brush.shape = 'brush'; brush.erase = false; openLayer(sel, 'brush'); }, { title: 'Peindre sur ce calque seulement' }], ['fx', 'Effets', () => openLayer(sel, 'fx'), { title: 'Lumière, couleurs, styles et effets sur ce calque seulement' }], ...(l.src ? [['trash', 'Enlever les retouches', plainLayer, { danger: true, title: 'Enlever la peinture et les effets de ce calque' }]] : []))] : []),
       ...(l && l.t !== 'dir' ? [tools(['copy', 'Dupliquer', () => double()], ['behind', 'Derrière', async () => { const q = l; if (q.bh || await needSubject()) { q.bh ? delete q.bh : q.bh = true; commit(); refresh(); } }, { ...on('bh'), title: 'Glisser derrière le sujet' }], ...(l.bg ? [] : [['rotR', 'Tourner', () => put({ a: ((l.a + 90 + 540) % 360) - 180 }), { title: "Tourner d'un quart de tour" }]]), ...(img ? [['flipH', 'Miroir', flip('mx'), on('mx')], ['flipV', 'Renverser', flip('my'), on('my')]] : [])),
         ...(text ? [el('textarea', { id: 'words', rows: 2, value: l.text, oninput: ev => { l.text = ev.target.value.slice(0, 2000); paint(); }, onchange: () => { commit(); refresh(); }, attrs: { 'aria-label': 'Texte' } }),
-          el('div', { className: 'chips' }, ...Object.entries(L.FONTS).map(([n, f]) => btn(n, () => put({ f: n }), { attrs: { 'aria-pressed': l.f === n, style: `font-family:${f.replaceAll('"', "'")}` } })), ...[...L.fonts].map(([id, n]) => btn(n, () => put({ f: 'p:' + id }), { title: n, attrs: { 'aria-pressed': l.f === 'p:' + id, style: `font-family:'vf-${id}'` } }))),
+          el('div', { className: 'chips' }, ...Object.entries(L.FONTS).map(([n, f]) => btn(n, () => put({ f: n }), { attrs: { 'aria-pressed': l.f === n, style: `font-family:${f.replaceAll('"', "'")}` } })), ...[...L.fonts].map(([id, n]) => btn(I.raw(n), () => put({ f: 'p:' + id }), { title: I.raw(n), attrs: { 'aria-pressed': l.f === 'p:' + id, style: `font-family:'vf-${id}'` } }))),
           row(btn('Ajouter une police', () => $('#fontFile').click(), { title: 'Fichier .ttf, .otf ou .woff' }), ...(L.fonts.has(l.f?.slice(2)) ? [btn('Retirer cette police', () => dropFont(l.f.slice(2)), { className: 'danger' })] : [])),
           tools(['bold', 'Gras', flip('b'), on('b')], ['ital', 'Italique', flip('it'), on('it')], ...[['alL', 'Gauche', 'left'], ['alC', 'Centre', 'center'], ['alR', 'Droite', 'right']].map(([i, t, k]) => [i, t, () => put({ al: k }), { on: (l.al ?? 'center') === k }])), sl('s', 'Taille', 1, 60, .5, 8, 100)]
           : img ? [sl('s', 'Taille', 1, 200, 1, 50, 100)] : l.bg ? [] : [el('div', { className: 'chips' }, ...Object.entries(L.SHAPES).map(([k, t]) => btn(t, () => put({ t: k, ...(k === 'line' ? { s2: .012 } : l.t === 'line' ? { s2: .2 } : {}) }), { attrs: { 'aria-pressed': l.t === k } }))), sl('s', 'Largeur', 1, 200, 1, 30, 100), sl('s2', l.t === 'line' ? 'Épaisseur' : 'Hauteur', .2, 200, .2, 20, 100), ...(l.t === 'rect' ? [sl('rd', 'Coins ronds', 0, 100, 1, 0)] : [])]),
@@ -774,7 +777,7 @@ const PANELS = {
   brush: () => {
     const mode = (m, t) => btn(t, () => { brush.mode = m; picking = false; refresh(); }, { attrs: { 'aria-pressed': brush.mode === m } });
     const own = (k, name, min = 0, max = 100) => slider('', { def: [name, min, max, 1, { size: 90, soft: 70, force: 100, tol: 25 }[k]], get: () => brush[k], set: v => { brush[k] = v; }, done: () => {}, redraw: () => {} });
-    const ink = c => btn('', () => { brush.color = c; refresh(); }, { title: c, attrs: { 'aria-label': 'Couleur ' + c, 'aria-pressed': c === brush.color, style: `--c:${c}` } });
+    const ink = c => btn('', () => { brush.color = c; refresh(); }, { title: c, attrs: { 'aria-label': tr`Couleur ${c}`, 'aria-pressed': c === brush.color, style: `--c:${c}` } });
     const about = { adjust: 'Peins une zone, puis règle-la plus bas. Ajoute une zone pour des réglages différents ailleurs.', color: cur.e.spread ? 'Une petite touche par matière suffit : la couleur s\'arrête aux contours.' : 'Choisis une couleur et peins. Chaque trait garde la sienne.' }[brush.mode];
     const zones = cur.e.zones;
     const modes = seg(mode('adjust', 'Régler'), mode('color', 'Colorer'), mode('heal', 'Effacer'));
@@ -783,7 +786,7 @@ const PANELS = {
       seg(...[['ai', "Avec l'IA"], ['near', 'Recopier autour']].map(([k, t]) => btn(t, () => { brush.way = k; refresh(); }, { attrs: { 'aria-pressed': brush.way === k } }))), hint(brush.way === 'ai' ? "L'IA invente ce qu'il y avait derrière. Le mieux pour un passant, un fil, un objet." : "Reprend la matière voisine. Le mieux pour un ciel, du sable, un mur, de l'herbe."),
       own('size', 'Taille', 6, 300), tools(['turn', 'Autre résultat', rubAgain, { off: stop }], ['magic', 'Autre méthode', rubOther, { off: stop }], ['undo', 'Remettre le dernier', () => { cur.e.heals = cur.e.heals.slice(0, -1); commit(); refresh(); }, { off: stop }], ['trash', 'Tout remettre', () => resetKeys(['heals']), { off: stop || cur.e.heals.length < 2, danger: true }])];
     return [h2(tabName('brush'), TABS.brush[1]), modes,
-      ...(fill ? [] : [el('div', { className: 'chips' }, ...zones.map((_, i) => btn('Zone ' + (i + 1), () => { brush.zone = i; refresh(); flashZone(i); }, { attrs: { 'aria-pressed': i === brush.zone } })),
+      ...(fill ? [] : [el('div', { className: 'chips' }, ...zones.map((_, i) => btn(tr`Zone ${i + 1}`, () => { brush.zone = i; refresh(); flashZone(i); }, { attrs: { 'aria-pressed': i === brush.zone } })),
         btn('+', () => { zones.push(newZone()); brush.zone = zones.length - 1; brush.erase = false; commit(); refresh(); }, { disabled: zones.length >= 6, title: zones.length >= 6 ? 'Six zones au maximum' : 'Ajouter une zone', attrs: { 'aria-label': 'Ajouter une zone' } }))]),
       tools(shapes('brush', 'brush', 'Pinceau'), ...(fill ? [] : [shapes('person', 'person', 'Sujet', 'Toucher une personne ou un objet')]), fill ? shapes('fill', 'bucket', 'Seau', 'Remplir ce qui a la même couleur') : shapes('fill', 'wand', 'Baguette', 'Baguette magique : prendre ce qui a la même couleur'), shapes('line', 'grad', 'Dégradé'), shapes('disc', 'circle', 'Cercle'), ['erase', 'Gomme', () => { brush.erase = !brush.erase; if (!['brush', 'fill'].includes(brush.shape)) brush.shape = 'brush'; refresh(); }, { on: brush.erase }]),
       hint({ line: "Glisse sur la photo : l'effet est plein au départ et s'efface à l'arrivée. Pratique pour un ciel. ", disc: 'Glisse depuis le centre du sujet : le cercle grandit avec ton geste. ', brush: about, fill: fill ? 'Touche une zone : tout ce qui a la même couleur se remplit.' : 'Touche une couleur : tout ce qui lui ressemble est sélectionné.', person: "Touche une personne, un animal ou un objet : l'IA le sélectionne." }[brush.shape]),
@@ -791,7 +794,7 @@ const PANELS = {
         tools(['palette', 'Coloriser tout', () => colorize(), { title: "L'IA colorise toute la photo" }], ...(cur.sub || cur.e.strokes.some(q => q.ai) ? [] : [['bucket', 'Étendre', () => { cur.e.spread = !cur.e.spread; commit(); refresh(); }, { on: cur.e.spread, title: 'Étendre chaque touche à sa forme' }]]))] : []),
       ...(brush.shape === 'fill' ? [own('tol', 'Tolérance'), row(btn('Seulement ce qui se touche', () => { brush.near = !brush.near; refresh(); }, { attrs: { 'aria-pressed': brush.near } }))] : []),
       ...(brush.shape === 'brush' ? [own('size', 'Taille', 6, 300)] : []), ...(['brush', 'disc'].includes(brush.shape) ? [own('soft', 'Douceur du bord')] : []), own('force', 'Force du trait', 5),
-      ...(fill ? [h2('Couleurs peintes', PAINT), ...all(...PAINT)] : [h2('Réglages de la zone ' + (brush.zone + 1), ['zone']), tools(['eye', 'Voir la zone', () => { brush.show = !brush.show; refresh(); }, { on: brush.show, title: 'Voir la zone en rouge' }], ['invert', 'Inverser', () => { zone().inv = zone().inv ? 0 : 1; commit(); refresh(); }, { on: !!zone().inv }], ['whole', 'Toute la photo', () => { cur.e.strokes.push({ r: .5, h: .98, o: 1, z: brush.zone, g: 'disc', p: [.5, .5, 1, 4, .5, 1] }); commit(); refresh(); }], ['drop', 'Une couleur', () => { if (zone().col) { zone().col = 0; commit(); } else picking = picking ? false : 'zone'; refresh(); }, { on: picking === 'zone' || !!zone().col, title: 'Limiter la zone à une seule couleur' }], ['trash', 'Supprimer', () => { cutZone(brush.zone); commit(); refresh(); }, { danger: true, title: 'Supprimer la zone' }]),
+      ...(fill ? [h2('Couleurs peintes', PAINT), ...all(...PAINT)] : [h2('Réglages de la zone', ['zone']), tools(['eye', 'Voir la zone', () => { brush.show = !brush.show; refresh(); }, { on: brush.show, title: 'Voir la zone en rouge' }], ['invert', 'Inverser', () => { zone().inv = zone().inv ? 0 : 1; commit(); refresh(); }, { on: !!zone().inv }], ['whole', 'Toute la photo', () => { cur.e.strokes.push({ r: .5, h: .98, o: 1, z: brush.zone, g: 'disc', p: [.5, .5, 1, 4, .5, 1] }); commit(); refresh(); }], ['drop', 'Une couleur', () => { if (zone().col) { zone().col = 0; commit(); } else picking = picking ? false : 'zone'; refresh(); }, { on: picking === 'zone' || !!zone().col, title: 'Limiter la zone à une seule couleur' }], ['trash', 'Supprimer', () => { cutZone(brush.zone); commit(); refresh(); }, { danger: true, title: 'Supprimer la zone' }]),
         ...['flo', 'fad'].concat(Object.keys(ZONE).filter(k => !['flo', 'fad'].includes(k))).map(k => slider('', { def: ZONE[k], text: ZHELP[k], get: () => zone()[k], set: v => { zone()[k] = v; } }))]),
       tools(['trash', 'Tout effacer', () => resetKeys(['strokes', 'zones']), { off: !cur.e.strokes.length, danger: true, title: 'Effacer toute la peinture et les zones' }])];
   },
@@ -808,7 +811,7 @@ const PANELS = {
     const [ow, oh] = frame(), size = M.cropSize(c(), ...engine.size);
     const sizeField = (name, i) => { const n = el('input', { type: 'number', className: 'live', min: 1, max: Math.round([ow, oh][i]), value: Math.round(size[i]), onchange: ev => { const v = +ev.target.value; if (!(v > 0)) return refresh(); const k = c(), z = Math.min(1, v / [ow, oh][i]), o = i ? { h: z } : { w: z }; if (k.ratio) { const q = k.ratio * oh / ow; i ? o.w = z * q : o.h = z / q; } put(M.constrain({ ...k, ...o, auto: false }, ow, oh)); }, onkeydown: ev => { if (ev.key === 'Enter') n.blur(); } }); return el('label', {}, name, n); };
     const ratios = [['Libre', 0], ['Original', ow / oh], ['1:1', 1], ['4:5', 4 / 5], ['5:4', 5 / 4], ['3:2', 3 / 2], ['2:3', 2 / 3], ['16:9', 16 / 9], ['9:16', 9 / 16]];
-    const picks = (ideas ?? []).map((k, i) => el('button', { className: 'look', onclick: () => put(k), attrs: { 'aria-label': `Cadrage proposé ${i + 1}`, 'aria-pressed': JSON.stringify(k) === JSON.stringify(c()) } }, pic(probe({ ...cur.e, crop: k }, 200))));
+    const picks = (ideas ?? []).map((k, i) => el('button', { className: 'look', onclick: () => put(k), attrs: { 'aria-label': tr`Cadrage proposé ${i + 1}`, 'aria-pressed': JSON.stringify(k) === JSON.stringify(c()) } }, pic(probe({ ...cur.e, crop: k }, 200))));
     return [h2(tabName('crop'), TABS.crop[1]), hint('« Cadrage auto » redresse la photo et propose trois cadrages. Rien n\'est perdu : tu peux toujours revenir au cadre entier.'), tools(['crop', 'Cadrage auto', autoFrame], ['level', 'Horizon', level, { title: "Redresser l'horizon" }], ['build', 'Immeubles', upright, { title: 'Redresser les immeubles' }], ...(subject() ? [['person', 'Sur le sujet', frameSubject]] : [])), ...(picks.length ? [el('div', { className: 'strip short' }, ...picks)] : []), angle, h2('Format'), el('div', { className: 'chips' }, ...ratios.map(([n, r]) => btn(n, () => put(r ? M.autoCrop({ ...c(), ratio: r }, ...frame()) : { ...c(), ratio: 0 }),
       { attrs: { 'aria-pressed': Math.abs(c().ratio - r) < 1e-6 } }))),
       el('div', { className: 'nums' }, sizeField('Largeur (px)', 0), sizeField('Hauteur (px)', 1)), hint('Tape une taille exacte, ou tire les coins : les dimensions s\'affichent en direct. Maj : dix fois plus précis. Flèches : un pixel à la fois.'),
@@ -827,13 +830,13 @@ const whiteBalance = () => [row(btn('Couleurs auto', () => auto(false, true)), b
 function mixer() {
   const hue = i => `oklch(.7 .15 ${[29, 55, 105, 142, 195, 264, 300, 335][i & 7]})`;
   return [hint('Choisis une couleur de la photo. Les autres ne bougent pas.'), el('div', { className: 'row bands', attrs: { role: 'radiogroup', 'aria-label': 'Couleur à régler' } }, ...BANDS.map((n, i) =>
-    btn('', () => { band = i; refresh(); }, { title: n, data: { keys: `h${i} s${i} l${i}` }, attrs: { role: 'radio', 'aria-label': n, 'aria-checked': i === band, style: `--c:${SWATCH[i]}` } }))), el('p', { className: 'hint', textContent: BANDS[band] + 's de la photo' }),
+    btn('', () => { band = i; refresh(); }, { title: n, data: { keys: `h${i} s${i} l${i}` }, attrs: { role: 'radio', 'aria-label': n, 'aria-checked': i === band, style: `--c:${SWATCH[i]}` } }))), el('p', { className: 'hint', textContent: tr`Dans la photo : ${I.t(BANDS[band]).toLowerCase()}` }),
     slider('h' + band, track(`linear-gradient(90deg,${hue(band + 7)},${hue(band)},${hue(band + 1)})`)), slider('s' + band), slider('l' + band)];
 }
 let toneZone = 'gs'; // tons réglés par le grand cercle
 function grading() {
   const z = toneZone, H = z + 'H', S = z + 'S', name = { gs: 'Ombres', gm: 'Moyens', gh: 'Lumières', ga: 'Tout' };
-  const pad = disc({ name: 'Teinte des ' + name[z].toLowerCase(), ring: `conic-gradient(from 90deg,${Array.from({ length: 13 }, (_, i) => `oklch(.7 .14 ${360 - i * 30})`)})`, get: () => [cur.e[H] ?? 0, (cur.e[S] ?? 0) / 100], set: (h, q) => { cur.e[H] = Math.round(h) % 360; cur.e[S] = Math.round(q * 100); hs.forEach(n => n.sync()); paint(); }, done: commit });
+  const pad = disc({ name: tr`Teinte : ${I.t(name[z]).toLowerCase()}`, ring: `conic-gradient(from 90deg,${Array.from({ length: 13 }, (_, i) => `oklch(.7 .14 ${360 - i * 30})`)})`, get: () => [cur.e[H] ?? 0, (cur.e[S] ?? 0) / 100], set: (h, q) => { cur.e[H] = Math.round(h) % 360; cur.e[S] = Math.round(q * 100); hs.forEach(n => n.sync()); paint(); }, done: commit });
   const redraw = () => { pad.sync(); paint(); }, hs = [slider(H, { track: HUES, redraw }), slider(S, { redraw })]; pad.classList.add('grade');
   return [h2('Teinter par tons', GRADE), hint('Choisis les tons, puis tire le point vers une couleur. Au centre : aucune teinte.'),
     seg(...Object.entries(name).map(([k, t]) => btn(t, () => { toneZone = k; refresh(); }, { className: cur.e[k + 'S'] || cur.e[k + 'L'] ? 'on' : '', attrs: { 'aria-pressed': k === z } }))), pad, ...hs, slider(z + 'L'), slider('mix'), slider('bal')];
@@ -846,7 +849,7 @@ function addLayer(o) { // dans le dossier choisi, ou à côté du calque choisi 
 }
 function double(by = .04) { const b = L.copy(cur.e.layers, sel); for (const q of b) if (!q.bg) { q.x += by; q.y += by; } cur.e.layers.splice(sel + 1, 0, ...b); sel += b.length; commit(); refresh(); }
 function newFolder() { // autour du calque choisi, dans le dossier choisi, ou vide
-  const list = cur.e.layers, on = list[sel], n = list.filter(q => q.t === 'dir').length + 1, d = { t: 'dir', id: disk.newId(), nm: 'Dossier ' + n, x: 0, y: 0, a: 0, o: 100, s: 1 };
+  const list = cur.e.layers, on = list[sel], n = list.filter(q => q.t === 'dir').length + 1, d = { t: 'dir', id: disk.newId(), nm: tr`Dossier ${n}`, x: 0, y: 0, a: 0, o: 100, s: 1 };
   if (on?.t === 'dir') { d.g = on.id; delete on.cl; list.splice(sel, 0, d); } else if (on) { if (on.g) d.g = on.g; on.g = d.id; list.splice(++sel, 0, d); } else sel = list.push(d) - 1; commit(); nameIt();
 }
 let naming = -1; // calque dont on tape le nom
@@ -861,7 +864,7 @@ async function fuse(from, to) { // les calques from à to de la liste deviennent
     const t = el('canvas', { width: 512, height: 512 }), y = t.getContext('2d', { willReadFrequently: true }); y.drawImage(c, 0, 0, 512, 512); const d = y.getImageData(0, 0, 512, 512).data, b = K.bounds(Uint8Array.from({ length: 512 * 512 }, (_, i) => (d[i * 4 + 3] ? 255 : 0)), 512, 512); if (!b) return toast('Rien de visible à fusionner.');
     const x0 = Math.max(0, Math.floor((b[0] - .004) * W)), y0 = Math.max(0, Math.floor((b[1] - .004) * H)), w = Math.min(W, Math.ceil((b[2] + .004) * W)) - x0, h = Math.min(H, Math.ceil((b[3] + .004) * H)) - y0, o = el('canvas', { width: w, height: h }); o.getContext('2d').drawImage(c, -x0, -y0); c.width = 0;
     const file = new File([await new Promise(ok => o.toBlob(ok, 'image/png'))], 'fusion.png', { type: 'image/png' }), { layer, kept } = await L.addImage(file, await createImageBitmap(o)); if (p !== cur || p.e.layers !== list) return; if (!kept) lost();
-    p.e.layers = [...list.slice(0, from), { ...layer, x: (x0 + w / 2) / W - .5, y: (y0 + h / 2) / H - .5, a: 0, o: 100, s: Math.max(w, 1) / k / big, nm: head.t === 'dir' ? layerName(head) : 'Fusion', ...(head.g ? { g: head.g } : {}), ...(back ? { bh: true } : {}), ...(bm ? { bm } : {}) }, ...list.slice(to + 1)]; sel = from; commit(); toast('Calques fusionnés. « Annuler » les sépare.');
+    p.e.layers = [...list.slice(0, from), { ...layer, x: (x0 + w / 2) / W - .5, y: (y0 + h / 2) / H - .5, a: 0, o: 100, s: Math.max(w, 1) / k / big, nm: head.t === 'dir' ? layerName(head) : I.t('Fusion'), ...(head.g ? { g: head.g } : {}), ...(back ? { bh: true } : {}), ...(bm ? { bm } : {}) }, ...list.slice(to + 1)]; sel = from; commit(); toast('Calques fusionnés. « Annuler » les sépare.');
   } catch (err) { console.warn(err); toast("La fusion a échoué. Tes calques n'ont pas bougé."); } finally { busy = false; $('#stage').classList.remove('working'); refresh(); }
 }
 // Dégradé : une barre (toucher pour ajouter une couleur, glisser pour la déplacer) et une molette pour l'angle.
@@ -872,7 +875,7 @@ function gradient(id, l, pip) {
   const list = L.stops(l).map(q => [...q]), on = list[stopOn = M.clamp(stopOn, 0, list.length - 1)], save = () => { setStops(l, list); stopOn = l.gs.indexOf(on); commit(); refresh(); }, live = () => { setStops(l, list); paint(); draw(); };
   const add = p => { if (list.length > 11) return toast('Douze couleurs au maximum.'); const s = L.stops(l), i = s.findIndex(q => q[0] >= p), [a, b] = [s[Math.max(0, i - 1)] ?? s.at(-1), i < 0 ? s.at(-1) : s[i]], t = b[0] > a[0] ? (p - a[0]) / (b[0] - a[0]) : 0, mix = [1, 3, 5].map(k => Math.round(parseInt(a[1].substr(k, 2), 16) * (1 - t) + parseInt(b[1].substr(k, 2), 16) * t).toString(16).padStart(2, '0')).join(''), q = [p, '#' + mix]; list.push(q); setStops(l, list); stopOn = l.gs.indexOf(q); commit(); refresh(); };
   const bar = el('div', { className: 'gbar', title: 'Toucher la barre ajoute une couleur' }), at = ev => { const r = bar.getBoundingClientRect(); return M.clamp(Math.round((ev.clientX - r.left) / r.width * 100), 0, 100); };
-  const dots = list.map((q, i) => { let hold = false; const b = btn('', () => {}, { attrs: { 'aria-pressed': q === on, 'aria-label': `Couleur ${i + 1}, à ${q[0]} %. Flèches pour déplacer` } });
+  const dots = list.map((q, i) => { let hold = false; const b = btn('', () => {}, { attrs: { 'aria-pressed': q === on, 'aria-label': tr`Couleur ${i + 1}, à ${q[0]} %. Flèches pour déplacer` } });
     b.onpointerdown = ev => { ev.stopPropagation(); ev.preventDefault(); b.setPointerCapture(ev.pointerId); hold = true; }; b.onpointermove = ev => { if (hold && Math.abs(at(ev) - q[0]) > (q.go ? 0 : 1)) { q.go = true; q[0] = at(ev); live(); } }; b.onpointerup = b.onpointercancel = () => { if (!hold) return; hold = false; setStops(l, list); stopOn = l.gs.indexOf(q); if (q.go) commit(); refresh(); };
     b.onkeydown = ev => { const d = { ArrowLeft: -1, ArrowRight: 1 }[ev.key]; if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); stopOn = i; refresh(); } else if (d) { ev.preventDefault(); ev.stopPropagation(); q[0] = M.clamp(q[0] + d, 0, 100); live(); commit(); } }; return b; });
   bar.onpointerdown = ev => { if (ev.target === bar && !ev.button) add(at(ev)); }; bar.append(...dots);
@@ -895,9 +898,9 @@ function stack(items, on) {
   const span = k => { let n = 1; while (items[k + n]?.depth > (items[k].depth ?? 0)) n++; return n; }, shift = (i, { k, n, to }) => (i >= k && i < k + n ? 0 : i >= k + n && i < to ? -n : i < k && i >= to ? n : 0);
   const mark = dy => { const rows = [...box.children], pitch = rows.length > 1 ? rows[1].offsetTop - rows[0].offsetTop : 0; rows.forEach((n, i) => { const own = grab && i >= grab.k && i < grab.k + grab.n; n.classList.toggle('drag', !!own); n.classList.toggle('into', i === grab?.into); n.style.transform = !grab ? '' : `translateY(${own ? dy : shift(i, grab) * pitch}px)`; }); };
   box.append(...items.map((q, k) => {
-    const hold = el('button', { className: 'hold ghost', title: 'Tirer pour changer l\'ordre', attrs: { 'aria-label': `Déplacer ${q.name}. Flèches haut et bas` } }, icon('grip')), line = el('div', { className: (q.on ? 'pick' : '') + (q.off ? ' off' : ''), attrs: { role: 'listitem', style: `--d:${q.depth ?? 0}` } }, hold, ...(q.dir ? [el('button', { className: 'ghost fold', onclick: () => on.fold(q.i), attrs: { 'aria-expanded': !q.shut, 'aria-label': `${q.shut ? 'Ouvrir' : 'Fermer'} ${q.name}` } }, icon('down'))] : []),
+    const hold = el('button', { className: 'hold ghost', title: 'Tirer pour changer l\'ordre', attrs: { 'aria-label': tr`Déplacer ${I.t(q.name)}. Flèches haut et bas` } }, icon('grip')), line = el('div', { className: (q.on ? 'pick' : '') + (q.off ? ' off' : ''), attrs: { role: 'listitem', style: `--d:${q.depth ?? 0}` } }, hold, ...(q.dir ? [el('button', { className: 'ghost fold', onclick: () => on.fold(q.i), attrs: { 'aria-expanded': !q.shut, 'aria-label': q.shut ? tr`Ouvrir ${I.t(q.name)}` : tr`Fermer ${I.t(q.name)}` } }, icon('down'))] : []),
       q.edit ? el('input', { value: q.name, maxLength: 60, onkeydown: ev => { ev.stopPropagation(); if (ev.key === 'Escape') ev.target.value = q.name; if (ev.key === 'Enter' || ev.key === 'Escape') ev.target.blur(); }, onblur: ev => on.name(q.i, ev.target.value.trim()), attrs: { 'aria-label': 'Nom' } }) : el('button', { className: 'name', onclick: ev => (ev.detail === 2 && on.rename ? on.rename(q.i) : on.pick(q.i)), attrs: { 'aria-pressed': q.on } }, icon(q.icon), ...(q.c ? [el('i', { className: 'chip', attrs: { style: `background:${q.c}` } })] : []), el('span', { textContent: q.name })),
-      ...(on.lock ? [el('button', { className: 'ghost' + (q.lk ? '' : ' open'), title: q.lk ? 'Déverrouiller' : 'Verrouiller', onclick: () => on.lock(q.i), attrs: { 'aria-label': `Verrouiller ${q.name}`, 'aria-pressed': !!q.lk } }, icon(q.lk ? 'lock' : 'unlock'))] : []), el('button', { className: 'ghost', title: q.off ? 'Montrer' : 'Cacher', onclick: () => on.eye(q.i), attrs: { 'aria-label': `${q.off ? 'Montrer' : 'Cacher'} ${q.name}`, 'aria-pressed': !q.off } }, icon('eye')), ...(on.drop ? [el('button', { className: 'ghost danger', title: 'Supprimer', onclick: () => on.drop(q.i), attrs: { 'aria-label': 'Supprimer ' + q.name } }, icon('trash'))] : []));
+      ...(on.lock ? [el('button', { className: 'ghost' + (q.lk ? '' : ' open'), title: q.lk ? 'Déverrouiller' : 'Verrouiller', onclick: () => on.lock(q.i), attrs: { 'aria-label': tr`Verrouiller ${I.t(q.name)}`, 'aria-pressed': !!q.lk } }, icon(q.lk ? 'lock' : 'unlock'))] : []), el('button', { className: 'ghost', title: q.off ? 'Montrer' : 'Cacher', onclick: () => on.eye(q.i), attrs: { 'aria-label': q.off ? tr`Montrer ${I.t(q.name)}` : tr`Cacher ${I.t(q.name)}`, 'aria-pressed': !q.off } }, icon('eye')), ...(on.drop ? [el('button', { className: 'ghost danger', title: 'Supprimer', onclick: () => on.drop(q.i), attrs: { 'aria-label': tr`Supprimer ${I.t(q.name)}` } }, icon('trash'))] : []));
     hold.onkeydown = ev => { const d = { ArrowUp: -1, ArrowDown: 1 }[ev.key]; if (!d) return; ev.preventDefault(); ev.stopPropagation(); on.move(k, k + d); $('.stack').children[M.clamp(k + d, 0, items.length - 1)]?.querySelector('.hold').focus(); };
     hold.onpointerdown = ev => { if (ev.button) return; ev.preventDefault(); hold.setPointerCapture(ev.pointerId); grab = { k, n: span(k), x: ev.clientX, y: ev.clientY, to: k }; box.classList.add('moving'); mark(0); };
     hold.onpointermove = ev => {
@@ -944,7 +947,7 @@ let cell = '';
 function planner(n, ar, go) {
   const W = 230, Y = Math.min(300, W / ar), w = Y * ar, save = t => { store.set('layout', t); go(); }, tree = L.fit(myTree(), n, ar), all = L.leaves(tree), box = el('div', { className: 'planner', attrs: { style: `width:${w}px;height:${Y}px` } }); if (!all.some(q => q[4] === cell)) cell = all[0][4];
   const cut = v => save(L.edit(tree, cell, () => ({ v, r: .5, a: null, b: null })));
-  box.append(...all.map(([x, y, a, b, p], i) => btn(String(i + 1), () => { cell = p; box.querySelectorAll('button').forEach((q, j) => q.setAttribute('aria-pressed', j === i)); }, { className: 'cell', attrs: { 'aria-label': `Case ${i + 1}`, 'aria-pressed': p === cell, style: `left:${x * 100}%;top:${y * 100}%;width:${a * 100}%;height:${b * 100}%` } })));
+  box.append(...all.map(([x, y, a, b, p], i) => btn(String(i + 1), () => { cell = p; box.querySelectorAll('button').forEach((q, j) => q.setAttribute('aria-pressed', j === i)); }, { className: 'cell', attrs: { 'aria-label': tr`Case ${i + 1}`, 'aria-pressed': p === cell, style: `left:${x * 100}%;top:${y * 100}%;width:${a * 100}%;height:${b * 100}%` } })));
   const bars = (t, x, y, a, b, p) => { if (!t) return; const line = el('i', { className: t.v ? 'v' : 'h', tabIndex: 0, attrs: { role: 'separator', 'aria-label': 'Séparation, flèches pour la déplacer', 'aria-valuenow': Math.round(t.r * 100), style: t.v ? `left:${(x + a * t.r) * 100}%;top:${y * 100}%;height:${b * 100}%` : `top:${(y + b * t.r) * 100}%;left:${x * 100}%;width:${a * 100}%` } });
     let r = t.r; const put = v => L.edit(tree, p, q => ({ ...q, r: M.clamp(v, .1, .9) })); line.onpointerdown = ev => { ev.preventDefault(); line.setPointerCapture(ev.pointerId); line.grab = true; }; line.onpointermove = ev => { if (!line.grab) return; const q = box.getBoundingClientRect(); r = M.clamp(t.v ? ((ev.clientX - q.left) / q.width - x) / a : ((ev.clientY - q.top) / q.height - y) / b, .1, .9); for (const k of [1 / 2, 1 / 3, 2 / 3]) if (Math.abs(r - k) < .02) r = k; line.style[t.v ? 'left' : 'top'] = (t.v ? x + a * r : y + b * r) * 100 + '%'; tag(ev, `${Math.round(r * 100)} / ${Math.round(100 - r * 100)}`); };
     line.onpointerup = () => { if (line.grab) { line.grab = false; tag({ clientX: 0, clientY: 0 }, ''); save(put(r)); } }; line.onpointercancel = () => { line.grab = false; tag({ clientX: 0, clientY: 0 }, ''); }; line.onkeydown = ev => { const d = { ArrowLeft: -.02, ArrowUp: -.02, ArrowRight: .02, ArrowDown: .02 }[ev.key]; if (d) { ev.preventDefault(); ev.stopPropagation(); save(put(t.r + d)); } }; box.append(line);
@@ -955,11 +958,11 @@ function planner(n, ar, go) {
 const mont = { k: 'grid', skin: 'plain' }; // dernière disposition et dernier habillage de montage
 function addText(o = {}) { // clair sur sombre, sombre sur clair
   const d = probe(cur.e, 12).data; let y = 0; for (let i = 0; i < d.length; i += 4) y += .2126 * d[i] + .7152 * d[i + 1] + .0722 * d[i + 2] + (255 - d[i + 3]);
-  const pale = y / (d.length / 4) > 150; addLayer({ t: 'text', text: 'Ton texte', s: .08, f: 'Moderne', b: true, c: pale ? '#111111' : '#ffffff', ...(pale ? {} : { sh: true }), ...o }); $('#words')?.select();
+  const pale = y / (d.length / 4) > 150; addLayer({ t: 'text', text: I.t('Ton texte'), s: .08, f: 'Moderne', b: true, c: pale ? '#111111' : '#ffffff', ...(pale ? {} : { sh: true }), ...o }); $('#words')?.select();
 }
 // Retoucher un calque seul, avec tous les outils de la photo. L'image de départ et les réglages restent dans le calque (src) : on peut y revenir.
 let home = null; // { p : la photo, i : le calque, id, raw : image de départ, base : calque image de départ, was : texte ou forme d'origine }
-const layerName = q => (q.nm || q.t === 'dir' ? q.nm || 'Dossier' : q.src?.was ? layerName(q.src.was) : q.bg ? 'Fond' : q.t === 'text' ? q.text.split('\n')[0].slice(0, 30) || 'Texte vide' : q.t === 'img' ? 'Image' : L.SHAPES[q.t]);
+const layerName = q => (q.nm || q.t === 'dir' ? q.nm || I.t('Dossier') : q.src?.was ? layerName(q.src.was) : q.bg ? I.t('Fond') : q.t === 'text' ? q.text.split('\n')[0].slice(0, 30) || I.t('Texte vide') : q.t === 'img' ? I.t('Image') : I.t(L.SHAPES[q.t]));
 async function openLayer(i, to = 'brush') {
   if (busy || thinking || home) return; const p = cur, l = p.e.layers[i], name = layerName(l); if (l.t === 'dir') return; let raw, base = l;
   try {
@@ -969,7 +972,7 @@ async function openLayer(i, to = 'brush') {
   } catch (err) { console.warn(err); return toast("Ce calque ne s'ouvre pas : son image est introuvable sur cet appareil."); }
   const file = raw.name ? raw : new File([raw], name + '.png', { type: raw.type }), sub = { sub: true, key: 'calque', file, e: { ...complete(base.src?.e ?? { bInt: 100, bCov: 100 }), under: true }, undo: [], redo: [], thumb: el('canvas'), btn: el('button') }; sub.saved = snap(sub);
   home = { p, i, raw: file, base, id: base.src?.id ?? base.id, was: base.src?.was ?? (l.t === 'img' ? undefined : l) }; if (tab !== to) goTab(to); await show(sub);
-  if (cur !== sub) { home = null; return; } document.body.classList.add('sub'); $('#subName').textContent = `Calque « ${name} »`;
+  if (cur !== sub) { home = null; return; } document.body.classList.add('sub'); $('#subName').textContent = tr`Calque « ${name} »`;
 }
 async function closeLayer(keep) {
   if (!home || busy || thinking) return; const { p, i, raw, base, was } = home, sub = cur; let done = null, id = home.id;
@@ -986,7 +989,7 @@ async function plainLayer() { // enlève tout ce qui a été fait au calque, san
   cur.e.layers[sel] = next; await L.loadImages(cur.e.layers, f => createImageBitmap(f)); commit(); refresh();
 }
 // Sur quoi portent les outils : la photo, ou un de ses calques.
-const target = () => (home || ['layers', 'crop'].includes(tab) || !cur.e.layers.some(q => q.t !== 'dir') ? [] : [el('div', { className: 'chips target', attrs: { role: 'group', 'aria-label': 'Ce que tu retouches' } }, el('span', { textContent: 'Sur' }), btn('La photo', () => {}, { attrs: { 'aria-pressed': true } }), ...cur.e.layers.map((q, i) => (q.t === 'dir' ? '' : btn(layerName(q), () => openLayer(i, tab), { title: `Retoucher seulement « ${layerName(q)} »` }))).reverse())]);
+const target = () => (home || ['layers', 'crop'].includes(tab) || !cur.e.layers.some(q => q.t !== 'dir') ? [] : [el('div', { className: 'chips target', attrs: { role: 'group', 'aria-label': 'Ce que tu retouches' } }, el('span', { textContent: 'Sur' }), btn('La photo', () => {}, { attrs: { 'aria-pressed': true } }), ...cur.e.layers.map((q, i) => (q.t === 'dir' ? '' : btn(I.raw(layerName(q)), () => openLayer(i, tab), { title: tr`Retoucher seulement « ${layerName(q)} »` }))).reverse())]);
 function dropLayer() { const b = L.block(cur.e.layers, sel), dir = cur.e.layers[sel]?.t === 'dir'; cur.e.layers = cur.e.layers.filter(q => !b.includes(q)); toast(dir ? 'Dossier supprimé avec son contenu. « Annuler » le remet.' : 'Calque supprimé. « Annuler » le remet.'); sel = Math.min(sel, cur.e.layers.length - 1); commit(); refresh(); }
 $('#layerFile').oncancel = () => { backImage = false; };
 $('#layerFile').onchange = async ev => {
@@ -1012,7 +1015,7 @@ const SIZES = [['Post', 1080, 1350], ['Carré', 1080, 1080], ['Story', 1080, 192
 let blank = { w: 1080, h: 1350, c: '#ffffff' };
 async function newImage({ id, w, h, c, name }, e) {
   const k = el('canvas', { width: w, height: h }), x = k.getContext('2d'); if (c) { x.fillStyle = c; x.fillRect(0, 0, w, h); }
-  const b = await new Promise(r => k.toBlob(r, 'image/png')); k.width = 0; if (!b) return toast(`${w} × ${h} px, c'est trop grand pour cet appareil.`);
+  const b = await new Promise(r => k.toBlob(r, 'image/png')); k.width = 0; if (!b) return toast(tr`${w} × ${h} px, c'est trop grand pour cet appareil.`);
   await addFiles([Object.assign(new File([b], name + '.png', { type: 'image/png' }), { key: 'e:new-' + id, fresh: true, ...(e && { e }) })]); goTab('layers');
 }
 function openNew() { newPanel(); if (!$('#newDlg').open) $('#newDlg').showModal(); }
@@ -1020,11 +1023,11 @@ function newPanel() {
   const made = store.get('made', []), set = o => { blank = { ...blank, ...o }; newPanel(); }, num = (k, t) => el('label', {}, t, el('input', { type: 'number', min: 16, max: 8192, value: blank[k], onchange: ev => set({ [k]: M.clamp(Math.round(+ev.target.value) || 1080, 16, 8192) }) }));
   $('#newBody').replaceChildren(el('div', { className: 'goals' }, ...SIZES.map(([n, w, h]) => { const z = 34 / Math.max(w, h); return el('button', { type: 'button', onclick: () => set({ w, h }), attrs: { 'aria-pressed': blank.w === w && blank.h === h } }, el('i', { className: 'full', attrs: { style: `width:${w * z}px;height:${h * z}px` } }), n); })),
     el('div', { className: 'row nums' }, num('w', 'Largeur'), num('h', 'Hauteur')), el('h2', { textContent: 'Fond' }),
-    el('div', { className: 'inks' }, btn('', () => set({ c: '' }), { type: 'button', className: 'none', title: 'Transparent', attrs: { 'aria-label': 'Fond transparent', 'aria-pressed': !blank.c } }), ...INKS.map(c => btn('', () => set({ c }), { type: 'button', title: c, attrs: { 'aria-label': 'Fond ' + c, 'aria-pressed': c === blank.c, style: `--c:${c}` } }))), more('newc', 'Cercle des couleurs', colorWheel(blank.c || '#ffffff', v => { blank.c = v; }, () => {})),
-    el('h2', { textContent: 'Montage de plusieurs photos' }), el('p', { textContent: visible().length > 1 ? `Avec tes ${Math.min(12, visible().length)} photos ouvertes, au format choisi ci-dessus. Tout reste modifiable ensuite.` : 'Choisis une disposition, puis tes photos.' }),
+    el('div', { className: 'inks' }, btn('', () => set({ c: '' }), { type: 'button', className: 'none', title: 'Transparent', attrs: { 'aria-label': 'Fond transparent', 'aria-pressed': !blank.c } }), ...INKS.map(c => btn('', () => set({ c }), { type: 'button', title: c, attrs: { 'aria-label': tr`Fond ${c}`, 'aria-pressed': c === blank.c, style: `--c:${c}` } }))), more('newc', 'Cercle des couleurs', colorWheel(blank.c || '#ffffff', v => { blank.c = v; }, () => {})),
+    el('h2', { textContent: 'Montage de plusieurs photos' }), el('p', { textContent: visible().length > 1 ? tr`Avec tes ${Math.min(12, visible().length)} photos ouvertes, au format choisi ci-dessus. Tout reste modifiable ensuite.` : 'Choisis une disposition, puis tes photos.' }),
     ...arranger((k, skin) => { Object.assign(mont, { k, skin }); newPanel(); }, 4, blank.w / blank.h), el('div', { className: 'row' }, btn('Faire le montage', () => montage(mont.k, mont.skin), { className: 'primary' })),
     ...(made.length ? [el('h2', { textContent: 'Tes créations' }), el('div', { className: 'stack' }, ...made.map(m => el('div', {}, btn(`${m.name}, ${m.w} × ${m.h}`, () => { $('#newDlg').close(); newImage(m); }, { type: 'button', className: 'name' }),
-      el('button', { className: 'ghost danger', title: 'Supprimer', onclick: async () => { if (!await ask('Supprimer cette création ?', `« ${m.name} » sera effacée pour de bon.`, 'Supprimer', true)) return; store.set('made', store.get('made', []).filter(q => q.id !== m.id)); const p = photos.find(q => q.key === 'e:new-' + m.id); if (p) closePhoto(p); try { localStorage.removeItem('e:new-' + m.id); } catch { /* stockage bloqué */ } newPanel(); }, attrs: { 'aria-label': 'Supprimer ' + m.name } }, icon('trash')))))] : []));
+      el('button', { className: 'ghost danger', title: 'Supprimer', onclick: async () => { if (!await ask('Supprimer cette création ?', tr`« ${m.name} » sera effacée pour de bon.`, 'Supprimer', true)) return; store.set('made', store.get('made', []).filter(q => q.id !== m.id)); const p = photos.find(q => q.key === 'e:new-' + m.id); if (p) closePhoto(p); try { localStorage.removeItem('e:new-' + m.id); } catch { /* stockage bloqué */ } newPanel(); }, attrs: { 'aria-label': tr`Supprimer ${m.name}` } }, icon('trash')))))] : []));
 }
 function create(o, word, e) {
   const made = store.get('made', []), m = { ...o, id: Date.now().toString(36), name: `${word} ${Math.max(0, ...made.filter(q => q.name.startsWith(word)).map(q => +q.name.match(/\d+$/)?.[0] || 0)) + 1}` };
@@ -1042,7 +1045,7 @@ async function importLooks(files) {
   } catch (err) { console.warn(f.name, err); bad.push(f.name); }
   if (done.length && !store.set('presets', mine)) return; await loadLuts();
   if (cur && done.length) { goTab('styles'); refresh(); }
-  toast([done.length && (done.length > 1 ? `${done.length} styles importés${rough ? ', rendu approché' : ''}.` : `« ${done[0]} » importé dans tes styles${rough ? ', rendu approché' : ''}.`), lost.size && `Non repris : ${[...lost].join(', ')}.`, bad.length && `Illisible : ${bad.slice(0, 3).join(', ')}.`].filter(Boolean).join(' '));
+  toast([done.length && (done.length > 1 ? tr`${done.length} styles importés${rough ? I.t(', rendu approché') : ''}.` : tr`« ${done[0]} » importé dans tes styles${rough ? I.t(', rendu approché') : ''}.`), lost.size && tr`Non repris : ${[...lost].map(I.t).join(', ')}.`, bad.length && tr`Illisible : ${bad.slice(0, 3).join(', ')}.`].filter(Boolean).join(' '));
 }
 $('#lookFile').onchange = ev => { const f = [...ev.target.files]; ev.target.value = ''; importLooks(f); };
 
@@ -1050,7 +1053,7 @@ const changedCurve = k => '' + cur.e.curve[k] !== '0,0,1,1';
 let redrawCurve = () => {}, tone = null; // tone : point de courbe tiré directement sur la photo
 function curveEditor() {
   const NS = 'http://www.w3.org/2000/svg', svg = document.createElementNS(NS, 'svg');
-  svg.id = 'curve'; svg.setAttribute('viewBox', '-4 -4 108 108'); svg.setAttribute('aria-label', 'Courbe de tonalité');
+  svg.id = 'curve'; svg.setAttribute('viewBox', '-4 -4 108 108'); svg.setAttribute('aria-label', I.t('Courbe de tonalité'));
   const colors = { rgb: 'currentColor', r: '#f05050', g: '#50c060', b: '#5080f0' }, pts = () => cur.e.curve[channel];
   const add = (tag, attrs) => { const n = document.createElementNS(NS, tag); for (const k in attrs) n.setAttribute(k, attrs[k]); svg.append(n); return n; };
   const drawCurve = focus => {
@@ -1060,7 +1063,7 @@ function curveEditor() {
     add('path', { class: 'g', d: 'M25 0V100M50 0V100M75 0V100M0 25H100M0 50H100M0 75H100M0 100L100 0' });
     add('path', { stroke: colors[channel], d: 'M' + [...M.curveLut(pts(), 101)].map((v, i) => `${i} ${100 - v * 100}`).join('L') });
     pts().forEach(([x, y], i) => {
-      const c = add('circle', { cx: x * 100, cy: 100 - y * 100, r: 2.6, tabindex: 0, role: 'button', 'aria-label': `Point ${i + 1}, entrée ${Math.round(x * 100)}, sortie ${Math.round(y * 100)}` });
+      const c = add('circle', { cx: x * 100, cy: 100 - y * 100, r: 2.6, tabindex: 0, role: 'button', 'aria-label': tr`Point ${i + 1}, entrée ${Math.round(x * 100)}, sortie ${Math.round(y * 100)}` });
       c.onkeydown = ev => {
         const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[ev.key];
         if (d) move(i, x + d[0] / 100, y + d[1] / 100); else if (ev.key === 'Delete' || ev.key === 'Backspace') remove(i); else return;
@@ -1070,7 +1073,7 @@ function curveEditor() {
     });
     paint();
   };
-  const read = i => { const t = add('text', { x: 3, y: 8 }), [x, y] = pts()[i]; t.textContent = `Entrée ${Math.round(x * 255)}  Sortie ${Math.round(y * 255)}`; };
+  const read = i => { const t = add('text', { x: 3, y: 8 }), [x, y] = pts()[i]; t.textContent = tr`Entrée ${Math.round(x * 255)}  Sortie ${Math.round(y * 255)}`; };
   const move = (i, x, y) => { const p = pts(); p[i] = [M.clamp(x, i ? p[i - 1][0] + .01 : 0, i < p.length - 1 ? p[i + 1][0] - .01 : 1), M.clamp(y, 0, 1)]; };
   const remove = i => { if (i && i < pts().length - 1) pts().splice(i, 1); };
   const at = ev => { const r = svg.getBoundingClientRect(); return [((ev.clientX - r.left) / r.width * 108 - 4) / 100, 1 - ((ev.clientY - r.top) / r.height * 108 - 4) / 100]; };
@@ -1095,9 +1098,9 @@ function curveEditor() {
     const p = pts(); let i = p.findIndex(q => Math.abs(q[0] - x) < .03); if (i < 0) { i = p.findIndex(q => q[0] > x); p.splice(i, 0, [x, x]); } p[i] = [p[i][0], M.clamp(p[i][0] + v / 100, 0, 1)]; } });
   const [more, less] = { rgb: ['éclaircit', 'assombrit'], r: ['ajoute du rouge', 'ajoute du cyan'], g: ['ajoute du vert', 'ajoute du magenta'], b: ['ajoute du bleu', 'ajoute du jaune'] }[channel];
   return [seg(...Object.entries({ rgb: 'RVB', r: 'Rouge', g: 'Vert', b: 'Bleu' }).map(([k, n]) => btn(n, () => { channel = k; refresh(); }, { className: changedCurve(k) ? 'on' : '', attrs: { 'aria-pressed': k === channel } }))),
-    hint(`Vers le haut ${more}, vers le bas ${less}. Les parties sombres sont à gauche, les claires à droite.`), el('div', { id: 'curveBox' }, svg),
+    hint(tr`Vers le haut ${I.t(more)}, vers le bas ${I.t(less)}. Les parties sombres sont à gauche, les claires à droite.`), el('div', { id: 'curveBox' }, svg),
     row(btn('Régler sur la photo', () => { picking = picking === 'curve' ? false : 'curve'; refresh(); }, { attrs: { 'aria-pressed': picking === 'curve' } }), btn('Remettre droite', () => { morphFrom(cur.e); cur.e.curve[channel] = line(); commit(); refresh(); }, { disabled: !changedCurve(channel) })),
-    ...(picking === 'curve' ? [el('p', { className: 'hint', textContent: `Pose le doigt sur la photo, puis glisse : en haut ${more}, en bas ${less}.` })] : []),
+    ...(picking === 'curve' ? [el('p', { className: 'hint', textContent: tr`Pose le doigt sur la photo, puis glisse : en haut ${I.t(more)}, en bas ${I.t(less)}.` })] : []),
     spot(.25, 'Parties sombres'), spot(.5, 'Parties moyennes'), spot(.75, 'Parties claires'), hint('Sur le graphique : touche pour ajouter un point, touche-le deux fois pour le retirer.')];
 }
 
@@ -1111,19 +1114,19 @@ function buildTabs() {
 }
 // Un panneau est une suite de sections, chacune ouverte par un titre. On peut les déplacer, les cacher, et cacher un à un leurs réglages et boutons.
 let arranging = false, openSec = '';
-const nameOf = n => n.querySelector('h2, summary')?.textContent.replace(/ \d+$/, '') ?? '', itemsOf = nodes => nodes.flatMap(n => (n.nodeType === 1 ? [n, ...n.querySelectorAll('.sl, .tools > button')] : [])).filter(n => n.matches('.sl, .tools > button')).map(n => [n, n.querySelector('span')?.textContent]);
+const orig = n => n?.dataset.fr ?? n?.textContent, nameOf = n => orig(n.querySelector('h2, summary'))?.replace(/ \d+$/, '') ?? '', itemsOf = nodes => nodes.flatMap(n => (n.nodeType === 1 ? [n, ...n.querySelectorAll('.sl, .tools > button')] : [])).filter(n => n.matches('.sl, .tools > button')).map(n => [n, orig(n.querySelector('span'))]);
 function arranged(nodes) {
   const secs = [], me = mine().sec?.[tab] ?? {}, hide = new Set(me.hide), first = nodes[0];
   for (const n of nodes) if (!secs.length || n.classList?.contains('head') || (tab === 'all' && n.matches('details'))) secs.push({ name: nameOf(n), nodes: [n] }); else secs.at(-1).nodes.push(n);
   const names = secs.slice(1).map(q => q.name), order = sorted([...new Set(names)], me.order), save = o => { setMine({ sec: { ...mine().sec, [tab]: { ...me, ...o } } }); refresh(); }, flip = k => { hide.has(k) ? hide.delete(k) : hide.add(k); save({ hide: [...hide] }); };
   if (arranging) {
-    const all = ['', ...order], pickOf = n => (n ? secs.slice(1).filter(q => q.name === n) : secs.slice(0, 1)).flatMap(q => itemsOf(q.nodes)), chips = pickOf(openSec), label = q => q || secs[0].name + ' (en haut)';
-    return [h2('Ranger : ' + tabName(tab)), el('p', { className: 'hint', textContent: "Tire une section pour la déplacer, ferme l'œil pour la cacher. Touche son nom pour choisir ce qu'elle contient." }),
+    const all = ['', ...order], pickOf = n => (n ? secs.slice(1).filter(q => q.name === n) : secs.slice(0, 1)).flatMap(q => itemsOf(q.nodes)), chips = pickOf(openSec), label = q => (q ? I.t(q) : tr`${I.t(secs[0].name)} (en haut)`);
+    return [h2(tr`Ranger : ${I.t(tabName(tab))}`), el('p', { className: 'hint', textContent: "Tire une section pour la déplacer, ferme l'œil pour la cacher. Touche son nom pour choisir ce qu'elle contient." }),
       stack(order.map(n => ({ on: n === openSec, name: n, icon: 'all', off: hide.has(n), i: n })), { pick: n => { openSec = openSec === n ? '' : n; refresh(); }, eye: flip, move: (a, b) => { const o = [...order]; o.splice(M.clamp(b, 0, o.length - 1), 0, ...o.splice(a, 1)); save({ order: o }); } }),
-      ...(chips.length ? [h2('Dans « ' + label(openSec) + ' »'), el('div', { className: 'chips' }, ...[...new Set(chips.map(q => q[1]))].filter(Boolean).map(t => btn(t, () => flip(openSec + '/' + t), { attrs: { 'aria-pressed': !hide.has(openSec + '/' + t) } })))] : []),
+      ...(chips.length ? [h2(tr`Dans « ${label(openSec)} »`), el('div', { className: 'chips' }, ...[...new Set(chips.map(q => q[1]))].filter(Boolean).map(t => btn(t, () => flip(openSec + '/' + t), { attrs: { 'aria-pressed': !hide.has(openSec + '/' + t) } })))] : []),
       row(btn('Terminé', () => { arranging = false; refresh(); }, { className: 'primary' }), ...(!me.order && !me.hide?.length ? [] : [btn("Annuler mon rangement", () => { const { [tab]: _, ...sec } = mine().sec ?? {}; setMine({ sec }); refresh(); }, { className: 'danger', title: 'Remettre cet onglet comme au départ' })]))];
   }
-  const out = [secs[0], ...order.flatMap(n => secs.slice(1).filter(q => q.name === n && !hide.has(n)))].flatMap((q, i) => { for (const [n, t] of itemsOf(q.nodes)) if (hide.has((i ? q.name : '') + '/' + t)) n.remove(); return q.nodes.filter(n => !hide.size || !n.matches?.('.sl, .tools') || n.childElementCount && !(n.matches('.sl') && hide.has((i ? q.name : '') + '/' + n.querySelector('span').textContent))); });
+  const out = [secs[0], ...order.flatMap(n => secs.slice(1).filter(q => q.name === n && !hide.has(n)))].flatMap((q, i) => { for (const [n, t] of itemsOf(q.nodes)) if (hide.has((i ? q.name : '') + '/' + t)) n.remove(); return q.nodes.filter(n => !hide.size || !n.matches?.('.sl, .tools') || n.childElementCount && !(n.matches('.sl') && hide.has((i ? q.name : '') + '/' + orig(n.querySelector('span'))))); });
   return [...out, el('button', { className: 'arrange ghost', onclick: () => { arranging = true; openSec = ''; panel.scrollTop = 0; refresh(); }, title: 'Déplacer ou cacher ce que tu veux ici' }, icon('grip'), 'Ranger cet onglet')];
 }
 const pill = el('i', { id: 'pill' });
@@ -1138,7 +1141,7 @@ function refresh() {
   if (!cur) return;
   brush.zone = Math.min(brush.zone, cur.e.zones.length - 1);
   cur.saved ??= snap(cur);
-  const y = panel.scrollTop; panel.replaceChildren(...target(), ...arranged(PANELS[tab]())); panel.scrollTop = y; panel.setAttribute('aria-label', tabName(tab));
+  const y = panel.scrollTop; panel.replaceChildren(...target(), ...arranged(PANELS[tab]())); panel.scrollTop = y; panel.setAttribute('aria-label', I.t(tabName(tab)));
   washColors(cur.e); filmBar();
   const side = $('#side'); if (!side.hidden) { const z = side.scrollTop; side.replaceChildren(...PANELS.styles()); side.scrollTop = z; }
   paint();
@@ -1152,7 +1155,7 @@ function placeCrop() {
   box.hidden = tab !== 'crop'; if (box.hidden) return;
   const [ow, oh] = frame(), c = cur.e.crop, k = view.z / dpr(), W = canvas.width / dpr(), H = canvas.height / dpr();
   Object.assign(box.style, { left: ((c.cx - c.w / 2) * ow - view.x) * k + W / 2 + 'px', top: ((c.cy - c.h / 2) * oh - view.y) * k + H / 2 + 'px', width: c.w * ow * k + 'px', height: c.h * oh * k + 'px' });
-  const [w, h] = M.cropSize(c, ...engine.size).map(Math.round); $('#cropSize').textContent = `${w} × ${h} px`; panel.querySelectorAll('.nums .live').forEach((n, i) => { if (n !== document.activeElement) n.value = [w, h][i]; }); $('#cropSize').title = `Format ${(w / h).toFixed(2).replace('.', ',')}`;
+  const [w, h] = M.cropSize(c, ...engine.size).map(Math.round); $('#cropSize').textContent = tr`${w} × ${h} px`; panel.querySelectorAll('.nums .live').forEach((n, i) => { if (n !== document.activeElement) n.value = [w, h][i]; }); $('#cropSize').title = tr`Format ${(w / h).toLocaleString(I.lang, { maximumFractionDigits: 2 })}`;
 }
 let grab = null;
 box.onpointerdown = ev => { if (!ev.isPrimary || ev.button) return; ev.preventDefault(); box.setPointerCapture(ev.pointerId); grab = { x: ev.clientX, y: ev.clientY, c: cur.e.crop, h: ev.target.dataset.h ?? '' }; };
@@ -1323,23 +1326,23 @@ const GOALS = { // nom, forme de l'icône, réglages
 };
 const PLAIN = { type: 'jpg', quality: 92, size: 0, up: 0, frame: 0, margin: 0, color: '#ffffff', maxMb: 0 };
 const dlg = $('#exportDlg'); let opt = { ...PLAIN, goal: 'share', ...GOALS.share[2] }, sendAll = false, moreOpen = false, weigh = 0;
-const bytes = n => (n >= 1e6 ? (n / 1e6).toLocaleString('fr', { maximumFractionDigits: n < 1e7 ? 1 : 0 }) + ' Mo' : Math.max(1, Math.round(n / 1e3)) + ' ko');
+const bytes = n => (n >= 1e6 ? tr`${(n / 1e6).toLocaleString(I.lang, { maximumFractionDigits: n < 1e7 ? 1 : 0 })} Mo` : tr`${Math.max(1, Math.round(n / 1e3))} ko`);
 function exportPanel() {
   const set = o => { opt = { ...opt, goal: null, ...o }; exportPanel(); }, chip = (t, on, o) => btn(t, () => set(o), { type: 'button', attrs: { 'aria-pressed': on } }), chips = (...k) => el('div', { className: 'chips' }, ...k), T2 = t => el('h2', { textContent: t }), f = FORMATS[opt.type];
   const goals = Object.entries(GOALS).map(([k, [n, [w, h], o]]) => el('button', { type: 'button', onclick: () => set({ ...PLAIN, color: opt.color, goal: k, ...o }), attrs: { 'aria-pressed': opt.goal === k } }, el('i', { className: o.frame ? '' : 'full', attrs: { style: `width:${w}px;height:${h}px` } }), n));
   const text = (label, get, put, hold) => el('label', {}, label, el('input', { type: 'text', inputMode: 'decimal', value: get() || '', placeholder: hold, onchange: ev => put(Math.max(0, parseFloat(ev.target.value.replace(',', '.')) || 0)) }));
   const more = el('details', { open: moreOpen, ontoggle: ev => { moreOpen = ev.target.open; } }, el('summary', { textContent: 'Plus de réglages' }),
-    T2('Taille du grand côté'), chips(...[['Origine', 0], ['4096', 4096], ['2048', 2048], ['1080', 1080]].map(([t, v]) => chip(t, !opt.up && opt.size === v, { size: v, up: 0 })), ...[2, 4].map(v => chip('Agrandir ×' + v, opt.up === v, { up: v, size: 0 }))), text('Autre taille (px)', () => opt.size, v => set({ size: Math.min(30000, Math.round(v)), up: 0 }), 'Origine'),
+    T2('Taille du grand côté'), chips(...[['Origine', 0], ['4096', 4096], ['2048', 2048], ['1080', 1080]].map(([t, v]) => chip(t, !opt.up && opt.size === v, { size: v, up: 0 })), ...[2, 4].map(v => chip(tr`Agrandir ×${v}`, opt.up === v, { up: v, size: 0 }))), text('Autre taille (px)', () => opt.size, v => set({ size: Math.min(30000, Math.round(v)), up: 0 }), 'Origine'),
     T2('Fond autour, sans couper la photo'), chips(...[['Aucun', 0], ['1:1', 1], ['4:5', .8], ['9:16', .5625], ['16:9', 16 / 9]].map(([t, v]) => chip(t, opt.frame === v, { frame: v }))),
     slider('', { def: ['Marge (%)', 0, 25, 1, 0], get: () => opt.margin * 100, set: v => { opt.margin = v / 100; opt.goal = null; }, done: exportPanel, redraw: preview }),
     chips(...[['Blanc', '#ffffff'], ['Noir', '#000000'], ['Gris', '#808080']].map(([t, v]) => chip(t, opt.color === v, { color: v }))), (() => { const d = el('details', { open: !!opened.outc, ontoggle: ev => { opened.outc = ev.target.open; } }, el('summary', { textContent: 'Cercle des couleurs' }), colorWheel(opt.color, c => { opt.color = c; preview(); }, () => {})); return d; })(),
     ...(f.lossy ? [T2('Poids maximum'), chips(...[['Aucun', 0], ['200 ko', .2], ['500 ko', .5], ['1 Mo', 1], ['2 Mo', 2]].map(([t, v]) => chip(t, opt.maxMb === v, { maxMb: v }))), text('Autre poids (Mo)', () => opt.maxMb, v => set({ maxMb: v }), 'Aucun')] : []));
   const y = $('#outOpts').scrollTop;
   $('#outOpts').replaceChildren(el('h2', { id: 'exportTitle', textContent: "C'est pour quoi ?" }), el('div', { className: 'goals' }, ...goals),
-    ...(visible().length > 1 ? [T2('Photos'), chips(...[['Celle-ci', false], [least ? `Les ${visible().length} affichées` : `Les ${photos.length} ouvertes`, true]].map(([t, v]) => btn(t, () => { sendAll = v; exportPanel(); }, { type: 'button', attrs: { 'aria-pressed': sendAll === v } })))] : []),
+    ...(visible().length > 1 ? [T2('Photos'), chips(...[['Celle-ci', false], [least ? tr`Les ${visible().length} affichées` : tr`Les ${photos.length} ouvertes`, true]].map(([t, v]) => btn(t, () => { sendAll = v; exportPanel(); }, { type: 'button', attrs: { 'aria-pressed': sendAll === v } })))] : []),
     T2('Format'), chips(...Object.entries(FORMATS).map(([k, q]) => chip(q.name, opt.type === k, { type: k }))), el('p', { textContent: f.about }),
     ...(f.lossy ? [slider('', { def: ['Qualité', 1, 100, 1, 92], get: () => opt.quality, set: v => { opt.quality = v; opt.goal = null; }, done: exportPanel, redraw: preview })] : []), ...(opt.type === 'virage' ? [] : [more]), el('p', { textContent: opt.type === 'virage' ? "Ce fichier contient la photo d'origine, avec sa date et sa position GPS si elle en a." : "La date, l'appareil et la position GPS ne sont pas recopiés dans l'export." }));
-  $('#outOpts').scrollTop = y; ready = null; if (dlg.dataset.state === 'done') exportState('choose'); $('#outGo').textContent = sendAll && visible().length > 1 ? `Exporter les ${visible().length} photos` : `Exporter en ${f.name}`;
+  $('#outOpts').scrollTop = y; ready = null; if (dlg.dataset.state === 'done') exportState('choose'); $('#outGo').textContent = sendAll && visible().length > 1 ? tr`Exporter les ${visible().length} photos` : tr`Exporter en ${f.name}`;
   preview();
 }
 // Aperçu fidèle : même mise en page que le fichier. Le poids vient d'un vrai encodage d'un morceau du centre, à la bonne échelle.
@@ -1347,24 +1350,24 @@ function preview() {
   if (ready) { ready = null; exportState('choose'); return exportPanel(); } // un réglage a changé après l'export
   const [w, h] = M.cropSize(cur.e.crop, ...engine.size), A = layout(w, h, opt), k = Math.min(1, 640 / Math.max(A.TW, A.TH)), c = $('#outView'), x = c.getContext('2d'), img = pic(probe(cur.e, 640));
   c.width = Math.max(1, Math.round(A.TW * k)); c.height = Math.max(1, Math.round(A.TH * k)); x.fillStyle = opt.color; if (A.TW !== A.W || A.TH !== A.H) x.fillRect(0, 0, c.width, c.height); x.drawImage(img, A.x * k, A.y * k, A.W * k, A.H * k); L.stamp(x, cur.e, engine, A.W * k, A.H * k, A.x * k, A.y * k);
-  const say = t => $('#outInfo').replaceChildren(el('b', { textContent: t }), `${A.TW} × ${A.TH} px`), id = ++weigh, px = A.TW * A.TH;
-  if (opt.type === 'virage') return say('Environ ' + bytes(cur.file.size));
+  const say = t => $('#outInfo').replaceChildren(el('b', { textContent: t }), tr`${A.TW} × ${A.TH} px`), id = ++weigh, px = A.TW * A.TH;
+  if (opt.type === 'virage') return say(tr`Environ ${bytes(cur.file.size)}`);
   if (opt.type === 'tif' || opt.type === 'bmp') return say(bytes(px * (opt.type === 'tif' ? 6 : 3)));
   say('…');
   setTimeout(async () => {
     if (id !== weigh || !dlg.open || busy) return;
     const q = Math.min(1, 700 / Math.max(A.W, A.H)), r = cur.e.crop, part = { ...cur, e: { ...cur.e, crop: { ...r, w: r.w * q, h: r.h * q } } };
-    try { const b = await renderFile(engine, part, { ...PLAIN, type: opt.type, quality: opt.quality, size: Math.round(Math.max(A.W, A.H) * q) }), n = b.size / q ** 2; if (id === weigh) say(opt.maxMb && n > opt.maxMb * 1e6 ? `${bytes(opt.maxMb * 1e6)} maximum` : `Environ ${bytes(n)}`); } catch { if (id === weigh) say('Poids inconnu'); }
+    try { const b = await renderFile(engine, part, { ...PLAIN, type: opt.type, quality: opt.quality, size: Math.round(Math.max(A.W, A.H) * q) }), n = b.size / q ** 2; if (id === weigh) say(opt.maxMb && n > opt.maxMb * 1e6 ? tr`${bytes(opt.maxMb * 1e6)} maximum` : tr`Environ ${bytes(n)}`); } catch { if (id === weigh) say('Poids inconnu'); }
   }, 250);
 }
 let stopExport = false, ready = null; // ready : fichiers prêts, en attente d'un choix
 const go = $('#outGo'), quit = $('#outQuit');
 function exportState(state) { // choose, work, done
-  dlg.dataset.state = state; go.disabled = state === 'work'; quit.textContent = state === 'done' ? 'Fermer' : 'Annuler'; quit.hidden = state === 'done'; go.style.setProperty('--done', 0);
+  dlg.dataset.state = state; go.disabled = state === 'work'; quit.textContent = I.t(state === 'done' ? 'Fermer' : 'Annuler'); quit.hidden = state === 'done'; go.style.setProperty('--done', 0);
   $('#outShare').hidden = state === 'work';
 }
 $('#export').onclick = () => { if (!cur || busy) return; ready = null; if (visible().length < 2) sendAll = false; dlg.showModal(); exportState('choose'); exportPanel(); };
-quit.onclick = () => { if (busy) { stopExport = true; quit.textContent = 'Arrêt…'; } else dlg.close(); };
+quit.onclick = () => { if (busy) { stopExport = true; quit.textContent = I.t('Arrêt…'); } else dlg.close(); };
 dlg.oncancel = ev => { if (busy) { ev.preventDefault(); stopExport = true; } };
 dlg.onclick = ev => { if (ev.target === dlg && !busy) dlg.close(); };
 dlg.onclose = () => { ready = null; paint(); };
@@ -1386,8 +1389,8 @@ go.onclick = async () => {
   if (dlg.dataset.state === 'done') return dlg.close();
   if (!ready) await makeFiles(); if (!ready) return;
   const files = ready; await save(files); if (ready !== files) return;
-  exportState('done'); go.replaceChildren(icon('check'), 'Terminé'); const told = files.length > 1 ? `${files.length} photos enregistrées` : 'Photo enregistrée'; toast(files.length > 1 ? `${files.length} photos enregistrées dans tes téléchargements.` : 'Photo enregistrée dans tes téléchargements.');
-  $('#outInfo').replaceChildren(el('b', { textContent: told }), files.length > 1 ? `${files.length} photos, ${weight(files)}` : `${files[0].name}, ${weight(files)}`);
+  exportState('done'); go.replaceChildren(icon('check'), I.t('Terminé')); const told = files.length > 1 ? tr`${files.length} photos enregistrées` : 'Photo enregistrée'; toast(files.length > 1 ? tr`${files.length} photos enregistrées dans tes téléchargements.` : 'Photo enregistrée dans tes téléchargements.');
+  $('#outInfo').replaceChildren(el('b', { textContent: told }), files.length > 1 ? tr`${files.length} photos, ${weight(files)}` : `${files[0].name}, ${weight(files)}`);
 };
 const weight = files => bytes(files.reduce((n, f) => n + f.size, 0));
 async function makeFiles() {
@@ -1395,16 +1398,16 @@ async function makeFiles() {
   busy = true; stopExport = false; loadId++; exportState('work');
   try {
     for (const [i, p] of list.entries()) {
-      const tick = f => { if (stopExport) { stopped = true; throw new Error('arrêt'); } const all = (i + f) / list.length; go.style.setProperty('--done', all); go.textContent = list.length > 1 ? `Photo ${i + 1} sur ${list.length}` : `${Math.round(all * 100)} %`; };
+      const tick = f => { if (stopExport) { stopped = true; throw new Error('arrêt'); } const all = (i + f) / list.length; go.style.setProperty('--done', all); go.textContent = list.length > 1 ? tr`Photo ${i + 1} sur ${list.length}` : `${Math.round(all * 100)} %`; };
       try { tick(0); if (list.length > 1 && opt.type !== 'virage') await loadInEngine(p); await washColors(p.e); done.push(await renderFile(engine, p, opt, tick)); } catch (err) { if (stopped) break; console.warn(err); errors.push(err.message); }
     }
     if (list.length > 1) await loadInEngine(cur);
   } catch (err) { errors.push(err.message); }
   busy = false; paint();
-  if (errors.length) toast(`${errors.length > 1 ? errors.length + ' photos en échec. ' : ''}${errors[0]}`);
+  if (errors.length) toast(errors.length > 1 ? tr`${errors.length} photos en échec. ${I.t(errors[0])}` : errors[0]);
   if (stopped || !done.length) { exportState('choose'); return exportPanel(); }
-  ready = done; exportState('ready'); go.textContent = 'Enregistrer';
-  $('#outInfo').replaceChildren(el('b', { textContent: done.length > 1 ? `${done.length} photos prêtes` : 'Photo prête' }), weight(done));
+  ready = done; exportState('ready'); go.textContent = I.t('Enregistrer');
+  $('#outInfo').replaceChildren(el('b', { textContent: done.length > 1 ? tr`${done.length} photos prêtes` : 'Photo prête' }), weight(done));
 }
 
 // ---------- Commandes générales ----------
@@ -1424,11 +1427,11 @@ $('#before').onkeyup = $('#before').onblur = () => setBefore(false);
 const MODES = { auto: 'Thème automatique, celui de ton appareil', light: 'Thème clair', dark: 'Thème sombre' }, root = document.documentElement, sunny = matchMedia('(prefers-color-scheme: light)');
 function setMode(m) {
   root.dataset.mode = m; root.dataset.theme = m === 'auto' ? (sunny.matches ? 'light' : 'dark') : m;
-  $('meta[name=theme-color]').content = getComputedStyle(root).getPropertyValue('--panel'); $('#theme').title = MODES[m]; $('#theme').setAttribute('aria-label', MODES[m] + '. Changer de thème');
+  $('meta[name=theme-color]').content = getComputedStyle(root).getPropertyValue('--panel'); $('#theme').title = I.t(MODES[m]); $('#theme').setAttribute('aria-label', tr`${I.t(MODES[m])}. Changer de thème`);
 }
 setMode(root.dataset.mode); sunny.onchange = () => setMode(root.dataset.mode);
 $('#theme').onclick = () => {
-  const m = { auto: 'light', light: 'dark', dark: 'auto' }[root.dataset.mode], b = $('#theme').getBoundingClientRect(); store.set('theme', m); toast(MODES[m] + '.');
+  const m = { auto: 'light', light: 'dark', dark: 'auto' }[root.dataset.mode], b = $('#theme').getBoundingClientRect(); store.set('theme', m); toast(MODES[m]);
   root.style.setProperty('--tx', b.x + b.width / 2 + 'px'); root.style.setProperty('--ty', b.y + b.height / 2 + 'px');
   if (document.startViewTransition && !calm.matches) document.startViewTransition(() => setMode(m)); else setMode(m);
 };
@@ -1445,27 +1448,32 @@ async function usePrefs(q) { // ajoute les styles reçus sans écraser les tiens
   if (q.shape && typeof q.shape === 'object') { const strs = v => (Array.isArray(v) ? v.filter(t => typeof t === 'string').slice(0, 300) : []), g = q.shape, out = { ...(g.side === 'left' ? { side: 'left' } : {}), ...(Number.isFinite(g.width) ? { width: g.width } : {}), top: strs(g.top) }; for (const u in UIS) if (g[u] && typeof g[u] === 'object') out[u] = { tabs: strs(g[u].tabs), off: strs(g[u].off), sec: Object.fromEntries(Object.keys(TABS).filter(k => g[u].sec?.[k]).map(k => [k, { order: strs(g[u].sec[k].order), hide: strs(g[u].sec[k].hide) }])) }; store.set('shape', out); shapeUp(); }
   if (Array.isArray(q.quick)) { store.set('quick', q.quick.filter(a => typeof a === 'string' && Object.hasOwn(FACE, a)).slice(0, 5)); quickBar(); }
   if (['auto', 'light', 'dark'].includes(q.theme)) { store.set('theme', q.theme); setMode(q.theme); } if (typeof q.help === 'boolean') setHelp(q.help); if (Object.hasOwn(UIS, q.ui ?? '')) { ui = q.ui; store.set('ui', ui); }
-  buildTabs(); if (engine) await loadLuts(); refresh(); toast(`Réglages de l'app repris${n ? `, ${n} style${n > 1 ? 's' : ''} ajouté${n > 1 ? 's' : ''}` : ''}.`);
+  buildTabs(); if (engine) await loadLuts(); refresh(); toast(n ? tr`Réglages de l'app repris. Styles ajoutés : ${n}.` : "Réglages de l'app repris.");
 }
 function setUi(k) { ui = k; store.set('ui', k); view.fit = true; buildTabs(); refresh(); prefsPanel(); }
+function setLang(k) { // la page se recharge : la photo et ses réglages reviennent tout seuls
+  if (k === I.lang) return; if (cur?.sub) return toast("Termine d'abord le calque que tu retouches."); store.set('lang', k); location.reload();
+}
+$('#lang').append(...Object.entries(I.LANGS).map(([k, t]) => el('option', { value: k, textContent: I.raw(t), selected: k === I.lang }))); $('#lang').onchange = ev => setLang(ev.target.value);
 function prefsPanel() {
   const pick = (t, on, f) => btn(t, f, { type: 'button', attrs: { 'aria-pressed': on } }), y = $('#prefsDlg').scrollTop; queueMicrotask(() => { $('#prefsDlg').scrollTop = y; });
   $('#prefsBody').replaceChildren(el('div', { className: 'goals uis' }, ...Object.entries(UIS).map(([k, u]) => el('button', { type: 'button', onclick: () => setUi(k), attrs: { 'aria-pressed': ui === k } }, el('i', { className: 'ui ' + k }, el('b'), el('b'), el('b')), u.name, el('small', { textContent: u.about })))),
     el('p', { textContent: 'Mêmes outils partout. Seuls le rangement, les noms et les raccourcis changent.' }),
     el('h2', { textContent: 'Thème' }), el('div', { className: 'chips' }, ...[['auto', 'Automatique'], ['light', 'Clair'], ['dark', 'Sombre']].map(([m, t]) => pick(t, root.dataset.mode === m, () => { store.set('theme', m); setMode(m); prefsPanel(); }))),
+    el('h2', { textContent: 'Langue' }), el('div', { className: 'chips' }, ...Object.entries(I.LANGS).map(([k, t]) => pick(I.raw(t), I.lang === k, () => setLang(k)))),
     el('h2', { textContent: 'Explications sous chaque réglage' }), el('div', { className: 'chips' }, pick('Affichées, je découvre', helping(), () => { setHelp(true); prefsPanel(); }), pick('Masquées, je connais', !helping(), () => { setHelp(false); prefsPanel(); })),
     el('h2', { textContent: 'Tes onglets' }), el('p', { textContent: "Tire la poignée pour changer l'ordre, ferme l'œil pour cacher. Dans chaque onglet, « Ranger cet onglet » fait pareil avec les sections et les réglages." }),
     stack(sorted(UIS[ui].tabs, mine().tabs).map(k => ({ on: false, name: tabName(k), icon: k, off: mine().off?.includes(k), i: k })), { pick: () => {}, eye: k => { const off = mine().off ?? [], next = off.includes(k) ? off.filter(q => q !== k) : [...off, k]; if (next.length >= UIS[ui].tabs.length) return toast('Garde au moins un onglet.'); setMine({ off: next }); buildTabs(); refresh(); prefsPanel(); }, move: (a, b) => { const o = sorted(UIS[ui].tabs, mine().tabs); o.splice(M.clamp(b, 0, o.length - 1), 0, ...o.splice(a, 1)); setMine({ tabs: o }); buildTabs(); refresh(); prefsPanel(); } }),
     el('h2', { textContent: 'Place des outils' }), el('div', { className: 'chips' }, ...[['right', 'À droite'], ['left', 'À gauche']].map(([k, t]) => pick(t, root.dataset.side === k, () => { store.set('shape', { ...shapeAll(), side: k }); shapeUp(); prefsPanel(); }))), el('p', { textContent: 'Sur ordinateur, tire le bord des outils pour les élargir.' }),
     el('h2', { textContent: 'Boutons affichés' }), el('div', { className: 'chips' }, ...Object.entries(TOP).map(([k, t]) => pick(t, !shapeAll().top?.includes(k), () => { const top = shapeAll().top ?? []; store.set('shape', { ...shapeAll(), top: top.includes(k) ? top.filter(q => q !== k) : [...top, k] }); shapeUp(); prefsPanel(); }))),
     row(...(!Object.keys(shapeAll()).length ? [] : [btn("Remettre l'interface d'origine", async () => { if (!await ask("Remettre l'interface d'origine ?", 'Onglets, sections et boutons reprennent leur place. Tes photos et tes styles ne bougent pas.', 'Remettre', true)) return; store.set('shape', {}); shapeUp(); buildTabs(); refresh(); prefsPanel(); }, { className: 'danger' })])),
-    el('h2', { textContent: 'Raccourcis sur la photo' }), el('p', { textContent: `Cinq boutons au plus, posés sur la photo (${quick().length} choisi${quick().length > 1 ? 's' : ''}). Au doigt aussi : tape à deux doigts pour annuler, à trois pour rétablir, reste appuyé pour voir l'original.` }),
+    el('h2', { textContent: 'Raccourcis sur la photo' }), el('p', { textContent: tr`Cinq boutons au plus, posés sur la photo (${quick().length} sur 5). Au doigt aussi : tape à deux doigts pour annuler, à trois pour rétablir, reste appuyé pour voir l'original.` }),
     tools(...Object.keys(FACE).filter(a => !['all', 'help', 'clip', 'ink', 'line', 'erase'].includes(a)).map(a => [FACE[a], ACTIONS[a][0].replace('Maintenir pour voir l\'original', 'Voir l\'original').replace(' dans la photo', ''), () => { const q = quick(); if (!q.includes(a) && q.length >= 5) return toast('Cinq raccourcis au plus. Retires-en un.'); store.set('quick', q.includes(a) ? q.filter(b => b !== a) : [...q, a]); quickBar(); prefsPanel(); }, { on: quick().includes(a) }])),
     el('h2', { textContent: 'Tes réglages d\'autres applis' }), el('p', { textContent: 'Lightroom et Camera Raw : .xmp, .lrtemplate. Photoshop : courbes .acv. Toutes les applis qui exportent un filtre : .cube (Capture One, DaVinci, Premiere…). Ils arrivent dans tes styles.' }), row(btn('Importer', () => $('#lookFile').click(), { type: 'button' }), btn('Raccourcis clavier', () => { learning = null; showKeys(); }, { type: 'button' })),
     el('h2', { textContent: 'Changer d\'appareil' }), el('p', { textContent: 'Pas de compte : un fichier contient tes styles, tes raccourcis et ton interface. Ouvre-le sur l\'autre appareil. Pour une photo en cours, exporte-la en « Projet Virage ».' }), row(btn('Enregistrer mes réglages', savePrefs, { type: 'button' }), btn('Les reprendre', () => { $('#prefsDlg').close(); pickFiles(); }, { type: 'button' })),
-    ...(photos.length ? [el('h2', { textContent: 'Photos ouvertes' }), el('p', { textContent: 'Elles sont gardées sur cet appareil et reviennent quand tu rouvres Virage. Fermer efface la copie, pas tes réglages.' }), row(btn('Fermer celle-ci', () => { $('#prefsDlg').close(); closePhoto(cur); }, { className: 'danger' }), btn(`Fermer les ${photos.length}`, async () => { $('#prefsDlg').close(); for (const p of [...photos].reverse()) if (p !== cur) await closePhoto(p); closePhoto(cur); }, { className: 'danger', hidden: photos.length < 2 }))] : []),
+    ...(photos.length ? [el('h2', { textContent: 'Photos ouvertes' }), el('p', { textContent: 'Elles sont gardées sur cet appareil et reviennent quand tu rouvres Virage. Fermer efface la copie, pas tes réglages.' }), row(btn('Fermer celle-ci', () => { $('#prefsDlg').close(); closePhoto(cur); }, { className: 'danger' }), btn(tr`Fermer les ${photos.length}`, async () => { $('#prefsDlg').close(); for (const p of [...photos].reverse()) if (p !== cur) await closePhoto(p); closePhoto(cur); }, { className: 'danger', hidden: photos.length < 2 }))] : []),
     el('h2', { textContent: 'Ton avis' }), tools(['star', 'Noter Virage', () => report('note')], ['help', 'Signaler un bug', () => report('bug')], ['light', 'Proposer une idée', () => report('idea')]),
-    el('p', { className: 'links' }, ...[['aide.html', 'Aide'], ['confidentialite.html', 'Vie privée'], ['mentions.html', 'Mentions et licences']].map(([href, t]) => el('a', { href, target: '_blank', textContent: t }))));
+    el('p', { className: 'links' }, ...[['aide.html', 'Aide'], ['confidentialite.html', 'Vie privée'], ['mentions.html', 'Mentions et licences']].map(([href, t]) => el('a', { href: I.t(href), target: '_blank', textContent: t }))));
 }
 // Bord des outils : tirer pour élargir, double-clic pour la largeur d'origine.
 { const g = $('#widen'), set = w => { store.set('shape', { ...shapeAll(), width: w }); shapeUp(); }, now = () => $('aside').getBoundingClientRect().width || $('#panel').getBoundingClientRect().width; let from = null;
@@ -1490,24 +1498,24 @@ function report(kind) {
   const system = () => ({ version: VERSION, appareil: navigator.userAgent.slice(0, 200), ecran: `${innerWidth} × ${innerHeight}, ×${dpr()}`, onglet: cur ? tabName(tab) : 'Accueil', interface: ui, langue: navigator.language, ...(cur ? { photo: engine.size.join(' × '), calques: cur.e.layers.length, traits: cur.e.strokes.length } : {}), erreurs: troubles.join('\n---\n').slice(0, 1500) });
   const made = () => ({ virage: 1, kind, id: [...crypto.getRandomValues(new Uint8Array(3))].map(v => v.toString(16).padStart(2, '0')).join(''), at: new Date().toISOString(), ...(kind === 'note' ? { stars } : {}), message: text.value.trim(), contact: who.value.trim(), system: about.checked ? system() : { version: VERSION }, ...(about.checked && cur ? { edit: Object.fromEntries(Object.keys(DEF).filter(k => cur.e[k] !== DEF[k][4]).map(k => [k, cur.e[k]])) } : {}), ...(shotPic ? { screenshot: shotPic } : {}) });
   const ok = () => { if (kind === 'note' ? stars : text.value.trim().length >= 5) return true; toast(kind === 'note' ? 'Choisis une note.' : 'Écris quelques mots de plus.'); };
-  const rows = el('div', { className: 'stars', attrs: { role: 'radiogroup', 'aria-label': 'Ta note' } }), draw = () => rows.replaceChildren(...[1, 2, 3, 4, 5].map(i => el('button', { className: i <= stars ? 'on' : '', onclick: () => { stars = i; keep({ stars }); draw(); rows.children[i - 1].focus(); }, attrs: { role: 'radio', 'aria-checked': i === stars, 'aria-label': `${i} sur 5` } }, icon('star')))); draw();
+  const rows = el('div', { className: 'stars', attrs: { role: 'radiogroup', 'aria-label': 'Ta note' } }), draw = () => rows.replaceChildren(...[1, 2, 3, 4, 5].map(i => el('button', { className: i <= stars ? 'on' : '', onclick: () => { stars = i; keep({ stars }); draw(); rows.children[i - 1].focus(); }, attrs: { role: 'radio', 'aria-checked': i === stars, 'aria-label': tr`${i} sur 5` } }, icon('star')))); draw();
   const send = btn('Envoyer', async () => {
-    if (!ok()) return; send.disabled = true; send.textContent = 'Envoi…'; const body = made();
+    if (!ok()) return; send.disabled = true; send.textContent = I.t('Envoi…'); const body = made();
     try { const q = await fetch(REPORT_URL, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }), a = await q.json().catch(() => ({})); if (!q.ok || !a.ok) throw new Error(a.error || 'service absent'); store.set('report', { who: who.value }); shotPic = null; d.close(); toast(kind === 'note' ? 'Merci pour ta note !' : 'Merci, c\'est envoyé.'); }
-    catch (err) { console.warn(err); toast(/^Trop/.test(err.message) ? err.message : 'Envoi impossible pour l\'instant. « Enregistrer » garde ton message dans un fichier .vbug.'); } finally { send.disabled = false; send.textContent = 'Envoyer'; }
+    catch (err) { console.warn(err); toast(/^Trop/.test(err.message) ? err.message : 'Envoi impossible pour l\'instant. « Enregistrer » garde ton message dans un fichier .vbug.'); } finally { send.disabled = false; send.textContent = I.t('Envoyer'); }
   }, { className: 'primary' });
   const pick = el('input', { type: 'file', accept: 'image/*', hidden: true, onchange: async ev => { const f = ev.target.files[0]; if (!f) return; try { shotPic = shrink(await createImageBitmap(f)); report(kind); } catch { toast('Cette image ne se lit pas.'); } } });
   const shots = shotPic ? [el('figure', { className: 'grab' }, el('img', { src: shotPic, alt: 'Capture qui sera envoyée' }), btn('Retirer', () => { shotPic = null; report(kind); }, { className: 'danger' }))]
     : [tools(...(navigator.mediaDevices?.getDisplayMedia ? [['whole', "Capturer l'écran", async () => { shotPic = await shootScreen() ?? shotPic; report(kind); }]] : []), ...(cur ? [['image', 'Ma photo', () => { const c = pic(probe(cur.e, 1400)); L.stamp(c.getContext('2d'), cur.e, engine, c.width, c.height); shotPic = shrink(c); report(kind); }, { title: 'Joindre une petite copie de la photo affichée' }]] : []), ['plus', 'Une image', () => pick.click()]), pick];
   d.onpaste = async ev => { const f = [...ev.clipboardData.files].find(q => q.type.startsWith('image/')); if (!f || kind === 'note') return; ev.preventDefault(); try { shotPic = shrink(await createImageBitmap(f)); report(kind); } catch { toast('Cette image ne se lit pas.'); } };
-  $('#reportTitle').textContent = 'Ton avis'; $('#reportBody').replaceChildren(seg(...Object.entries(KINDS).map(([k, [t]]) => btn(t, () => report(k), { attrs: { 'aria-pressed': k === kind } }))), ...(kind === 'note' ? [rows] : []), text, ...(kind === 'note' ? [] : shots), el('label', { className: 'pickone' }, 'Pour te répondre (facultatif)', who), el('label', { className: 'tick' }, about, "Joindre la version, le navigateur, l'écran, les réglages et les dernières erreurs"),
+  $('#reportTitle').textContent = I.t('Ton avis'); $('#reportBody').replaceChildren(seg(...Object.entries(KINDS).map(([k, [t]]) => btn(t, () => report(k), { attrs: { 'aria-pressed': k === kind } }))), ...(kind === 'note' ? [rows] : []), text, ...(kind === 'note' ? [] : shots), el('label', { className: 'pickone' }, 'Pour te répondre (facultatif)', who), el('label', { className: 'tick' }, about, "Joindre la version, le navigateur, l'écran, les réglages et les dernières erreurs"),
     el('menu', {}, btn('Fermer', () => d.close()), ...(kind === 'bug' ? [btn('Enregistrer', () => { if (ok()) { const q = made(); save([new File([JSON.stringify(q)], `bug-${q.id}.vbug`, { type: 'application/x-virage-bug' })]); } }, { title: 'Garder ce rapport dans un fichier .vbug' })] : []), send)); $('#prefsDlg').close(); if (!d.open) d.showModal();
 }
 // Un .vbug reçu : le message, la capture, et de quoi revoir le problème. Il vient de n'importe qui : que du texte, et une image vérifiée.
 async function openBug(f) {
-  let q; try { if (f.size > 8e6) throw 0; q = JSON.parse(await f.text()); if (q?.virage !== 1 || typeof q.message !== 'string') throw 0; } catch { return toast(`« ${f.name} » n'est pas un rapport de bug lisible.`); }
+  let q; try { if (f.size > 8e6) throw 0; q = JSON.parse(await f.text()); if (q?.virage !== 1 || typeof q.message !== 'string') throw 0; } catch { return toast(tr`« ${f.name} » n'est pas un rapport de bug lisible.`); }
   const img = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(q.screenshot ?? '') ? q.screenshot : '', line = (k, v) => [el('dt', { textContent: k }), el('dd', { textContent: String(v).slice(0, 2000) })], look = q.edit && typeof q.edit === 'object' ? T.cleanLook(q.edit, DEF) : null, d = $('#reportDlg');
-  $('#reportTitle').textContent = 'Bug ' + String(q.id ?? '').slice(0, 12); $('#reportBody').replaceChildren(el('p', { className: 'said', textContent: q.message.slice(0, 3000) }), ...(img ? [el('figure', { className: 'grab' }, el('a', { href: img, download: 'capture.jpg', title: 'Enregistrer la capture' }, el('img', { src: img, alt: 'Capture jointe' })))] : []), el('dl', {}, ...(q.at ? line('date', q.at) : []), ...(q.contact ? line('contact', q.contact) : []), ...Object.entries(q.system && typeof q.system === 'object' ? q.system : {}).slice(0, 20).filter(([, v]) => v !== '').flatMap(([k, v]) => line(k.slice(0, 30), typeof v === 'object' ? JSON.stringify(v) : v))),
+  $('#reportTitle').textContent = 'Bug ' + String(q.id ?? '').slice(0, 12); $('#reportBody').replaceChildren(el('p', { className: 'said', textContent: I.raw(q.message.slice(0, 3000)) }), ...(img ? [el('figure', { className: 'grab' }, el('a', { href: img, download: 'capture.jpg', title: 'Enregistrer la capture' }, el('img', { src: img, alt: 'Capture jointe' })))] : []), el('dl', {}, ...(q.at ? line('date', q.at) : []), ...(q.contact ? line('contact', q.contact) : []), ...Object.entries(q.system && typeof q.system === 'object' ? q.system : {}).slice(0, 20).filter(([, v]) => v !== '').flatMap(([k, v]) => line(k.slice(0, 30), typeof v === 'object' ? JSON.stringify(v) : v))),
     el('menu', {}, btn('Fermer', () => d.close()), ...(look && Object.keys(q.edit).length ? [btn('Appliquer ses réglages', () => { Object.assign(cur.e, Object.fromEntries(Object.keys(DEF).filter(k => k in q.edit).map(k => [k, look[k]]))); d.close(); commit(); refresh(); }, { className: 'primary', disabled: !cur, title: cur ? 'Reproduire ses réglages sur ta photo' : "Ouvre d'abord une photo" })] : []))); if (!d.open) d.showModal();
 
 }
@@ -1520,7 +1528,7 @@ const ACTIONS = { // nom : [description, geste]
   help: ['Explications des réglages', () => { setHelp(!helping()); toast(helping() ? 'Explications affichées sous chaque réglage.' : 'Explications masquées. Elles restent visibles en survolant un nom.'); }],
   all: ['Réglages', () => goTab('all')], crop: ['Recadrer', () => goTab('crop')], layers: ['Déplacer un calque', () => goTab('layers')], brush: ['Pinceau', paintWith('brush', false)], heal: ['Effacer un objet', () => { goTab('brush'); brush.mode = 'heal'; refresh(); }], erase: ['Gomme', paintWith('brush', true)], line: ['Dégradé', paintWith('line', false)],
   text: ['Ajouter un texte', () => { goTab('layers'); addText(); }], ink: ['Prendre une couleur dans la photo', () => { goTab('brush'); brush.mode = 'color'; picking = 'ink'; refresh(); }], mono: ['Noir et blanc', mono], smaller: ['Pinceau plus petit', sizeBy(1 / 1.2)], bigger: ['Pinceau plus gros', sizeBy(1.2)],
-  undo: ['Annuler', () => travel('undo', 'redo')], redo: ['Rétablir', () => travel('redo', 'undo')], auto: ['Retouche auto', () => auto(true, true)], subject: ['Isoler le sujet', () => { goTab('magic'); isolate(); }], blurBack: ['Flouter le fond', () => { goTab('magic'); backdrop('blur'); }], colorize: ['Coloriser', () => colorize()], frame: ['Cadrage auto', () => { goTab('crop'); autoFrame(); }], styles: ['Styles', () => goTab('styles')], image: ['Ajouter une image', () => { goTab('layers'); $('#layerFile').click(); }],
+  undo: ['Annuler|geste', () => travel('undo', 'redo')], redo: ['Rétablir', () => travel('redo', 'undo')], auto: ['Retouche auto', () => auto(true, true)], subject: ['Isoler le sujet', () => { goTab('magic'); isolate(); }], blurBack: ['Flouter le fond', () => { goTab('magic'); backdrop('blur'); }], colorize: ['Coloriser', () => colorize()], frame: ['Cadrage auto', () => { goTab('crop'); autoFrame(); }], styles: ['Styles', () => goTab('styles')], image: ['Ajouter une image', () => { goTab('layers'); $('#layerFile').click(); }],
 };
 // Barre de raccourcis sur la photo : cinq au plus, choisis dans « Ton interface ». Pensée pour le doigt, utile aussi à la souris.
 const FACE = { before: 'eye', compare: 'split', zoom: 'big', clip: 'light', help: 'help', all: 'all', crop: 'crop', layers: 'layers', brush: 'brush', heal: 'erase', erase: 'erase', line: 'grad', text: 'type', ink: 'drop', mono: 'invert', undo: 'undo', redo: 'redo', auto: 'magic', subject: 'person', blurBack: 'blur', colorize: 'palette', frame: 'crop', styles: 'styles', image: 'image' };
@@ -1531,8 +1539,8 @@ const keysNow = () => { const mine = store.get('keys', {})[ui] ?? {}, out = Obje
 let learning = null; // geste dont on attend la nouvelle touche
 function showKeys() {
   const now = Object.fromEntries(Object.entries(keysNow()).map(([k, a]) => [a, k])), mine = Object.keys(store.get('keys', {})[ui] ?? {}).length;
-  const list = [ ui === 'lr' ? ['0 à 5', 'Noter la photo'] : [`1 à ${tabsNow().length}`, "Changer d'onglet"], ['← →', 'Photo précédente ou suivante'], ['Maj + glisser', 'Réglage dix fois plus précis'], ['Double-clic', 'Remettre un réglage à zéro'], ['Suppr', "Retirer l'ajout choisi"], ['Ctrl + Z / Maj + Z', 'Annuler, rétablir'], ['Ctrl + O / E', 'Ouvrir, exporter']];
-  $('#keysDlg dl').replaceChildren(...Object.entries(ACTIONS).filter(([a]) => a !== 'all' || ui === 'lr').flatMap(([a, [t]]) => [el('dt', {}, btn(learning === a ? 'Appuie…' : now[a]?.toUpperCase() ?? '+', () => { learning = a; showKeys(); }, { type: 'button', title: 'Changer cette touche', attrs: { 'aria-label': `${t} : ${now[a] ?? 'aucune touche'}. Changer`, 'aria-pressed': learning === a } })), el('dd', { textContent: t })]), ...list.flatMap(([k, t]) => [el('dt', { textContent: k }), el('dd', { textContent: t })]));
+  const list = [ ui === 'lr' ? ['0 à 5', 'Noter la photo'] : [tr`1 à ${tabsNow().length}`, "Changer d'onglet"], ['← →', 'Photo précédente ou suivante'], ['Maj + glisser', 'Réglage dix fois plus précis'], ['Double-clic', 'Remettre un réglage à zéro'], ['Suppr', "Retirer l'ajout choisi"], ['Ctrl + Z / Maj + Z', 'Annuler, rétablir'], ['Ctrl + O / E', 'Ouvrir, exporter']];
+  $('#keysDlg dl').replaceChildren(...Object.entries(ACTIONS).filter(([a]) => a !== 'all' || ui === 'lr').flatMap(([a, [t]]) => [el('dt', {}, btn(learning === a ? 'Appuie…' : now[a]?.toUpperCase() ?? '+', () => { learning = a; showKeys(); }, { type: 'button', title: 'Changer cette touche', attrs: { 'aria-label': tr`${I.t(t)} : ${now[a] ?? I.t('aucune touche')}. Changer`, 'aria-pressed': learning === a } })), el('dd', { textContent: t })]), ...list.flatMap(([k, t]) => [el('dt', { textContent: k }), el('dd', { textContent: t })]));
   $('#keysReset').hidden = !mine; $('#prefsDlg').close(); if (!$('#keysDlg').open) $('#keysDlg').showModal(); if (learning) $('#keysDlg dt [aria-pressed=true]').focus();
 }
 $('#keys').onclick = () => { learning = null; showKeys(); }; $('#keysReset').onclick = () => { store.set('keys', { ...store.get('keys', {}), [ui]: {} }); showKeys(); };
@@ -1600,7 +1608,7 @@ async function strips() { // la photo d'abord, les styles dès qu'ils sont prêt
 }
 function hang(pics) {
   const n = SHOW.length, set = on => { const big = matchMedia('(max-width: 700px)').matches ? 3.4 : 3; let x = 0; const total = n + (on < 0 ? 0 : big - 1); proof.querySelectorAll('canvas').forEach((c, i) => { const w = (i === on ? big : 1) / total * 100; c.style.clipPath = `inset(0 ${100 - x - w - .03}% 0 ${x}%)`; buttons_[i].style.flexGrow = i === on ? big : 1; buttons_[i].classList.toggle('on', i === on); x += w; }); };
-  const buttons_ = SHOW.map((name, i) => el('button', { onclick: () => demo(name), onpointerenter: ev => { if (ev.pointerType === 'mouse') set(i); }, onfocus: () => set(i), title: `Ouvrir cette photo en « ${name} »` }, el('span', { textContent: name })));
+  const buttons_ = SHOW.map((name, i) => el('button', { onclick: () => demo(name), onpointerenter: ev => { if (ev.pointerType === 'mouse') set(i); }, onfocus: () => set(i), title: tr`Ouvrir cette photo en « ${I.t(name)} »` }, el('span', { textContent: name })));
   proof.replaceChildren(...pics.map((p, i) => { const c = el('canvas', { width: 1600, height: 1000, attrs: { 'aria-hidden': 'true', style: `animation-delay:${i * 90}ms` } }); c.getContext('2d').drawImage(p, 0, 0); return c; }), el('div', {}, ...buttons_)); proof.onpointerleave = () => set(1); set(1);
 }
 const demo = name => dunes(2400, 1600).toBlob(async b => { await addFiles([new File([b], 'dunes.png', { type: 'image/png' })]); if (typeof name === 'string' && cur) { goTab('styles'); mood = Object.keys(MOODS).find(k => MOODS[k][name]) ?? mood; wear(name, PRESETS[name]); } }, 'image/png');

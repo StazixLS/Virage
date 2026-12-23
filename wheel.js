@@ -1,5 +1,6 @@
 // Cercle des couleurs : l'angle donne la teinte, l'éloignement du centre la vivacité.
 import { clamp } from './math.js';
+import { t as say, tr } from './i18n.js';
 export function toHsv(hex) {
   const [r, g, b] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255), v = Math.max(r, g, b), c = v - Math.min(r, g, b);
   const h = !c ? 0 : v === r ? ((g - b) / c + 6) % 6 : v === g ? (b - r) / c + 2 : (r - g) / c + 4; return [h * 60, v ? c / v : 0, v];
@@ -10,8 +11,8 @@ const el = (tag, props, ...kids) => { const n = Object.assign(document.createEle
 
 // Cercle seul. get() -> [angle, vivacité 0 à 1] ; set(angle, vivacité) à chaque mouvement ; done() une fois lâché. ring : couleurs du tour (css).
 export function disc({ name, get, set, done, ring, zero = () => set(get()[0], 0) }) {
-  const dot = el('b'), n = el('div', { className: 'disc', tabIndex: 0 }, dot); n.setAttribute('role', 'slider'); n.setAttribute('aria-label', name); n.setAttribute('aria-valuemin', 0); n.setAttribute('aria-valuemax', 360); if (ring) n.style.setProperty('--ring', ring);
-  const sync = () => { const [h, s] = get(), a = h * Math.PI / 180; dot.style.left = 50 + 50 * s * Math.cos(a) + '%'; dot.style.top = 50 - 50 * s * Math.sin(a) + '%'; n.setAttribute('aria-valuenow', Math.round(h)); n.setAttribute('aria-valuetext', `teinte ${Math.round(h)} degrés, force ${Math.round(s * 100)} %`); };
+  const dot = el('b'), n = el('div', { className: 'disc', tabIndex: 0 }, dot); n.setAttribute('role', 'slider'); n.setAttribute('aria-label', say(name)); n.setAttribute('aria-valuemin', 0); n.setAttribute('aria-valuemax', 360); if (ring) n.style.setProperty('--ring', ring);
+  const sync = () => { const [h, s] = get(), a = h * Math.PI / 180; dot.style.left = 50 + 50 * s * Math.cos(a) + '%'; dot.style.top = 50 - 50 * s * Math.sin(a) + '%'; n.setAttribute('aria-valuenow', Math.round(h)); n.setAttribute('aria-valuetext', tr`teinte ${Math.round(h)} degrés, force ${Math.round(s * 100)} %`); };
   const put = (h, s) => { set((h + 360) % 360, clamp(s, 0, 1)); sync(); };
   let from = null;
   const at = ev => { const r = n.getBoundingClientRect(), x = (ev.clientX - r.left) / r.width * 2 - 1, y = 1 - (ev.clientY - r.top) / r.height * 2, s = Math.hypot(x, y); put(Math.atan2(y, x) * 180 / Math.PI, s < .06 ? 0 : s); };
@@ -27,8 +28,8 @@ export function disc({ name, get, set, done, ring, zero = () => set(get()[0], 0)
 // Choix complet d'une couleur : cercle, clarté, code, couleurs qui vont avec. put(hex) en direct, done(hex) une fois choisi.
 export function colorWheel(value, put, done = put) {
   let [h, s, v] = toHsv(value); const hex = () => fromHsv(h, s, v), code = el('input', { type: 'text', value, maxLength: 7, spellcheck: false, className: 'code' }), light = el('input', { type: 'range', min: 0, max: 100, value: v * 100, className: 'shade' }), pals = el('div', { className: 'pals' }), now = el('i');
-  code.setAttribute('aria-label', 'Code de la couleur'); light.setAttribute('aria-label', 'Clarté');
-  const show = () => { const c = hex(); code.value = c; now.style.background = c; light.value = v * 100; light.style.setProperty('--to', fromHsv(h, s, 1)); pals.replaceChildren(...matching(c).map(m => { const b = el('button', { type: 'button', title: 'Va avec : ' + m, onclick: () => { [h, s, v] = toHsv(m); show(); put(m); done(m); } }); b.style.setProperty('--c', m); b.setAttribute('aria-label', 'Couleur assortie ' + m); return b; })); pad.sync(); };
+  code.setAttribute('aria-label', say('Code de la couleur')); light.setAttribute('aria-label', say('Clarté'));
+  const show = () => { const c = hex(); code.value = c; now.style.background = c; light.value = v * 100; light.style.setProperty('--to', fromHsv(h, s, 1)); pals.replaceChildren(...matching(c).map(m => { const b = el('button', { type: 'button', title: tr`Va avec : ${m}`, onclick: () => { [h, s, v] = toHsv(m); show(); put(m); done(m); } }); b.style.setProperty('--c', m); b.setAttribute('aria-label', tr`Couleur assortie ${m}`); return b; })); pad.sync(); };
   const pad = disc({ name: 'Teinte et vivacité', get: () => [h, s], set: (a, b) => { h = a; s = b; if (v < .15) v = 1; show_(); }, done: () => done(hex()) });
   const show_ = () => { const c = hex(); code.value = c; now.style.background = c; light.value = v * 100; light.style.setProperty('--to', fromHsv(h, s, 1)); put(c); };
   light.oninput = () => { v = light.value / 100; show_(); }; light.onchange = () => { show(); done(hex()); };

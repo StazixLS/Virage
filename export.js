@@ -1,5 +1,6 @@
 // Export : mise en page, encodage, écriture des formats que le navigateur ne sait pas faire.
 import * as M from './math.js';
+import { tr } from './i18n.js';
 import { remote } from './formats.js';
 import { fonts, stamp } from './layers.js';
 import { pack } from './project.js';
@@ -94,7 +95,7 @@ export async function renderFile(engine, p, opt, tick = () => {}) {
   const file = blob => new File([blob], p.file.name.replace(/\.[^.]*$/, '') + '-virage.' + type, { type: form.mime });
   if (type === 'tif') return file(await deepTiff(engine, p.e, L, back, tick));
   const c = Object.assign(document.createElement('canvas'), { width: TW, height: TH }), x = c.getContext('2d');
-  const fail = () => new Error(`${TW} × ${TH} px, c'est trop grand pour cet appareil. Choisis une taille plus petite.`);
+  const fail = () => new Error(tr`${TW} × ${TH} px, c'est trop grand pour cet appareil. Choisis une taille plus petite.`);
   if (!x) throw fail();
   for (let j = 0; j < H; j += 1024) {
     for (let i = 0; i < W; i += 1024) x.putImageData(engine.region(p.e, W, H, i, j, Math.min(1024, W - i), Math.min(1024, H - j)), L.x + i, L.y + j);
@@ -121,7 +122,7 @@ export async function renderFile(engine, p, opt, tick = () => {}) {
   if (form.lossy && max && blob.size > max) { // la meilleure qualité qui tient dans le poids demandé
     let lo = 5, hi = opt.quality; blob = null;
     while (hi - lo > 1) { const q = (lo + hi) >> 1, b = await encode(q); tick(.9); if (b.size <= max) { blob = b; lo = q; } else hi = q; }
-    if (!blob) throw new Error(`« ${p.file.name} » ne tient pas dans ${opt.maxMb} Mo. Choisis aussi une taille plus petite.`);
+    if (!blob) throw new Error(tr`« ${p.file.name} » ne tient pas dans ${opt.maxMb} Mo. Choisis aussi une taille plus petite.`);
   }
   c.width = c.height = 0;
   return file(blob);

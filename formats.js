@@ -1,4 +1,5 @@
 // Ouvre n'importe quelle photo. Renvoie soit { bitmap }, soit { raw } (lumière linéaire du capteur, demi-flottants).
+import { tr } from './i18n.js';
 const RAW = 'raw rwl rw2 cr2 cr3 crw nef nrw arw sr2 srf arq raf dng orf ori pef srw mrw iiq mos 3fr fff kdc dcr dcs k25 erf mef x3f ari gpr cap eip'.split(' ');
 const ext = f => (f.name ?? '').split('.').pop().toLowerCase();
 export const isRaw = f => RAW.includes(ext(f));
@@ -18,11 +19,11 @@ async function openRaw(file, maxTexture, note) {
       if (!half && /memory|limit/i.test(err.kind + err.message)) { half = true; f = await h.decode({ ...opt, demosaic: 'half-size' }); }
       else {
         const p = await h.preview(); if (p?.mimeType !== 'image/jpeg') throw err;
-        note(`« ${file.name} » : RAW non développable, j'ouvre l'aperçu JPEG qu'il contient.`);
+        note(tr`« ${file.name} » : RAW non développable, j'ouvre l'aperçu JPEG qu'il contient.`);
         return { bitmap: await createImageBitmap(new Blob([p.data], { type: p.mimeType })) };
       }
     }
-    if (half) note(`« ${file.name} » est trop lourde pour cet appareil : elle est ouverte en ${f.width} × ${f.height} px, export compris.`);
+    if (half) note(tr`« ${file.name} » est trop lourde pour cet appareil : elle est ouverte en ${f.width} × ${f.height} px, export compris.`);
     return { raw: { data: f.data, width: f.width, height: f.height, orientation: f.orientation, exposure: f.toneHint?.exposure ?? 0, curve: f.toneHint?.curve ?? [[0, 0], [1, 1]] } };
   } finally { h.close(); }
 }
