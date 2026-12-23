@@ -4,6 +4,7 @@ import { tr } from './i18n.js';
 import { remote } from './formats.js';
 import { fonts, stamp } from './layers.js';
 import { pack } from './project.js';
+import { readExif, writeExif } from './exif.js';
 
 export const FORMATS = {
   jpg: { name: 'JPEG', mime: 'image/jpeg', lossy: true, about: 'Lisible partout.' },
@@ -106,6 +107,7 @@ export async function renderFile(engine, p, opt, tick = () => {}) {
   if (framed || ['jpg', 'bmp', 'pdf'].includes(type)) { x.globalCompositeOperation = 'destination-over'; x.fillStyle = opt.color; x.fillRect(0, 0, TW, TH); }
   // Au-delà de la limite d'un appareil (iPhone surtout), le canvas reste vide sans erreur : on vérifie.
   if (engine.region(p.e, W, H, W - 1, H - 1, 1, 1).data[3] && !x.getImageData(L.x + W - 1, L.y + H - 1, 1, 1).data[3]) throw fail();
+  const info = type === 'jpg' && opt.meta ? readExif(new Uint8Array(await p.file.slice(0, 4e6).arrayBuffer())) : null; // l'en-tête suffit
   const encode = async (q, k = c) => {
     const { width: TW, height: TH } = k, x = k.getContext('2d');
     if (type === 'bmp') return bmp(x.getImageData(0, 0, TW, TH));
@@ -113,6 +115,7 @@ export async function renderFile(engine, p, opt, tick = () => {}) {
     if (type !== 'avif' && type !== 'jxl') {
       const b = await new Promise(r => k.toBlob(r, mime, q / 100)); if (!b) throw fail();
       if (type === 'pdf') return pdf(new Uint8Array(await b.arrayBuffer()), TW, TH);
+      if (info && b.type === 'image/jpeg') return new Blob([writeExif(new Uint8Array(await b.arrayBuffer()), info, opt.meta === 'all')], { type: mime });
       if (b.type === mime) return b; // Safari ne sait pas écrire le WebP et rend un PNG à la place
     }
     const { data } = x.getImageData(0, 0, TW, TH);

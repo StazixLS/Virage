@@ -151,3 +151,17 @@ assert.deepEqual([...K.mix({ ...box, d: box.d.map(v => v && 255) }, { ...box, d:
 // Traduction : mêmes valeurs insérées des deux côtés.
 const marks = q => (q.match(/\{\d\}/g) ?? []).sort().join(); for (const [fr, en] of Object.entries((await import('./lang/en.js')).default)) { assert.equal(marks(en), marks(fr), fr); assert.ok(en.trim(), fr); }
 console.log('ok');
+
+{ // fusion de photos : recalage à main levée, passants, bruit, HDR
+  const X = await import('./merge.js'), W = 420, H = 300, tex = (x, y) => 120 + 45 * Math.sin(x / 7 + Math.sin(y / 11) * 2) + 40 * Math.cos(y / 6 + x / 23) + 25 * Math.sin((x * y) / 900), shot = (f, g = v => v, extra) => { const data = new Uint8ClampedArray(W * H * 4); for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const v = g(tex(...f(x, y))), i = (y * W + x) * 4, p = extra?.(x, y); data[i] = data[i + 1] = data[i + 2] = p ?? v; data[i + 3] = 255; } return { data, w: W, h: H }; };
+  const A = shot((x, y) => [x, y]), r = .012, inv = (x, y) => { const X1 = x - 9.4, Y1 = y + 5.7; return [Math.cos(r) * X1 + Math.sin(r) * Y1, -Math.sin(r) * X1 + Math.cos(r) * Y1]; }; // B(T(p)) = A(p), T : rotation r puis décalage (9.4, -5.7)
+  const T = X.align(A, shot(inv, v => v * .55, (x, y) => (x > 60 && x < 120 && y > 90 && y < 200 ? 20 : undefined))); near(T.x, 9.4, .4); near(T.y, -5.7, .4); near(T.b, r, .002); near(T.a, 1, .004);
+  const px = (...v) => new Uint8ClampedArray([...v, 255]), one = (k, ...l) => X.stackPixels(k, l, new Uint8ClampedArray(4))[0]; assert.equal(one('people', px(100, 0, 0), px(10, 0, 0), px(102, 0, 0)), 100); assert.equal(one('light', px(9, 0, 0), px(250, 0, 0)), 250); near(one('clean', px(100, 0, 0), px(104, 0, 0), px(250, 0, 0)), 102, 1); assert.equal(one('long', px(100, 0, 0), px(200, 0, 0)), 150); assert.equal(X.stackPixels('people', [px(80, 0, 0), new Uint8ClampedArray(4)], new Uint8ClampedArray(4))[0], 80);
+  const same = await X.blend('hdr', 2, W, H, () => A.data, new Uint8ClampedArray(W * H * 4)); let worst = 0; for (let i = 0; i < same.length; i++) worst = Math.max(worst, Math.abs(same[i] - A.data[i])); assert.ok(worst <= 1, 'deux photos identiques redonnent la même : ' + worst);
+}
+{ // infos de prise de vue : relues, réécrites, sans le lieu si on n'en veut pas
+  const E = await import('./exif.js'), str = s => new TextEncoder().encode(s + '\0'), info = { main: [[0x10f, 2, 6, str('Canon')], [0x110, 2, 3, str('R5')]], shot: [[0x8827, 3, 1, new Uint8Array([144, 1])], [0x9003, 2, 20, str('2026:12:23 10:00:00')]], gps: [[1, 2, 2, str('N')], [2, 5, 3, new Uint8Array(24).fill(1)]] };
+  const plain = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 4, 1, 1, 0xff, 0xda, 7]), all = E.writeExif(plain, info, true), no = E.writeExif(plain, info, false); assert.deepEqual(E.readExif(all), info); assert.deepEqual(E.readExif(no), { ...info, gps: [] }); assert.deepEqual([...all.slice(-3)], [0xff, 0xda, 7]); assert.deepEqual([...all.slice(0, 10)], [0xff, 0xd8, 0xff, 0xe0, 0, 4, 1, 1, 0xff, 0xe1]);
+  assert.equal(E.readExif(plain), null); for (let i = 0; i < 300; i++) { const bad = all.slice(); for (let k = 0; k < 8; k++) bad[20 + (i * 37 + k * 53) % (bad.length - 20)] = (i * 91 + k * 17) & 255; E.readExif(bad); } // un fichier abîmé ne casse rien
+}
+console.log('fusion et infos ok');

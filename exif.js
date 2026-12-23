@@ -1,0 +1,26 @@
+// Infos de prise de vue : relues dans la photo d'origine (JPEG, HEIC, RAW à base de TIFF), réécrites dans le JPEG exporté.
+// On ne recopie que des champs connus, jamais le bloc entier : ni miniature d'origine, ni notes cachées du fabricant.
+const SIZE = { 1: 1, 2: 1, 3: 2, 4: 4, 5: 8, 7: 1, 9: 4, 10: 8 }, MAIN = [0x10f, 0x110, 0x13b, 0x8298], SHOT = [0x829a, 0x829d, 0x8822, 0x8827, 0x9003, 0x9010, 0x9011, 0x9204, 0x9207, 0x9209, 0x920a, 0xa403, 0xa405, 0xa433, 0xa434], GPS = [1, 2, 3, 4, 5, 6, 7, 29];
+
+function start(b) { // début du bloc TIFF
+  const tiff = i => (b[i] === 0x49 && b[i + 1] === 0x49 && b[i + 2] === 42) || (b[i] === 0x4d && b[i + 1] === 0x4d && b[i + 3] === 42); if (tiff(0)) return 0;
+  for (let i = 0; i < b.length - 14; i++) if (b[i] === 0x45 && b[i + 1] === 0x78 && b[i + 2] === 0x69 && b[i + 3] === 0x66 && !b[i + 4] && !b[i + 5] && tiff(i + 6)) return i + 6; return -1;
+}
+// Rend { main, shot, gps } : des listes de [numéro, type, nombre, octets en petit-boutiste], ou null.
+export function readExif(b) {
+  const at = start(b); if (at < 0) return null; const v = new DataView(b.buffer, b.byteOffset + at, b.length - at), le = b[at] === 0x49;
+  const dir = (o, want, links = {}) => { const out = []; if (!(o > 0) || o + 2 > v.byteLength) return out; const n = Math.min(200, v.getUint16(o, le));
+    for (let i = 0; i < n && o + 14 + i * 12 <= v.byteLength; i++) { const p = o + 2 + i * 12, id = v.getUint16(p, le), type = v.getUint16(p + 2, le), count = v.getUint32(p + 4, le); if (id in links) { links[id] = v.getUint32(p + 8, le); continue; } if (!want.includes(id) || !SIZE[type] || !count || count > 400) continue;
+      const len = SIZE[type] * count, q = len > 4 ? v.getUint32(p + 8, le) : p + 8; if (q + len > v.byteLength) continue; const raw = new Uint8Array(len), w = new DataView(raw.buffer), unit = type === 5 || type === 10 ? 4 : SIZE[type]; for (let k = 0; k < len; k += unit) unit === 1 ? w.setUint8(k, v.getUint8(q + k)) : unit === 2 ? w.setUint16(k, v.getUint16(q + k, le), true) : w.setUint32(k, v.getUint32(q + k, le), true); out.push([id, type, count, raw]); }
+    return out.sort((a, z) => a[0] - z[0]); };
+  try { const links = { 0x8769: 0, 0x8825: 0 }, main = dir(v.getUint32(4, le), MAIN, links), shot = dir(links[0x8769], SHOT), gps = dir(links[0x8825], GPS); return main.length + shot.length + gps.length ? { main, shot, gps } : null; } catch { return null; }
+}
+// Un JPEG avec ces infos. L'image exportée est déjà droite : l'orientation d'origine n'est pas recopiée.
+export function writeExif(jpeg, x, gps) {
+  const u32 = n => { const b = new Uint8Array(4); new DataView(b.buffer).setUint32(0, n, true); return b; }, lists = [[...x.main], [...x.shot], gps ? [...x.gps] : []], links = [0x8769, 0x8825]; links.forEach((id, i) => { if (lists[i + 1].length) lists[0].push([id, 4, 1, null, i + 1]); }); lists[0].sort((a, b) => a[0] - b[0]);
+  const starts = []; let end = 8; for (const l of lists) { starts.push(end); if (l.length) end += 6 + 12 * l.length + l.reduce((s, q) => s + (q[3]?.length > 4 ? q[3].length + (q[3].length & 1) : 0), 0); }
+  const out = new Uint8Array(end), v = new DataView(out.buffer); out.set([0x49, 0x49, 42, 0, 8]);
+  lists.forEach((l, i) => { if (!l.length) return; let p = starts[i], far = p + 6 + 12 * l.length; v.setUint16(p, l.length, true); p += 2; for (const [id, type, count, raw, to] of l) { const b = raw ?? u32(starts[to]); v.setUint16(p, id, true); v.setUint16(p + 2, type, true); v.setUint32(p + 4, count, true); if (b.length > 4) { v.setUint32(p + 8, far, true); out.set(b, far); far += b.length + (b.length & 1); } else out.set(b, p + 8); p += 12; } });
+  if (end + 8 > 65535) return jpeg; let i = 2; if (jpeg[2] === 0xff && jpeg[3] === 0xe0) i += 2 + (jpeg[4] << 8 | jpeg[5]); // après l'en-tête JFIF
+  const n = end + 8, r = new Uint8Array(jpeg.length + n + 2); r.set(jpeg.subarray(0, i)); r.set([0xff, 0xe1, n >> 8, n & 255, 0x45, 0x78, 0x69, 0x66, 0, 0], i); r.set(out, i + 10); r.set(jpeg.subarray(i), i + 10 + end); return r;
+}
