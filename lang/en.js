@@ -1124,4 +1124,6 @@ export default {
   "La sélection": "The selection",
   "Déplacer un morceau de la photo": "Move a piece of the photo",
   "Entoure le morceau, puis glisse-le où tu veux.": "Circle the piece, then drag it anywhere.",
+  "Tu retouches": "You are editing",
+  "Choisir ce que tu retouches": "Choose what you are editing",
 };

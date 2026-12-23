@@ -14,6 +14,6 @@ if (page) {
   document.documentElement.lang = lang;
   if (lang !== 'fr') { // page déjà écrite en français
     const walk = document.createTreeWalker(document.documentElement, NodeFilter.SHOW_TEXT); for (let n; (n = walk.nextNode());) { const s = n.nodeValue.trim(); if (s && !/SCRIPT|STYLE/.test(n.parentNode.nodeName)) n.nodeValue = n.nodeValue.replace(s, () => t(s)); }
-    for (const n of document.querySelectorAll('[title], [aria-label], .links a, meta[name=description]')) for (const a of ['title', 'aria-label', 'content', 'href']) if (n.hasAttribute(a)) n.setAttribute(a, t(n.getAttribute(a)));
+    for (const n of document.querySelectorAll('[title], [aria-label], [placeholder], .links a, meta[name=description]')) for (const a of ['title', 'aria-label', 'placeholder', 'content', 'href']) if (n.hasAttribute(a)) n.setAttribute(a, t(n.getAttribute(a)));
   }
 }
