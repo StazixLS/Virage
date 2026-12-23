@@ -30,7 +30,7 @@ Tout est statique : n'importe quel hébergeur en HTTPS convient. Aucun fichier n
 « Ton avis » (notes, bugs, idées) a besoin en plus de la fonction `functions/api/report.js`, faite pour Cloudflare Pages, qui la trouve toute seule. Dans Pages, Settings, Variables and Secrets, ajoute en secret :
 
 - `DISCORD_WEBHOOK` : l'adresse du webhook d'un salon Discord ; ou
-- `DISCORD_BOT_TOKEN` et `DISCORD_USER_ID` : un bot qui envoie un message privé.
+- `DISCORD_BOT_TOKEN` et `DISCORD_USER_ID` : un bot qui envoie un message privé. Avec `DISCORD_PUBLIC_KEY` en plus, chaque message a un bouton « Supprimer » (adresse à donner à Discord : `https://<site>/api/interact`).
 
 Ne mets jamais ces valeurs dans le code. Si le site est hébergé ailleurs, change `REPORT_URL` dans `app.js` et ajoute la variable `ALLOW_ORIGIN` avec l'adresse du site.
 
