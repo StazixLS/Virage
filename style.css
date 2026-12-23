@@ -330,3 +330,5 @@ dialog { scroll-padding-bottom: 80px; } dialog:not(#exportDlg, #findDlg) menu { 
 #zoom::after { content: ""; border: 4px solid transparent; border-bottom-color: currentColor; margin: -4px 0 0 7px; opacity: .7; }
 #zoomBox .num button { visibility: visible; opacity: 1; display: inline-flex; width: 32px; min-width: 32px; min-height: 32px; background: var(--up); }
 #zoomBox .chips { display: grid; grid-template-columns: auto repeat(4, 1fr); } #zoomBox .chips button { padding: 0 6px; }
+#toast button { margin: 0 -8px 0 12px; min-height: 32px; background: var(--accent); color: var(--on); font-weight: 650; } #toast.on button { pointer-events: auto; }
+#toast.on:has(button) { display: flex; align-items: center; max-width: min(92vw, 640px); } #toast button { flex: none; }

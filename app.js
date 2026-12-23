@@ -86,8 +86,10 @@ const store = {
   get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { toast("Stockage du navigateur indisponible ou plein : les réglages ne seront pas gardés après fermeture."); return false; } },
 };
+const EVERY = () => [...Object.keys(DEF), 'curve', 'crop', 'strokes', 'zones', 'layers', 'heals', 'spread', 'sel', 'lut', 'art', 'artOn'];
 let toastTimer;
-function toast(msg) { const t = $('#toast'); try { t.hidePopover?.(); t.showPopover?.(); } catch { /* vieux navigateur */ } t.textContent = I.t(msg); void t.offsetWidth; t.classList.add('on'); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('on'), 5000); } // popover : visible aussi par-dessus une fenêtre ouverte
+// act : [texte du bouton, geste]
+function toast(msg, act) { const t = $('#toast'); try { t.hidePopover?.(); t.showPopover?.(); } catch { /* vieux navigateur */ } t.textContent = I.t(msg); if (act) t.append(el('button', { textContent: act[0], onclick: () => { t.classList.remove('on'); act[1](); } })); void t.offsetWidth; t.classList.add('on'); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('on'), act ? 9000 : 5000); } // popover : visible aussi par-dessus une fenêtre ouverte
 // Question courte avec deux boutons. Renvoie vrai si on accepte.
 async function askText(title, value, yes, note = '') { // comme ask, avec une ligne à remplir ; rend le texte, ou rien
   const n = el('input', { type: 'text', value, maxLength: 60, attrs: { 'aria-label': title } }), done = ask(title, note, yes, false, n); n.select(); return (await done) ? n.value.trim() : '';
@@ -204,12 +206,13 @@ async function addFiles(files, first) {
       if (known) { last ??= known; continue; }
       const small = await thumb(file, engine.maxTexture);
       const before = store.get(key, null), p = { file, key, e: complete(file.e ?? before ?? {}), undo: file.e && before ? [JSON.stringify(complete(before))] : [], redo: [], thumb: el('canvas', { width: small?.width ?? 120, height: 120 }) };
+      p.again = !file.key && !!before && changed(EVERY(), p.e);
       if (small) { p.thumb.getContext('2d').drawImage(small, 0, 0); small.close(); }
       p.btn = el('button', { draggable: true, oncontextmenu: ev => { ev.preventDefault(); if (busy || home || !$('#spot').showPopover) return; popMenu([['help', 'Infos de la photo', () => photoInfo(p)], ...(visible().length > 1 ? [['split', 'Comparer et trier', sortShots]] : []), ['trash', 'Fermer cette photo', () => closePhoto(p), 1]], ev.clientX, ev.clientY); }, ondragstart: ev => ev.dataTransfer.setData('text/virage', key), title: I.raw(file.name), onclick: () => show(p), attrs: { 'aria-label': file.name } }, p.thumb);
       photos.push(p); if (holes[i].isConnected) holes[i].replaceWith(p.btn); else $('#film').append(p.btn); if (first ? key === first : !last) { last = p; if (!cur) mould(p); } if (file.e) store.set(key, p.e); if (!file.key || file.fresh) remember(p);
     } catch (err) { console.warn(file.name, err); toast(unreadable(file)); } finally { holes[i].remove(); }
   }
-  last ??= first && photos[0]; if (last) await show(last); if (!cur) opening(false); else filmBar();
+  last ??= first && photos[0]; if (last) await show(last); if (last?.again && cur === last) toast('Tu avais déjà retouché cette photo : tes réglages sont revenus.', ['Repartir de zéro', () => cur === last && $('#reset').click()]); if (last) last.again = false; if (!cur) opening(false); else filmBar();
 }
 async function show(p) {
   if (busy) return;
@@ -257,7 +260,7 @@ function buttons() {
 }
 // Montre ce qui a été touché : boutons de remise à zéro et points sur les onglets.
 function marks() {
-  $('#reset').disabled = !cur || !changed([...Object.keys(DEF), 'curve', 'crop', 'strokes', 'zones', 'layers', 'heals', 'spread', 'sel', 'lut', 'art', 'artOn']); if (!cur) return;
+  $('#reset').disabled = !cur || !changed(EVERY()); if (!cur) return;
   for (const b of document.querySelectorAll('[data-keys]')) { const on = changed(b.dataset.keys.split(' ')); if (b.classList.contains('undoAll')) { if (!grab) b.hidden = !on; } else b.classList.toggle('on', on); }
 }
 function setLook(e, p = cur) { if (p === cur) morphFrom(p.e); p.e = { ...complete(e), ...Object.fromEntries(LOCAL.map(k => [k, p.e[k]])) }; commit(p); }
@@ -2018,7 +2021,7 @@ $('#keysDlg').addEventListener('keydown', ev => {
   ev.preventDefault(); const k = ev.key.toLowerCase(), all = store.get('keys', {}), taken = keysNow()[k], mine = { ...all[ui], [learning]: k }; if (taken && taken !== learning) mine[taken] = ''; store.set('keys', { ...all, [ui]: mine }); learning = null; showKeys();
 }); $('#close').onclick = () => cur && closePhoto(cur); $('#new').onclick = $('#new2').onclick = openNew;
 wide.onchange = () => { buildTabs(); refresh(); };
-$('#reset').onclick = () => resetKeys([...Object.keys(DEF), 'curve', 'crop', 'strokes', 'zones', 'layers', 'heals', 'spread', 'sel', 'lut', 'art', 'artOn'], 'Tout est remis à zéro. « Annuler » pour revenir.');
+$('#reset').onclick = () => resetKeys(EVERY(), 'Tout est remis à zéro. « Annuler » pour revenir.');
 $('#clip').onclick = () => { clip = !clip; $('#clip').setAttribute('aria-pressed', clip); paint(); };
 addEventListener('dragover', ev => { ev.preventDefault(); document.body.classList.add('over'); });
 addEventListener('dragleave', ev => { if (!ev.relatedTarget) document.body.classList.remove('over'); });
