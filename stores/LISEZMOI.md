@@ -65,4 +65,6 @@ Dès cette étape, tout le monde peut installer Virage sans boutique, avec le bo
 
 **Questions sur les données** : les photos ne sont ni envoyées ni collectées. Seul « Ton avis » envoie quelque chose, si la personne le décide : message, note, contact facultatif, et pour un bug une capture et des infos techniques. Adresse à donner pour la vie privée : `confidentialite.html` (ou `privacy.html`).
 
+**Apple** : ces captures et cette icône sont prévues pour Windows et Android. App Store Connect demande ses propres tailles : images à refaire à ce moment-là.
+
 Sources vérifiées le 23 décembre 2026 : [Microsoft](https://learn.microsoft.com/en-us/windows/apps/publish/whats-new-individual-developer), [Google, tests](https://support.google.com/googleplay/android-developer/answer/14151465?hl=en), [Google, prix](https://support.google.com/googleplay/android-developer/answer/6112435?hl=en), [Chrome, lien site et app](https://developer.chrome.com/docs/android/trusted-web-activity/android-for-web-devs), [Apple, prix](https://developer.apple.com/programs/enroll/), [Apple, règles](https://developer.apple.com/app-store/review/guidelines/), [PWABuilder, questions](https://github.com/pwa-builder/pwabuilder/blob/main/docs/builder/faq.md).
