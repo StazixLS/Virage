@@ -22,11 +22,12 @@ async function handle({ request, env }, json) {
   let b, sealed = false; try { ({ data: b, sealed } = await unseal(raw)); } catch (err) { if (err.message === 'modifié') return json({ ok: false, error: 'Rapport modifié : refusé' }, 400); /* le reste est traité juste après */ } if (!b || typeof b !== 'object' || !Object.hasOwn(KINDS, b.kind ?? '')) return json({ ok: false, error: 'Format invalide' }, 400);
   if (b.website) return json({ ok: true }); // piège à robots
   const message = clip(b.message, 3000).trim(), stars = Number.isInteger(b.stars) && b.stars >= 1 && b.stars <= 5 ? b.stars : 0; if (message.length < 5 || (b.kind === 'note' && !stars)) return json({ ok: false, error: 'Message trop court' }, 400);
-  // Avec un code bêta (BETA_CODES, séparés par des virgules) : 40 envois par heure. Sans : 5 par heure, dont 2 idées par jour et 1 note par semaine. Un code faux compte comme un envoi, pour qu'on ne puisse pas en essayer des milliers.
+  // Avec un code bêta (BETA_CODES, séparés par des virgules) : 40 envois par heure. Sans : 5 par heure, dont 2 idées et 3 bugs par jour, et 1 note par semaine. Un code faux compte comme un envoi, pour qu'on ne puisse pas en essayer des milliers.
   const ip = request.headers.get('cf-connecting-ip') || 'x', code = clip(b.beta, 80).trim(), tester = !!code && String(env.BETA_CODES ?? '').split(',').map(q => q.trim()).includes(code);
   if (await tooMany(ip, tester ? 'beta' : 'tous', tester ? 40 : 5, 3600)) return json({ ok: false, error: 'Trop de messages en une heure. Réessaie plus tard.' }, 429);
   if (code && !tester) return json({ ok: false, error: "Ce code bêta n'est pas valable. Corrige-le ou efface-le." }, 403);
   if (b.kind === 'idea' && !tester && await tooMany(ip, 'idees', 2, 86400)) return json({ ok: false, error: "Trop d'idées pour aujourd'hui. Réessaie demain, ou entre ton code bêta." }, 429);
+  if (b.kind === 'bug' && !tester && await tooMany(ip, 'bugs', 3, 86400)) return json({ ok: false, error: "Trop de bugs pour aujourd'hui. Réessaie demain, ou entre ton code bêta." }, 429);
   if (b.kind === 'note' && !tester && await tooMany(ip, 'notes', 1, 604800)) return json({ ok: false, error: 'Tu as déjà noté Virage cette semaine. Merci !' }, 429);
   const id = /^[0-9a-f]{6}$/.test(b.id) ? b.id : crypto.randomUUID().slice(0, 6), sys = flat(b.system), fields = [['Version', sys.version], ['Onglet', sys.onglet], ['Écran', sys.ecran], ['Contact', b.contact], ['Appareil', sys.appareil]].filter(q => q[1]).map(([name, v]) => ({ name, value: clip(v, 200), inline: name !== 'Appareil' }));
   fields.push({ name: 'Authenticité', value: sealed ? '✅ Authentique' : "⚠️ Suspect : envoyé sans la protection de l'app (vieille version, ou fait à la main)", inline: false });

@@ -1358,10 +1358,11 @@ export default {
   "Certaines photos ne se raccordent pas aux autres : je les ai mises de côté. Relance pour assembler le reste.": "Some photos don't join up with the others, so I set them aside. Run it again to stitch the rest.",
   "Ces photos ne se raccordent pas. Il faut environ un tiers de l'image en commun, et tourner sans se déplacer.": "These photos don't join up. They need about a third of the picture in common, and you have to turn without moving.",
   "Code bêta-testeur": "Beta tester code",
-  "Avec un code, tu peux envoyer plus d'idées et de bugs. Sans code : 2 idées par jour.": "With a code you can send more ideas and bugs. Without one: 2 ideas a day.",
   "Ce code bêta n'est pas valable. Corrige-le ou efface-le.": "This beta code isn't valid. Fix it or clear it.",
   "Trop d'idées pour aujourd'hui. Réessaie demain, ou entre ton code bêta.": "Too many ideas for today. Try again tomorrow, or enter your beta code.",
   "Tu as déjà noté Virage cette semaine. Merci !": "You already rated Virage this week. Thank you!",
   "« {0} » a été modifié ou abîmé après son enregistrement : je ne l'ouvre pas.": "“{0}” was changed or damaged after it was saved, so it won't be opened.",
   "Suspect : ce rapport n'a pas la protection de Virage. Il vient d'une vieille version, ou il a été fait à la main.": "Suspicious: this report doesn't have Virage's protection. It comes from an old version, or it was made by hand.",
+  "Avec un code, tu peux envoyer plus d'idées et de bugs. Sans code : 2 idées et 3 bugs par jour.": "With a code you can send more ideas and bugs. Without one: 2 ideas and 3 bugs a day.",
+  "Trop de bugs pour aujourd'hui. Réessaie demain, ou entre ton code bêta.": "Too many bugs for today. Try again tomorrow, or enter your beta code.",
 };
