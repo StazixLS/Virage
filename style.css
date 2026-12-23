@@ -333,3 +333,5 @@ dialog { scroll-padding-bottom: 80px; } dialog:not(#exportDlg, #findDlg) menu { 
 #toast button { margin: 0 -8px 0 12px; min-height: 32px; background: var(--accent); color: var(--on); font-weight: 650; } #toast.on button { pointer-events: auto; }
 #toast.on:has(button) { display: flex; align-items: center; max-width: min(92vw, 640px); } #toast button { flex: none; }
 .nine + .chips { margin-top: 10px; }
+#outOpts input.wide[type=text] { text-align: left; }
+#outOpts .chips + .hint { margin-top: 8px; }
