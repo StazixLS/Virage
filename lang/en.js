@@ -1365,4 +1365,10 @@ export default {
   "Suspect : ce rapport n'a pas la protection de Virage. Il vient d'une vieille version, ou il a été fait à la main.": "Suspicious: this report doesn't have Virage's protection. It comes from an old version, or it was made by hand.",
   "Avec un code, tu peux envoyer plus d'idées et de bugs. Sans code : 2 idées et 3 bugs par jour.": "With a code you can send more ideas and bugs. Without one: 2 ideas and 3 bugs a day.",
   "Trop de bugs pour aujourd'hui. Réessaie demain, ou entre ton code bêta.": "Too many bugs for today. Try again tomorrow, or enter your beta code.",
+  "Va là où est le bug.": "Go to where the bug is.",
+  "Capturer (F8)": "Capture (F8)",
+  "Capturer un bug": "Capture a bug",
+  "Capturer l'écran. F8 le fait depuis n'importe où": "Capture the screen. F8 does it from anywhere",
+  "Astuce : F8 capture ce que tu vois, n'importe quand, même avec un menu ouvert.": "Tip: F8 captures what you see at any time, even with a menu open.",
+  "Fais une capture avec ton téléphone, puis touche « Une image ». Ton texte est gardé.": "Take a screenshot with your phone, then tap “An image”. Your text is kept.",
 };

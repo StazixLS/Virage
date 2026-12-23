@@ -42,5 +42,6 @@ async function handle({ request, env }, json) {
 const cors = env => (env.ALLOW_ORIGIN ? { 'access-control-allow-origin': env.ALLOW_ORIGIN, 'access-control-allow-headers': 'content-type', 'access-control-allow-methods': 'POST', vary: 'Origin' } : {});
 export const onRequestOptions = ({ env }) => new Response(null, { status: 204, headers: cors(env) });
 export async function onRequestPost(ctx) {
-  const json = (o, status = 200) => Response.json(o, { status, headers: cors(ctx.env) }); try { return await handle(ctx, json); } catch (err) { console.error('report', err?.message); return json({ ok: false, error: 'Erreur du serveur' }, 500); }
+  const json = (o, status = 200) => Response.json(o, { status, headers: { ...cors(ctx.env), 'x-version': String(ctx.env.CF_PAGES_COMMIT_SHA ?? '').slice(0, 7) } }); // x-version : pour vérifier ce qui tourne vraiment après une publication
+  try { return await handle(ctx, json); } catch (err) { console.error('report', err?.message); return json({ ok: false, error: 'Erreur du serveur' }, 500); }
 }

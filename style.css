@@ -337,3 +337,5 @@ dialog { scroll-padding-bottom: 80px; } dialog:not(#exportDlg, #findDlg) menu { 
 #outOpts .chips + .hint { margin-top: 8px; }
 #reportBody details input { width: 100%; min-height: 36px; margin-top: 8px; background: var(--up); color: inherit; border: 0; border-radius: 5px; padding: 4px 10px; font: inherit; user-select: text; -webkit-user-select: text; }
 .doubt { display: flex; gap: 9px; align-items: flex-start; margin: 0 0 10px; padding: 9px 11px; border-radius: 5px; background: var(--up); font-weight: 600; } .doubt svg { flex: none; }
+#shootBar { position: fixed; inset: auto auto calc(18px + env(safe-area-inset-bottom)) 50%; transform: translateX(-50%); margin: 0; border: 0; padding: 8px 8px 8px 14px; border-radius: 7px; background: var(--text); color: var(--panel); font-weight: 550; width: max-content; max-width: 94vw; align-items: center; gap: 8px; box-shadow: 0 8px 30px #0006; } #shootBar:popover-open { display: flex; } #shootBar[hidden] { display: none; }
+#shootBar button { min-height: 34px; } #shootBar button:not(.primary) { background: none; color: inherit; }
