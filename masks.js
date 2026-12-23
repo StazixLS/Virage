@@ -44,11 +44,11 @@ export function flood({ data: d, width: w, height: h }, x, y, tol, near = true) 
 // shortcut: un ciel de nuit, ou vu à travers un feuillage dense, n'est pas pris en entier ; passer à une IA de segmentation si ça gêne.
 export function sky({ data: d, width: w, height: h }) {
   const lum = i => .3 * d[i * 4] + .59 * d[i * 4 + 1] + .11 * d[i * 4 + 2], fits = i => { const r = d[i * 4], g = d[i * 4 + 1], b = d[i * 4 + 2], l = lum(i); return l > 60 && !(g > r + 6 && g > b + 6) && (b >= r - 12 || l > 135); };
-  const step = (i, j) => Math.max(...[0, 1, 2].map(c => Math.abs(d[i * 4 + c] - d[j * 4 + c]))), pale = i => lum(i) > 165 && d[i * 4 + 2] >= d[i * 4] - 12, o = new Uint8Array(w * h), q = []; let n = 0;
-  for (let x = 0; x < w; x++) if (fits(x)) { o[x] = 255; q.push(x); }
+  const step = (i, j) => Math.max(...[0, 1, 2].map(c => Math.abs(d[i * 4 + c] - d[j * 4 + c]))), pale = i => lum(i) > 165 && d[i * 4 + 2] >= d[i * 4] - 12, calm = j => { const X = j % w; return [X ? j - 1 : j, X < w - 1 ? j + 1 : j, j >= w ? j - w : j, j + w < w * h ? j + w : j].every(i => step(i, j) < 24); }, o = new Uint8Array(w * h), ref = new Float32Array(w * h * 3), q = []; let n = 0; // ref : la couleur moyenne du ciel en chemin, pour qu'un pixel de bord flou n'ouvre pas la porte au visage
+  for (let x = 0; x < w; x++) if (fits(x)) { o[x] = 255; q.push(x); for (let c = 0; c < 3; c++) ref[x * 3 + c] = d[x * 4 + c]; }
   if (q.length < w * .15) return null;
-  while (q.length) { const i = q.pop(), X = i % w; n++; for (const j of [X ? i - 1 : -1, X < w - 1 ? i + 1 : -1, i - w, i + w]) if (j >= 0 && j < o.length && !o[j] && fits(j) && step(i, j) < (pale(i) && pale(j) ? 34 : 13)) { o[j] = 255; q.push(j); } }
-  return n < w * h * .03 ? null : Uint8Array.from(grow(grow(grow(o, w, h, 3, 0), w, h, -3, 0), w, h, 0, 1)); // bouche les fils et les oiseaux
+  for (; n < q.length; n++) { const i = q[n], X = i % w; for (const j of [X ? i - 1 : -1, X < w - 1 ? i + 1 : -1, i - w, i + w]) if (j >= 0 && j < o.length && !o[j] && fits(j) && step(i, j) < (pale(i) && pale(j) ? 34 : 13) && (pale(j) || calm(j) && [0, 1, 2].every(c => Math.abs(d[j * 4 + c] - ref[i * 3 + c]) < 38))) { o[j] = 255; q.push(j); for (let c = 0; c < 3; c++) ref[j * 3 + c] = ref[i * 3 + c] * .95 + d[j * 4 + c] * .05; } }
+  return n < w * h * .03 ? null : Uint8Array.from(grow(grow(grow(o, w, h, 4, 0), w, h, -3, 0), w, h, 0, 1)); // bouche les fils et les oiseaux
 }
 // Colle un masque a (w × h) dans une fenêtre d'un masque plus grand.
 export function placeIn(a, w, h, W, H, x0, y0, bw, bh) {

@@ -249,7 +249,7 @@ function buttons() {
 // Montre ce qui a été touché : boutons de remise à zéro et points sur les onglets.
 function marks() {
   $('#reset').disabled = !cur || !changed([...Object.keys(DEF), 'curve', 'crop', 'strokes', 'zones', 'layers', 'heals', 'spread', 'sel', 'lut', 'art', 'artOn']); if (!cur) return;
-  for (const b of document.querySelectorAll('[data-keys]')) { const on = changed(b.dataset.keys.split(' ')); if (b.classList.contains('undoAll')) b.hidden = !on; else b.classList.toggle('on', on); }
+  for (const b of document.querySelectorAll('[data-keys]')) { const on = changed(b.dataset.keys.split(' ')); if (b.classList.contains('undoAll')) { if (!grab) b.hidden = !on; } else b.classList.toggle('on', on); }
 }
 function setLook(e, p = cur) { if (p === cur) morphFrom(p.e); p.e = { ...complete(e), ...Object.fromEntries(LOCAL.map(k => [k, p.e[k]])) }; commit(p); }
 
@@ -641,10 +641,15 @@ async function cutout(id) { // le sujet seul, ou la sélection id, rogné à sa 
   const x0 = Math.floor(b[0] * W), y0 = Math.floor(b[1] * Y), c = el('canvas', { width: Math.ceil(b[2] * W) - x0, height: Math.ceil(b[3] * Y) - y0 }); c.getContext('2d').putImageData(im, -x0, -y0);
   return { file: new File([await new Promise(ok => c.toBlob(ok, 'image/png'))], cur.file.name.replace(/\.\w+$/, '') + '-sujet.png', { type: 'image/png' }), x: (b[0] + b[2]) / 2 - .5, y: (b[1] + b[3]) / 2 - .5, s: (b[2] - b[0]) * W / Math.max(W, Y) };
 }
-async function subjectLayer(id, [mx, my] = [0, 0]) { // mx, my : décalage, en parts de la photo
+async function subjectLayer(id, [mx, my] = [0, 0], nm) { // mx, my : décalage, en parts de la photo
   const q = await cutout(id); if (q === undefined) return; if (!q) return toast(id ? 'La sélection est hors du cadre.' : 'Le sujet est hors du cadre.'); const { layer } = await L.addImage(q.file, await createImageBitmap(q.file)), [ow, oh] = frame(), c = cur.e.crop;
-  goTab('layers'); addLayer({ ...layer, x: c.cx + q.x * c.w + mx, y: c.cy + q.y * c.h + my, s: q.s * Math.max(c.w * ow, c.h * oh) / Math.max(ow, oh) }); if (!mx && !my) toast(id ? 'Sélection copiée en calque. Tire-la où tu veux.' : 'Sujet copié en calque. Tire-le où tu veux.');
+  goTab('layers'); addLayer({ ...layer, x: c.cx + q.x * c.w + mx, y: c.cy + q.y * c.h + my, s: q.s * Math.max(c.w * ow, c.h * oh) / Math.max(ow, oh), ...(nm ? { nm } : {}) }); if (!mx && !my && !nm) toast(id ? 'Sélection copiée en calque. Tire-la où tu veux.' : 'Sujet copié en calque. Tire-le où tu veux.');
 }
+async function styleSel(to = 'styles') { // un style ou un effet sur la sélection seulement : elle devient un calque, ouvert avec tous les outils
+  if (busy || thinking || home) return; const p = cur, n = p.e.layers.length; await subjectLayer(p.e.sel, undefined, I.t('Sélection')); if (cur !== p || p.e.layers.length === n) return;
+  await openLayer(sel, to); if (home) home.fresh = true;
+}
+const onSel = () => (cur && !home && ['styles', 'fx'].includes(tab) && K.get(cur.e.sel) ? [tools(['lasso', 'Sur la sélection', () => styleSel(tab), { title: 'Appliquer un style ou un effet à ce qui est sélectionné, sans toucher au reste' }])] : []);
 function frameSubject() {
   const c = cur.e.crop, [ow, oh] = frame(), m = engine.matte({ ...cur.e, crop: { ...c, cx: 0, cy: 0, w: 1, h: 1 } }, 512), d = m.getContext('2d').getImageData(0, 0, m.width, m.height).data, b = K.bounds(Uint8Array.from({ length: d.length / 4 }, (_, i) => d[i * 4 + 3]), m.width, m.height); if (!b) return;
   let w = (b[2] - b[0]) * 1.3, h = (b[3] - b[1]) * 1.2; const q = (c.ratio || c.w * ow / c.h / oh) * oh / ow; if (w / h < q) w = h * q; else h = w / q; const k = Math.min(1, 1 / w, 1 / h); w *= k; h *= k;
@@ -769,7 +774,7 @@ const wipeSel = () => { if (rubbing || thinking) return; brush.way = 'ai'; rubOu
 // Ce qu'on peut faire de ce qui est choisi (sélection ou calque) : dans une barre sur la photo, toujours sous la main.
 function actions() {
   if (!cur || before) return []; const l = tab === 'layers' && !home && cur.e.layers[sel];
-  if (tab === 'brush' && K.get(cur.e.sel)) return [...(home ? [] : [['arrows', 'Déplacer', () => { pickMode(); brush.shape = 'move'; refresh(); }, { on: brush.shape === 'move', title: 'Déplacer ce qui est sélectionné ailleurs dans la photo' }]]), ['erase', 'Effacer', wipeSel, { title: 'Faire disparaître ce qui est sélectionné' }], ['light', 'Régler', zoneSel, { title: 'Changer la lumière et les couleurs, ici seulement' }], ['palette', 'Colorier', inkSel, { title: 'Peindre sans dépasser' }], ...(home ? [] : [['layers', 'Copier', () => subjectLayer(cur.e.sel), { title: 'Copier la sélection dans un nouveau calque' }]]), ['shut', 'Désélectionner', unselect]];
+  if (tab === 'brush' && K.get(cur.e.sel)) return [...(home ? [] : [['arrows', 'Déplacer', () => { pickMode(); brush.shape = 'move'; refresh(); }, { on: brush.shape === 'move', title: 'Déplacer ce qui est sélectionné ailleurs dans la photo' }]]), ['erase', 'Effacer', wipeSel, { title: 'Faire disparaître ce qui est sélectionné' }], ['light', 'Régler', zoneSel, { title: 'Changer la lumière et les couleurs, ici seulement' }], ['palette', 'Colorier', inkSel, { title: 'Peindre sans dépasser' }], ...(home ? [] : [['fx', 'Styles', () => styleSel(), { title: 'Appliquer un style ou un effet à ce qui est sélectionné, sans toucher au reste' }], ['layers', 'Copier', () => subjectLayer(cur.e.sel), { title: 'Copier la sélection dans un nouveau calque' }]]), ['shut', 'Désélectionner', unselect]];
   return l && l.t !== 'dir' && !l.bg ? [...(l.t === 'text' ? [['type', 'Modifier', () => { const w = $('#words'); w?.scrollIntoView({ block: 'center' }); w?.focus(); w?.select(); }]] : []), ['copy', 'Dupliquer', () => double()], ['brush', 'Retoucher', () => openLayer(sel), { title: 'Colorier ce calque ou lui donner des effets' }], ['trash', 'Supprimer', dropLayer, { danger: true }]] : [];
 }
 function actBar() { const list = actions(), box = $('#acts'); box.hidden = !list.length; document.body.classList.toggle('acting', !!list.length); box.replaceChildren(...list.map(([i, t, f, o = {}]) => el('button', { title: o.title ?? t, className: o.danger ? 'ghost danger' : 'ghost', onclick: f, attrs: 'on' in o ? { 'aria-pressed': o.on } : {} }, icon(i), el('span', { textContent: t })))); }
@@ -1188,13 +1193,13 @@ async function openLayer(i, to = 'brush') {
   if (cur !== sub) { home = null; return; } document.body.classList.add('sub'); $('#subName').textContent = tr`Calque « ${name} »`;
 }
 async function closeLayer(keep) {
-  if (!home || busy || thinking) return; const { p, i, raw, base, was } = home, sub = cur; let done = null, id = home.id;
+  if (!home || busy || thinking) return; const { p, i, raw, base, was, fresh } = home, sub = cur; let done = null, id = home.id;
   if (keep && (sub.undo.length || base.src)) {
     busy = true; $('#stage').classList.add('working');
     try { await washColors(sub.e); const f = await renderFile(engine, sub, { ...PLAIN, type: 'png', size: 4096 }), { layer } = await L.addImage(f, await createImageBitmap(f)); if (!id) id = (await L.addImage(raw, await createImageBitmap(raw))).layer.id; done = { ...base, ...layer, s: base.s * sub.e.crop.w, src: { id, e: sub.e, ...(was ? { was } : {}) } }; }
     catch (err) { console.warn(err); toast("Le calque n'a pas pu être enregistré. Tes retouches sont encore là, réessaie."); return; } finally { busy = false; $('#stage').classList.remove('working'); }
   }
-  home = null; document.body.classList.remove('sub'); if (tab !== 'layers') goTab('layers'); await show(p); if (cur !== p) return; if (done) p.e.layers[i] = done; sel = i; commit(); refresh();
+  home = null; document.body.classList.remove('sub'); if (tab !== 'layers') goTab('layers'); await show(p); if (cur !== p) return; if (!done && fresh) return travel('undo', 'redo'); if (done) p.e.layers[i] = done; sel = i; commit(); refresh();
 }
 async function plainLayer() { // enlève tout ce qui a été fait au calque, sans toucher à sa place
   const l = cur.e.layers[sel], { was, id } = l.src; let next; if (was) next = { ...was, x: l.x, y: l.y, a: l.a, o: l.o, nm: l.nm, g: l.g };
@@ -1398,7 +1403,7 @@ function refresh() {
   if (brush.mode === 'select' ? !isPick(brush.shape) : isPick(brush.shape)) brush.shape = brush.mode === 'select' ? (SELECT[brush.last] ? brush.last : 'lasso') : 'brush';
   brush.zone = Math.min(brush.zone, cur.e.zones.length - 1);
   cur.saved ??= snap(cur);
-  const y = panel.scrollTop, xs = [...panel.querySelectorAll('.strip, .chips')].map(n => n.scrollLeft); panel.replaceChildren(...target(), ...arranged(PANELS[tab]())); panel.scrollTop = y; panel.querySelectorAll('.strip, .chips').forEach((n, i) => { if (xs[i]) n.scrollLeft = xs[i]; }); panel.setAttribute('aria-label', I.t(tabName(tab)));
+  const y = panel.scrollTop, xs = [...panel.querySelectorAll('.strip, .chips')].map(n => n.scrollLeft); panel.replaceChildren(...target(), ...onSel(), ...arranged(PANELS[tab]())); panel.scrollTop = y; panel.querySelectorAll('.strip, .chips').forEach((n, i) => { if (xs[i]) n.scrollLeft = xs[i]; }); panel.setAttribute('aria-label', I.t(tabName(tab)));
   washColors(cur.e); filmBar(); actBar();
   const side = $('#side'); if (!side.hidden) { const z = side.scrollTop; side.replaceChildren(...PANELS.styles()); side.scrollTop = z; }
   paint();
@@ -1422,12 +1427,9 @@ box.onpointermove = ev => {
   const [ow, oh] = frame(), k = dpr() / view.z / (ev.shiftKey ? 10 : 1), dx = (ev.clientX - grab.x) * k / ow, dy = (ev.clientY - grab.y) * k / oh, { c, h } = grab;
   if (!h) { const a = M.slide(c, { ...c, cx: c.cx + dx }, ow, oh); cur.e.crop = { ...M.slide(a, { ...a, cy: a.cy + dy }, ow, oh), auto: false }; return paint(); }
   const sx = h.includes('w') ? -1 : h.includes('e') ? 1 : 0, sy = h.includes('n') ? -1 : h.includes('s') ? 1 : 0;
-  let w = Math.max(.03, c.w + sx * dx), hh = Math.max(.03, c.h + sy * dy);
-  if (c.ratio) { const q = c.ratio * oh / ow; if (sx && (!sy || Math.abs(w - c.w) > Math.abs(hh - c.h) * q)) hh = w / q; else w = hh * q; }
-  // Le côté opposé à la poignée ne bouge pas.
-  cur.e.crop = { ...M.slide(c, { ...c, w, h: hh, cx: c.cx + sx * (w - c.w) / 2, cy: c.cy + sy * (hh - c.h) / 2 }, ow, oh), auto: false }; paint();
+  cur.e.crop = { ...M.pull(c, sx, sy, dx, dy, ow, oh), auto: false }; paint();
 };
-const drop = () => { if (grab) { grab = null; commit(); refresh(); } };
+const drop = () => { if (grab) { const { c } = grab, k = cur.e.crop; if (['cx', 'cy', 'w', 'h'].every(q => Math.abs(c[q] - k[q]) < 1e-6)) cur.e.crop = c; grab = null; commit(); refresh(); } }; // rien n'a bougé : pas d'étape en plus dans « Annuler »
 box.onpointerup = box.onpointercancel = box.onlostpointercapture = drop;
 
 // ---------- Zoom et déplacement ----------

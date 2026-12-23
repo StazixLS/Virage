@@ -46,15 +46,24 @@ export function constrain(c, ow, oh) {
   }
   return { ...c, cx: (C * u - S * v) / ow, cy: (S * u + C * v) / oh, w: c.w * s, h: c.h * s };
 }
-const fits = (c, ow, oh) => constrain(c, ow, oh).w > c.w * (1 - 1e-6);
+const fits = (c, ow, oh) => constrain(c, ow, oh).w > c.w * (1 - 1e-9);
 
 // Va de a vers b aussi loin que possible sans sortir de l'image (l'ensemble des cadres valides est convexe).
 export function slide(a, b, ow, oh) {
-  if (fits(b, ow, oh)) return b;
+  if (fits(b, ow, oh)) return constrain(b, ow, oh); // pile dans l'image : un cadre qui dépasse d'un rien bloquerait le geste suivant
   const at = t => ({ ...b, ...Object.fromEntries(['cx', 'cy', 'w', 'h'].map(k => [k, a[k] + (b[k] - a[k]) * t])) });
   let lo = 0, hi = 1;
-  for (let i = 0; i < 14; i++) { const m = (lo + hi) / 2; fits(at(m), ow, oh) ? lo = m : hi = m; }
-  return at(lo);
+  for (let i = 0; i < 34; i++) { const m = (lo + hi) / 2; fits(at(m), ow, oh) ? lo = m : hi = m; }
+  return constrain(at(lo), ow, oh);
+}
+// Cadre dont on tire un bord (sx) ou un coin (sx, sy) de dw, dh, en parts de l'image ; le côté opposé ne bouge pas.
+// Sans format imposé, largeur et hauteur avancent chacune de leur côté : buter à droite ne bloque pas le bas.
+export function pull(c, sx, sy, dw, dh, ow, oh) {
+  let w = Math.max(.03, c.w + sx * dw), h = Math.max(.03, c.h + sy * dh);
+  if (c.ratio) { const q = c.ratio * oh / ow; w = Math.max(.03, c.w + (sx && sy ? (w - c.w + (h - c.h) * q) / 2 : sx ? w - c.w : (h - c.h) * q)); h = w / q; }
+  const wide = { w, cx: c.cx + sx * (w - c.w) / 2 }, tall = { h, cy: c.cy + sy * (h - c.h) / 2 };
+  if (c.ratio) return slide(c, { ...c, ...wide, ...tall }, ow, oh);
+  const a = slide(c, { ...c, ...wide }, ow, oh); return slide(a, { ...a, ...tall }, ow, oh);
 }
 // Plus grand cadre centré au bon format.
 export function autoCrop(c, ow, oh) {

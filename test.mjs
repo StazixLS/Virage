@@ -18,6 +18,11 @@ assert.deepEqual(M.cropSize(M.autoCrop(M.newCrop(), 601, 401), 601, 401), [601, 
 // Un quart de tour horaire amène le coin bas-gauche en haut à gauche.
 M.apply(M.frameToSrc({ ...M.newCrop(), r: 1 }, 600, 400), -200, -300).forEach((q, i) => near(q, [0, 1][i]));
 // Glisser hors de l'image s'arrête au bord.
+const quart = { ...M.newCrop(), w: .5, h: .5, cx: -.25, cy: -.25 }; let was = 0; // tirer un coin au-delà du bord : la hauteur suit toujours le doigt, sans saut
+for (let i = 0; i <= 40; i++) { const q = M.pull(quart, 1, 1, .48 + i % 3 * .05, i * .02, 600, 400); assert.ok(Math.abs(q.h - Math.min(1, .5 + i * .02)) < 1e-6 && q.h >= was - 1e-9); was = q.h; }
+const whole = M.pull(quart, 1, 1, 2, 2, 600, 400); for (const [k, v] of [['w', 1], ['h', 1], ['cx', 0], ['cy', 0]]) assert.ok(Math.abs(whole[k] - v) < 1e-6);
+const sq = { ...M.autoCrop({ ...M.newCrop(), ratio: 1 }, 600, 400) }, sm = M.pull(sq, 1, 1, -.1, -.1, 600, 400); assert.ok(Math.abs(sm.w * 600 / (sm.h * 400) - 1) < 1e-6 && sm.w < sq.w); // format gardé
+let chain = quart; for (let i = 0; i < 60; i++) { const [x, y] = [[1, 1], [-1, -1], [1, -1]][i % 3]; chain = M.pull(chain, x, y, x * (i % 2 ? 1.3 : -.2), y * (i % 5 ? .9 : -.3), 1280, 854); assert.ok(chain.w <= 1 + 1e-12 && chain.h <= 1 + 1e-12 && M.pull(chain, 1, 1, -.02, -.02, 1280, 854).h < chain.h - .019); } // beaucoup de gestes d'affilée : jamais bloqué
 const s = M.slide({ ...M.newCrop(), w: .5, h: .5 }, { ...M.newCrop(), w: .5, h: .5, cx: 1 }, 600, 400);
 near(s.cx, .25, 1e-3);
 
@@ -140,6 +145,7 @@ const K = await import('./masks.js'), dotMask = new Uint8Array(40 * 30); for (le
 const count = a => a.reduce((t, v) => t + (v > 127), 0); assert.ok(count(K.grow(dotMask, 40, 30, 3, 0)) > 220 && count(K.grow(dotMask, 40, 30, -3, 0)) === 16); assert.equal(K.grow(dotMask, 40, 30, 0, 0), dotMask);
 assert.equal(count(K.part(dotMask, 40, 30, 12, 12)), 100); assert.equal(K.part(dotMask, 40, 30, 2, 2), null); assert.deepEqual(K.bounds(K.part(dotMask, 40, 30, 12, 12), 40, 30), [.25, 1 / 3, .5, 2 / 3]);
 const land = image(60, 40, (x, y) => (y < 20 ? [100 + y * 4, 160, 230] : [70, 110, 50])), up = K.sky(land); assert.ok(up[5 * 60 + 30] > 200 && up[30 * 60 + 30] < 10); assert.equal(K.sky(image(60, 40, () => [70, 110, 50])), null); // ciel, puis pas de ciel
+const leak = K.sky(image(60, 40, (x, y) => (x > 19 && x < 31 && y > 4 && y < 16 ? [222, 170, 140] : y === 10 && x > 9 && x < 20 ? [120 + (x - 9) * 10, 165, 230 - (x - 9) * 9] : [120, 160, 230]))); assert.ok(leak[10 * 60 + 25] < 10 && leak[30 * 60 + 30] > 200); // un bord flou ne laisse pas entrer le visage
 const spots = image(40, 30, (x, y) => ((x < 10 || x > 30) && y > 5 ? [200, 40, 40] : [30, 90, 200])), near1 = count(K.flood(spots, 4, 20, 20)), all1 = count(K.flood(spots, 4, 20, 20, false)); assert.ok(near1 > 200 && near1 < 290 && all1 > near1 * 1.6, `${near1} ${all1}`);
 const C = await import('./wheel.js'); for (const h of ['#ff0000', '#12ab7f', '#ffffff', '#000000', '#7a5cff']) assert.equal(C.fromHsv(...C.toHsv(h)), h); assert.equal(C.matching('#ff0000')[0], '#00ffff');
 for (const persV of [-100, 40, 100]) for (const persH of [-100, 0, 100]) for (const dist of [-100, 0, 100]) for (const p of [[0, 0], [1, 0], [0, 1], [1, 1], [.5, 0], [.3, .9]]) for (const q of M.warp({ persV, persH, dist }, p, 600, 400)) assert.ok(q > -1e-9 && q < 1 + 1e-9);
