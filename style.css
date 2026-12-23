@@ -303,3 +303,4 @@ dialog { scroll-padding-bottom: 80px; } dialog:not(#exportDlg, #findDlg) menu { 
 
 .picks { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 6px; } .picks button { position: relative; padding: 0; height: 64px; overflow: hidden; background: none; } .picks canvas { display: block; width: 100%; height: 100%; object-fit: cover; } .picks [aria-pressed=false] canvas { opacity: .3; } .picks [aria-pressed=true] { box-shadow: 0 0 0 3px var(--accent); }
 .nine { display: grid; grid-template-columns: repeat(3, 40px); gap: 4px; width: max-content; } .nine button { min-height: 32px; padding: 0; } .nine button::before { content: ''; display: block; width: 14px; height: 4px; margin: auto; border-radius: 2px; background: currentColor; }
+#outOpts input.wide { width: 100%; margin: 6px 0; }

@@ -218,7 +218,7 @@ export const backdrop = skin => { const b = SKINS[skin]?.bg; return b && { t: 'r
 export function signed(e, sg, size) {
   if (!sg?.on || !(sg.id ? images.has(sg.id) : sg.text?.trim())) return e;
   const c = e.crop, [ow, oh] = oriented(c, ...size), big = Math.max(ow, oh), cw = c.w * ow, ch = c.h * oh, m = Math.min(cw, ch), look = { a: 0, o: sg.o, s: m * sg.s / 100 / big, x: 0, y: 0, ...(sg.id ? { t: 'img', id: sg.id, w: sg.w, h: sg.h } : { t: 'text', text: sg.text.trim(), f: sg.f, b: true, c: sg.c, sh: true, sb: 8, so: 45, sd: 4 }) };
-  if (sg.id) look.s *= 2.5; const [w, h] = measure(document.createElement('canvas').getContext('2d'), look, big), put = (u, v, more) => ({ ...look, x: c.cx - .5 + u * c.w, y: c.cy - .5 + v * c.h, ...more }), list = [];
+  if (sg.id) look.s *= 2.5; const [w, h] = measure(document.createElement('canvas').getContext('2d'), look, big), put = (u, v, more) => ({ ...look, x: c.cx + u * c.w, y: c.cy + v * c.h, ...more }), list = [];
   if (sg.at === 9) for (let j = 0; j < 5; j++) for (let i = 0; i < 4; i++) list.push(put((i + (j % 2 ? .75 : .25)) / 4 - .5, (j + .5) / 5 - .5, { a: -28, sh: false }));
   else { const px = Math.max(0, .5 - (w / 2 + m * .035) / cw), py = Math.max(0, .5 - (h / 2 + m * .035) / ch); list.push(put((sg.at % 3 - 1) * px, (Math.floor(sg.at / 3) - 1) * py)); }
   return { ...e, layers: [...(e.layers ?? []), ...list] };
