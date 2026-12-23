@@ -653,8 +653,8 @@ async function pickSky() { // le ciel devient une zone à part, avec un départ 
   const z = freeZone(TOUCHES.Ciel); if (z === null) return; p.e.strokes = [...p.e.strokes, { m: id, z, gr: 0, so: 0, o: 1, r: .1, p: [0, 0, 1] }]; brush.zone = z; brush.mode = 'adjust'; brush.shape = 'brush'; brush.erase = false; nameZone('Ciel'); commit(); goTab('brush'); flashZone(z);
 }
 function doubleZone() { // mêmes contours, mêmes réglages
-  const e = cur.e, i = brush.zone; if (e.zones.length >= 6) return toast('Six zones au maximum. Supprime-en une dans Pinceau.'); const base = I.t(String(zoneName(i))), z = e.zones.push({ ...e.zones[i], n: undefined }) - 1;
-  e.strokes = [...e.strokes, ...e.strokes.filter(q => !q.c && (q.z ?? 0) === i).map(({ su, ...q }) => ({ ...q, z }))]; brush.zone = z; nameZone(base); commit(); refresh(); flashZone(z);
+  const e = cur.e, i = brush.zone; if (e.zones.length >= 6) return toast('Six zones au maximum. Supprime-en une dans Pinceau.'); const base = e.zones[i].n?.replace(/ \d+$/, ''), z = e.zones.push({ ...e.zones[i], n: undefined }) - 1;
+  e.strokes = [...e.strokes, ...e.strokes.filter(q => !q.c && (q.z ?? 0) === i).map(({ su, ...q }) => ({ ...q, z }))]; brush.zone = z; if (base) nameZone(base); commit(); refresh(); flashZone(z);
 }
 function frontZone() { // zone du sujet lui-même, créée à la demande avec la même forme que le fond
   if (front()) return true; const s = subject(), z = freeZone(); if (z === null) return false; cur.e.strokes = [...cur.e.strokes, ...cur.e.strokes.filter(q => !q.c && q.z === s.z).map(q => ({ ...q, z }))]; return true;
@@ -1274,7 +1274,7 @@ const target = () => (home || ['layers', 'crop'].includes(tab) || !cur.e.layers.
 let clipped = null; // ce qui a été copié. Le presse-papiers n'en garde que l'étiquette : si on copie autre chose ailleurs, c'est l'autre chose qui se colle.
 const thing = () => (tab === 'layers' && cur.e.layers[sel] ? 'layer' : tab === 'brush' && brush.mode === 'adjust' && (cur.e.strokes.some(q => !q.c && (q.z ?? 0) === brush.zone) || changed(['zone'])) ? 'zone' : '');
 function takeThing(ev) { // événement « copy » ou « cut » du navigateur : immédiat, sans autorisation
-  const k = thing(), i = brush.zone; clipped = k === 'layer' ? { k, d: L.copy(cur.e.layers, sel) } : { k, z: { ...zone(), n: I.t(String(zoneName(i))) }, s: structuredClone(cur.e.strokes.filter(q => !q.c && (q.z ?? 0) === i).map(({ su, ...q }) => q)) };
+  const k = thing(), i = brush.zone; clipped = k === 'layer' ? { k, d: L.copy(cur.e.layers, sel) } : { k, z: structuredClone(zone()), s: structuredClone(cur.e.strokes.filter(q => !q.c && (q.z ?? 0) === i).map(({ su, ...q }) => q)) };
   clipped.mark = `Virage ${disk.newId()}`; ev.clipboardData.setData('text/plain', clipped.mark); ev.preventDefault(); if (ev.type === 'cut') k === 'layer' ? dropLayer() : dropZone(); toast(k === 'layer' ? 'Calque copié. Ctrl + V le colle, ici ou sur une autre photo.' : 'Zone copiée. Ctrl + V la colle, ici ou sur une autre photo.');
 }
 async function putThing() {
@@ -1282,9 +1282,9 @@ async function putThing() {
     if (home) return toast('Termine ce calque avant de coller.'); await L.loadImages(clipped.d, f => createImageBitmap(f)); if (p !== cur) return; goTab('layers'); const b = L.copy(clipped.d, clipped.d.length - 1), list = p.e.layers; for (const q of b) { if (!q.bg) { q.x += .04; q.y += .04; } if (q.g && ![...b, ...list].some(d => d.t === 'dir' && d.id === q.g)) delete q.g; }
     list.splice(sel < 0 ? list.length : sel + 1, 0, ...b); sel = (sel < 0 ? list.length : sel + 1 + b.length) - 1; commit(); return refresh();
   }
-  await K.load(clipped.s.flatMap(q => [q.m, q.k]).filter(Boolean)); if (p !== cur) return; const z = freeZone(structuredClone({ ...clipped.z, n: undefined })); if (z === null) return; p.e.strokes = [...p.e.strokes, ...structuredClone(clipped.s).map(q => ({ ...q, z }))]; goTab('brush'); brush.mode = 'adjust'; brush.zone = z; delete p.e.zones[z].n; nameZone(clipped.z.n); commit(); refresh(); flashZone(z);
+  await K.load(clipped.s.flatMap(q => [q.m, q.k]).filter(Boolean)); if (p !== cur) return; const z = freeZone(structuredClone({ ...clipped.z, n: undefined })); if (z === null) return; p.e.strokes = [...p.e.strokes, ...structuredClone(clipped.s).map(q => ({ ...q, z }))]; goTab('brush'); brush.mode = 'adjust'; brush.zone = z; delete p.e.zones[z].n; if (clipped.z.n) nameZone(clipped.z.n.replace(/ \d+$/, '')); commit(); refresh(); flashZone(z);
 }
-for (const t of ['copy', 'cut']) addEventListener(t, ev => { if (cur && !busy && thing() && !(tab === 'brush' && cur.e.sel) && !document.querySelector('dialog[open]') && !ev.target.matches?.('textarea, input') && !getSelection().toString()) takeThing(ev); });
+for (const t of ['copy', 'cut']) addEventListener(t, ev => { if (cur && !busy && thing() && !(tab === 'brush' && cur.e.sel) && !document.querySelector('dialog[open]') && !ev.target.matches?.('textarea, input:not([type=range])') && !getSelection().toString()) takeThing(ev); });
 function dropZone() { cutZone(brush.zone); commit(); refresh(); toast('Zone supprimée. « Annuler » la remet.'); }
 function dropLayer() { const b = L.block(cur.e.layers, sel), dir = cur.e.layers[sel]?.t === 'dir'; cur.e.layers = cur.e.layers.filter(q => !b.includes(q)); toast(dir ? 'Dossier supprimé avec son contenu. « Annuler » le remet.' : 'Calque supprimé. « Annuler » le remet.'); sel = Math.min(sel, cur.e.layers.length - 1); commit(); refresh(); }
 $('#layerFile').oncancel = () => { backImage = false; };
@@ -2072,7 +2072,7 @@ addEventListener('drop', ev => { ev.preventDefault(); document.body.classList.re
   if (files.length) addFiles(files);
 });
 addEventListener('keydown', ev => {
-  const twice = (ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 'd' && ev.target.type === 'number'; if (twice) ev.target.blur(); // un nombre qu'on vient de taper ne bloque pas Ctrl + D
+  const twice = !document.querySelector('dialog[open]') && !busy && (ev.key === 'F2' || ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 'd')) && ev.target.matches?.('textarea, select, input:not([type=range])'); if (twice) ev.target.blur(); // un texte ou un nombre qu'on vient de taper ne bloque ni Ctrl + D ni F2
   if (document.querySelector('dialog[open]') || busy || (!twice && ev.target.matches?.('textarea, select, input:not([type=range])'))) return;
   // AltGr (pour [ ] \\ sur un clavier français) se présente comme Ctrl + Alt. Les chiffres se lisent à leur place, Maj ou pas.
   const gr = ev.getModifierState('AltGraph'), k = ev.key.toLowerCase(), mod = (ev.ctrlKey || ev.metaKey) && !gr, digit = +ev.code.match(/^Digit([1-9])$/)?.[1], action = ACTIONS[keysNow()[k]];
@@ -2083,7 +2083,7 @@ addEventListener('keydown', ev => {
   else if (mod && k === 'z') travel('undo', 'redo');
   else if (mod && k === 'e') $('#export').click();
   else if (mod && k === 'a') { goTab('brush'); allSel(); }
-  else if (mod && k === 'd') { if (cur.e.sel) unselect(); else if (thing()) thing() === 'layer' ? double() : doubleZone(); else toast('Rien à dupliquer : choisis une zone peinte ou un calque.'); }
+  else if (mod && k === 'd') { if (thing() === 'layer') double(); else if (cur.e.sel) unselect(); else if (thing()) doubleZone(); else toast('Rien à dupliquer : choisis une zone peinte ou un calque.'); }
   else if (mod && k === 'i' && ev.shiftKey) { if (cur.e.sel) flipSel(); }
   else if (mod && k === 'j') { if (home) return; if (tab === 'brush' && cur.e.sel) subjectLayer(cur.e.sel); else if (tab === 'layers' && cur.e.layers[sel]) double(); else return; }
   else if (mod && k === 'c') { if (getSelection().toString()) return; if (thing() && !(tab === 'brush' && cur.e.sel)) return; copyOut(); }
