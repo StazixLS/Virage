@@ -335,3 +335,4 @@ dialog { scroll-padding-bottom: 80px; } dialog:not(#exportDlg, #findDlg) menu { 
 .nine + .chips { margin-top: 10px; }
 #outOpts input.wide[type=text] { text-align: left; }
 #outOpts .chips + .hint { margin-top: 8px; }
+#reportBody details input { width: 100%; min-height: 36px; margin-top: 8px; background: var(--up); color: inherit; border: 0; border-radius: 5px; padding: 4px 10px; font: inherit; user-select: text; -webkit-user-select: text; }

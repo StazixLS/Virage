@@ -10,21 +10,26 @@ async function readBody(req) { // lu par morceaux : la taille annoncée peut man
   for (;;) { const { done, value } = await r.read(); if (done) break; n += value.length; if (n > MAX) { await r.cancel().catch(() => {}); return null; } parts.push(value); }
   return new Blob(parts).text();
 }
-// shortcut: 5 envois par heure et par adresse, comptés dans le cache d'un seul centre de données. Passer à un KV si quelqu'un en abuse.
-async function tooMany(ip) {
-  if (typeof caches === 'undefined' || !caches.default) return false; const h = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(ip)))].slice(0, 8).join('-'), key = new Request('https://limite.virage.invalid/' + h), r = await caches.default.match(key), n = r ? +(await r.text()) || 0 : 0;
-  if (n >= 5) return true; await caches.default.put(key, new Response(String(n + 1), { headers: { 'cache-control': 'max-age=3600' } })); return false;
+// shortcut: envois limités par adresse, comptés dans le cache d'un seul centre de données. Passer à un KV si quelqu'un en abuse.
+async function tooMany(ip, what, max, secs) {
+  if (typeof caches === 'undefined' || !caches.default) return false; const h = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(ip)))].slice(0, 8).join('-'), key = new Request('https://limite.virage.invalid/' + what + '/' + h), r = await caches.default.match(key), n = r ? +(await r.text()) || 0 : 0;
+  if (n >= max) return true; await caches.default.put(key, new Response(String(n + 1), { headers: { 'cache-control': 'max-age=' + secs } })); return false;
 }
 async function handle({ request, env }, json) {
   const dm = env.DISCORD_BOT_TOKEN && env.DISCORD_USER_ID; if (!dm && !env.DISCORD_WEBHOOK) return json({ ok: false, error: 'Retours non configurés' }, 503);
   if (+request.headers.get('content-length') > MAX) return json({ ok: false, error: 'Trop gros' }, 413); const raw = await readBody(request); if (raw === null) return json({ ok: false, error: 'Trop gros' }, 413);
   let b; try { b = JSON.parse(raw); } catch { /* traité juste après */ } if (!b || typeof b !== 'object' || !Object.hasOwn(KINDS, b.kind ?? '')) return json({ ok: false, error: 'Format invalide' }, 400);
   if (b.website) return json({ ok: true }); // piège à robots
-  const message = clip(b.message, 3000).trim(), stars = Number.isInteger(b.stars) && b.stars >= 1 && b.stars <= 5 ? b.stars : 0; if (b.kind === 'note' ? !stars : message.length < 5) return json({ ok: false, error: 'Message trop court' }, 400);
-  if (await tooMany(request.headers.get('cf-connecting-ip') || 'x')) return json({ ok: false, error: 'Trop de messages en une heure. Réessaie plus tard.' }, 429);
+  const message = clip(b.message, 3000).trim(), stars = Number.isInteger(b.stars) && b.stars >= 1 && b.stars <= 5 ? b.stars : 0; if (message.length < 5 || (b.kind === 'note' && !stars)) return json({ ok: false, error: 'Message trop court' }, 400);
+  // Avec un code bêta (BETA_CODES, séparés par des virgules) : 40 envois par heure. Sans : 5 par heure, dont 2 idées par jour et 1 note par semaine. Un code faux compte comme un envoi, pour qu'on ne puisse pas en essayer des milliers.
+  const ip = request.headers.get('cf-connecting-ip') || 'x', code = clip(b.beta, 80).trim(), tester = !!code && String(env.BETA_CODES ?? '').split(',').map(q => q.trim()).includes(code);
+  if (await tooMany(ip, tester ? 'beta' : 'tous', tester ? 40 : 5, 3600)) return json({ ok: false, error: 'Trop de messages en une heure. Réessaie plus tard.' }, 429);
+  if (code && !tester) return json({ ok: false, error: "Ce code bêta n'est pas valable. Corrige-le ou efface-le." }, 403);
+  if (b.kind === 'idea' && !tester && await tooMany(ip, 'idees', 2, 86400)) return json({ ok: false, error: "Trop d'idées pour aujourd'hui. Réessaie demain, ou entre ton code bêta." }, 429);
+  if (b.kind === 'note' && !tester && await tooMany(ip, 'notes', 1, 604800)) return json({ ok: false, error: 'Tu as déjà noté Virage cette semaine. Merci !' }, 429);
   const id = /^[0-9a-f]{6}$/.test(b.id) ? b.id : crypto.randomUUID().slice(0, 6), sys = flat(b.system), fields = [['Version', sys.version], ['Onglet', sys.onglet], ['Écran', sys.ecran], ['Contact', b.contact], ['Appareil', sys.appareil]].filter(q => q[1]).map(([name, v]) => ({ name, value: clip(v, 200), inline: name !== 'Appareil' }));
   if (sys.erreurs) fields.push({ name: 'Erreurs', value: '```\n' + clip(sys.erreurs, 900).replaceAll('```', "'''") + '\n```' });
-  const embed = { title: KINDS[b.kind][0] + (stars ? ' ' + '★'.repeat(stars) + '☆'.repeat(5 - stars) : ''), description: message || undefined, color: KINDS[b.kind][1], fields, footer: { text: 'Virage, ' + id }, timestamp: new Date().toISOString() }, form = new FormData();
+  const embed = { title: KINDS[b.kind][0] + (stars ? ' ' + '★'.repeat(stars) + '☆'.repeat(5 - stars) : ''), description: message || undefined, color: KINDS[b.kind][1], fields, footer: { text: 'Virage, ' + id + (tester ? ', bêta-testeur' : '') }, timestamp: new Date().toISOString() }, form = new FormData();
   const m = /^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/=]+)$/.exec(b.screenshot ?? ''); if (m) { const name = 'capture.' + m[1].replace('jpeg', 'jpg'); form.append('files[0]', new Blob([Uint8Array.from(atob(m[2]), c => c.charCodeAt(0))], { type: 'image/' + m[1] }), name); embed.image = { url: 'attachment://' + name }; }
   if (b.kind === 'bug') form.append('files[1]', new Blob([JSON.stringify({ virage: 1, kind: 'bug', id, at: clip(b.at, 40), message, contact: clip(b.contact, 100), system: sys, edit: flat(b.edit), ...(m ? { screenshot: b.screenshot } : {}) })], { type: 'application/json' }), `bug-${id}.vbug`); // se rouvre dans Virage
   const payload = { username: 'Virage', allowed_mentions: { parse: [] }, embeds: [embed] }; let to = env.DISCORD_WEBHOOK, headers = {};

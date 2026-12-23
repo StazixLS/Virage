@@ -1357,4 +1357,9 @@ export default {
   "Tourne sur place en prenant 2 à 12 photos, avec un tiers de l'image en commun à chaque fois. L'ordre n'a pas d'importance.": "Turn on the spot and take 2 to 12 photos, each sharing a third of the picture with the next. Order doesn't matter.",
   "Certaines photos ne se raccordent pas aux autres : je les ai mises de côté. Relance pour assembler le reste.": "Some photos don't join up with the others, so I set them aside. Run it again to stitch the rest.",
   "Ces photos ne se raccordent pas. Il faut environ un tiers de l'image en commun, et tourner sans se déplacer.": "These photos don't join up. They need about a third of the picture in common, and you have to turn without moving.",
+  "Code bêta-testeur": "Beta tester code",
+  "Avec un code, tu peux envoyer plus d'idées et de bugs. Sans code : 2 idées par jour.": "With a code you can send more ideas and bugs. Without one: 2 ideas a day.",
+  "Ce code bêta n'est pas valable. Corrige-le ou efface-le.": "This beta code isn't valid. Fix it or clear it.",
+  "Trop d'idées pour aujourd'hui. Réessaie demain, ou entre ton code bêta.": "Too many ideas for today. Try again tomorrow, or enter your beta code.",
+  "Tu as déjà noté Virage cette semaine. Merci !": "You already rated Virage this week. Thank you!",
 };
