@@ -2,7 +2,7 @@
 <resources>
   <color name="fond">#202020</color>
   <string name="retoucher">Ouvrir dans Virage</string>
-  <string name="premiere">Virage se prépare. Rouvre ton fichier dans un instant.</string>
+  <string name="premiere">Virage se prépare. Rouvre ton fichier dans une minute.</string>
   <string name="inconnu">Virage ne sait pas ouvrir ce fichier.</string>
   <string name="navigateur">Installe Chrome pour utiliser Virage.</string>
   <string name="liens" translatable="false">[{\"relation\":[\"delegate_permission/common.handle_all_urls\"],\"target\":{\"namespace\":\"web\",\"site\":\"https://virage-photo.pages.dev\"}}]</string>

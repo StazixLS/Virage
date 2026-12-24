@@ -306,7 +306,7 @@ dialog { scroll-padding-bottom: 80px; } dialog:not(#exportDlg, #findDlg) menu { 
 #outOpts input.wide { width: 100%; margin: 6px 0; }
 
 #face { position: absolute; left: 50%; top: 47%; width: 60%; height: 75%; transform: translate(-50%, -50%); border: 2px dashed #fff; border-radius: 50%; box-shadow: 0 0 0 1px #0006; pointer-events: none; }
-.infos { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin: 0; } .infos dt { color: var(--dim); } .infos dd { margin: 0; overflow-wrap: anywhere; }
+.infos { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin: 0; } p + .infos { margin: 14px 0; } .infos dt { color: var(--dim); } .infos dd { margin: 0; overflow-wrap: anywhere; }
 .duelDlg { width: 96vw; max-width: none; height: 94dvh; max-height: none; } .duelDlg[open] { display: flex; flex-direction: column; } .duel { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; flex: 1; min-height: 0; } .duel > div { display: flex; flex-direction: column; min-height: 0; min-width: 0; } .duel canvas { flex: 1; min-height: 0; width: 100%; background: var(--well); touch-action: none; cursor: grab; } .duel p { margin: 6px 0; display: flex; gap: 10px; flex-wrap: wrap; } .best { color: var(--accent); font-weight: 650; } .duelDlg .picks { grid-auto-flow: column; grid-auto-columns: 76px; grid-template-columns: none; overflow-x: auto; padding: 4px; flex: none; } .picks .top::after { content: '★'; position: absolute; top: 0; right: 4px; color: #fff; text-shadow: 0 0 3px #000; }
 @media (max-width: 700px) and (orientation: portrait) { .duel { grid-template-columns: 1fr; } .duelDlg .hint { display: none; } }
 @media (max-width: 700px) { .duel .tools button { flex-direction: row; min-height: 40px; } }

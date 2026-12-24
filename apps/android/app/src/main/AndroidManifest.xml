@@ -13,10 +13,20 @@
         <action android:name="android.intent.action.VIEW" /><action android:name="android.intent.action.EDIT" /><category android:name="android.intent.category.DEFAULT" />
         <data android:scheme="content" /><data android:mimeType="image/*" /><data android:mimeType="application/x-virage" /><data android:mimeType="application/octet-stream" />
       </intent-filter>
+      <!-- Certains gestionnaires de fichiers (Xiaomi) annoncent un type inconnu, ou aucun type : on reconnaît alors nos fichiers à la fin de leur nom. pathSuffix vaut à partir d'Android 12, pathPattern avant (un motif par point dans l'adresse). -->
+      <intent-filter android:label="@string/retoucher">
+        <action android:name="android.intent.action.VIEW" /><category android:name="android.intent.category.DEFAULT" />
+        <data android:scheme="content" android:host="*" android:mimeType="*/*" /><data android:pathSuffix=".virage" /><data android:pathPattern=".*\\.virage" /><data android:pathPattern=".*\\..*\\.virage" /><data android:pathPattern=".*\\..*\\..*\\.virage" /><data android:pathPattern=".*\\..*\\..*\\..*\\.virage" /><data android:pathSuffix=".vbug" /><data android:pathPattern=".*\\.vbug" /><data android:pathPattern=".*\\..*\\.vbug" /><data android:pathPattern=".*\\..*\\..*\\.vbug" /><data android:pathPattern=".*\\..*\\..*\\..*\\.vbug" />
+      </intent-filter>
+      <intent-filter android:label="@string/retoucher">
+        <action android:name="android.intent.action.VIEW" /><category android:name="android.intent.category.DEFAULT" />
+        <data android:scheme="content" android:host="*" /><data android:pathSuffix=".virage" /><data android:pathPattern=".*\\.virage" /><data android:pathPattern=".*\\..*\\.virage" /><data android:pathPattern=".*\\..*\\..*\\.virage" /><data android:pathPattern=".*\\..*\\..*\\..*\\.virage" /><data android:pathSuffix=".vbug" /><data android:pathPattern=".*\\.vbug" /><data android:pathPattern=".*\\..*\\.vbug" /><data android:pathPattern=".*\\..*\\..*\\.vbug" /><data android:pathPattern=".*\\..*\\..*\\..*\\.vbug" />
+      </intent-filter>
       <intent-filter android:label="@string/retoucher">
         <action android:name="android.intent.action.SEND" /><action android:name="android.intent.action.SEND_MULTIPLE" /><category android:name="android.intent.category.DEFAULT" />
         <data android:mimeType="image/*" /><data android:mimeType="application/x-virage" /><data android:mimeType="application/octet-stream" />
       </intent-filter>
     </activity>
+    <provider android:name=".Recus" android:authorities="com.stazixls.virage.recus" android:exported="false" android:grantUriPermissions="true" />
   </application>
 </manifest>
