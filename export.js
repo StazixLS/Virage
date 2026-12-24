@@ -49,15 +49,18 @@ export function bmp({ data, width: w, height: h }) {
   for (let y = 0; y < h; y++) for (let x = 0, o = 54 + (h - 1 - y) * line, i = y * w * 4; x < w; x++, o += 3, i += 4) { b[o] = data[i + 2]; b[o + 1] = data[i + 1]; b[o + 2] = data[i]; }
   return new Blob([b], { type: 'image/bmp' });
 }
-export function pdf(jpeg, w, h, dpi = 300) {
-  const [pw, ph] = [w, h].map(v => +(v * 72 / dpi).toFixed(2)), draw = `q ${pw} 0 0 ${ph} 0 0 cm /I Do Q`, enc = s => new TextEncoder().encode(s);
-  const parts = [enc('%PDF-1.4\n')], at = []; let pos = parts[0].length;
+export function pdf(pages, dpi = 300) { // pages : [{ jpeg, w, h }]
+  const enc = s => new TextEncoder().encode(s), parts = [enc('%PDF-1.4\n')], at = []; let pos = parts[0].length;
   const put = (...p) => { for (const q of p) { parts.push(q); pos += q.length; } };
-  [[`<</Type/Catalog/Pages 2 0 R>>`], [`<</Type/Pages/Kids[3 0 R]/Count 1>>`], [`<</Type/Page/Parent 2 0 R/MediaBox[0 0 ${pw} ${ph}]/Resources<</XObject<</I 4 0 R>>>>/Contents 5 0 R>>`],
-    [`<</Type/XObject/Subtype/Image/Width ${w}/Height ${h}/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode/Length ${jpeg.length}>>stream\n`, jpeg, '\nendstream'],
-    [`<</Length ${draw.length}>>stream\n${draw}\nendstream`]].forEach((o, i) => { at.push(pos); put(enc(`${i + 1} 0 obj`), ...o.map(q => (typeof q === 'string' ? enc(q) : q)), enc('\nendobj\n')); });
-  const xref = pos;
-  put(enc(`xref\n0 6\n0000000000 65535 f \n${at.map(o => String(o).padStart(10, '0') + ' 00000 n \n').join('')}trailer<</Size 6/Root 1 0 R>>\nstartxref\n${xref}\n%%EOF`));
+  const objects = [[`<</Type/Catalog/Pages 2 0 R>>`], [`<</Type/Pages/Kids[${pages.map((_, i) => 3 + i * 3 + ' 0 R').join(' ')}]/Count ${pages.length}>>`], ...pages.flatMap(({ jpeg, w, h }, i) => {
+    const a4 = dpi === 300 && Math.abs(Math.max(w, h) / Math.min(w, h) - Math.SQRT2) < .006, [pw, ph] = [w, h].map(v => +(a4 ? v / Math.max(w, h) * 841.89 : v * 72 / dpi).toFixed(2)), // aux proportions d'un A4, la page est un A4, même en qualité réduite
+      draw = `q ${pw} 0 0 ${ph} 0 0 cm /I Do Q`, n = 3 + i * 3;
+    return [[`<</Type/Page/Parent 2 0 R/MediaBox[0 0 ${pw} ${ph}]/Resources<</XObject<</I ${n + 1} 0 R>>>>/Contents ${n + 2} 0 R>>`],
+      [`<</Type/XObject/Subtype/Image/Width ${w}/Height ${h}/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode/Length ${jpeg.length}>>stream\n`, jpeg, '\nendstream'],
+      [`<</Length ${draw.length}>>stream\n${draw}\nendstream`]]; })];
+  objects.forEach((o, i) => { at.push(pos); put(enc(`${i + 1} 0 obj`), ...o.map(q => (typeof q === 'string' ? enc(q) : q)), enc('\nendobj\n')); });
+  const xref = pos, n = at.length + 1;
+  put(enc(`xref\n0 ${n}\n0000000000 65535 f \n${at.map(o => String(o).padStart(10, '0') + ' 00000 n \n').join('')}trailer<</Size ${n}/Root 1 0 R>>\nstartxref\n${xref}\n%%EOF`));
   return new Blob(parts, { type: 'application/pdf' });
 }
 
@@ -122,7 +125,7 @@ export async function renderFile(engine, p, opt, tick = () => {}) {
     const mime = type === 'pdf' ? 'image/jpeg' : form.mime;
     if (type !== 'avif' && type !== 'jxl') {
       const b = await new Promise(r => k.toBlob(r, mime, q / 100)); if (!b) throw fail();
-      if (type === 'pdf') return pdf(new Uint8Array(await b.arrayBuffer()), TW, TH, opt.sheet ? 600 : 300);
+      if (type === 'pdf') return pdf([{ jpeg: new Uint8Array(await b.arrayBuffer()), w: TW, h: TH }], opt.sheet ? 600 : 300);
       if (opt.sheet && b.type === 'image/jpeg') { const j = new Uint8Array(await b.arrayBuffer()); if (j[3] === 0xe0) j.set([1, 600 >> 8, 600 & 255, 600 >> 8, 600 & 255], 13); return new Blob([j], { type: mime }); } // 600 ppp écrits dans le fichier : il s'imprime à la vraie taille
       if (info && b.type === 'image/jpeg') return new Blob([writeExif(new Uint8Array(await b.arrayBuffer()), info, opt.meta === 'all')], { type: mime });
       if (b.type === mime) return b; // Safari ne sait pas écrire le WebP et rend un PNG à la place

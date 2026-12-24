@@ -81,7 +81,7 @@ assert.deepEqual(X.layout(3000, 2000, { size: 1080, frame: 1 }), { W: 1080, H: 7
 const td = new DataView(await X.tiff(2, 3, 2, [new Uint16Array(12).fill(7), new Uint16Array(6).fill(9)]).arrayBuffer());
 const entry = tag => { for (let o = 10; ; o += 12) if (td.getUint16(o, true) === tag) return td.getUint32(o + 8, true); };
 assert.deepEqual([td.getUint32(4, true), entry(256), entry(257), td.getUint16(td.getUint32(entry(273), true), true), td.getUint16(td.getUint32(entry(273) + 4, true), true)], [8, 2, 3, 7, 9]);
-const pd = new TextDecoder('latin1').decode(await X.pdf(new Uint8Array([1, 2, 3]), 300, 600).arrayBuffer()), first = +pd.match(/xref\n0 6\n.*\n(\d{10})/)[1];
+const pd = new TextDecoder('latin1').decode(await X.pdf([{ jpeg: new Uint8Array([1, 2, 3]), w: 300, h: 600 }]).arrayBuffer()), first = +pd.match(/xref\n0 6\n.*\n(\d{10})/)[1];
 assert.ok(pd.startsWith('1 0 obj', first) && pd.startsWith('xref', +pd.match(/startxref\n(\d+)/)[1]));
 // ---------- presets.js : fichiers Lightroom, Photoshop, .cube ----------
 const Z = await import('./presets.js');
@@ -278,3 +278,17 @@ console.log('yeux et couleurs précises ok');
 }
 { const { readable } = await import('./carte.js'); assert.equal(readable('#111111'), '#111111'); for (const c of ['#ffffff', '#f2d14b', '#ff0000']) { const v = parseInt(readable(c).slice(1), 16), l = [v >> 16, v >> 8 & 255, v & 255].reduce((n, q, i) => n + [.2126, .7152, .0722][i] * ((q / 255 + .055) / 1.055) ** 2.4, 0); assert.ok(1.05 / (l + .05) > 6.7, c); } }
 console.log('marque IA ok');
+{ // scanner : la feuille est trouvée, remise à plat et nettoyée
+  const C = await import('./scan.js'), W = 400, H = 300, want = [[.2, .15], [.75, .22], [.85, .9], [.12, .8]], f = C.warp(want); want.forEach((p, i) => [[0, 0], [1, 0], [1, 1], [0, 1]].forEach((q, j) => { if (i === j) f(...q).forEach((v, k) => near(v, p[k], 1e-9)); }));
+  const data = new Uint8ClampedArray(W * H * 4).fill(255), dot = (u, v) => { const [x, y] = f(u, v); return [x * W, y * H]; }; for (let i = 0; i < W * H; i++) { data[i * 4] = 120; data[i * 4 + 1] = 80; data[i * 4 + 2] = 50; } // table en bois
+  for (let v = 0; v < 1; v += .0015) for (let u = 0; u < 1; u += .0015) { const [x, y] = dot(u, v), o = ((y | 0) * W + (x | 0)) * 4, ink = v > .3 && v < .34 && u > .2 && u < .8, light = 235 - 90 * u; data[o] = ink ? 30 : light; data[o + 1] = ink ? 30 : light; data[o + 2] = ink ? 30 : light * .92; } // feuille à l'ombre d'un côté, avec une ligne d'encre
+  const got = C.findPage({ data, width: W, height: H }); assert.ok(got, 'feuille trouvée'); got.forEach(([x, y], i) => { near(x, want[i][0], .012); near(y, want[i][1], .012); });
+  assert.equal(C.findPage({ data: new Uint8ClampedArray(W * H * 4).fill(40), width: W, height: H }), null, 'image sombre sans feuille'); assert.ok(C.convex(C.EDGE)); assert.ok(!C.convex([C.EDGE[0], C.EDGE[2], C.EDGE[1], C.EDGE[3]]), 'coins croisés');
+  assert.deepEqual(C.sizeOf([[0, 0], [1, 0], [1, 1], [0, 1]], 1000, 1350, 3508), [2481, 3508], 'proche du A4'); assert.deepEqual(C.sizeOf([[0, 0], [1, 0], [1, 1], [0, 1]], 1000, 1000, 500), [500, 500]);
+  for (const mode of ['color', 'ink']) { const r = C.flatten({ data, width: W, height: H }, got, 280, 396), at = (u, v) => r.data[(Math.round(v * 396) * 280 + Math.round(u * 280)) * 4]; C.clean(r, mode); for (const u of [.1, .5, .9]) for (const v of [.1, .6, .92]) assert.ok(at(u, v) > 235, `papier ${mode} ${u} ${v} : ${at(u, v)}`); assert.ok(at(.5, .32) < 60, 'encre ' + at(.5, .32)); }
+}
+{ // PDF à trois pages : chaque objet est bien là où la table le dit
+  const X = await import('./export.js'), s = new TextDecoder('latin1').decode(await X.pdf([[300, 600], [600, 300], [1811, 2560]].map(([w, h], i) => ({ jpeg: new Uint8Array(5 + i), w, h }))).arrayBuffer()), at = [...s.slice(s.lastIndexOf('xref\n0')).matchAll(/^(\d{10}) 00000 n/gm)].map(m => +m[1]);
+  assert.equal(at.length, 11); at.forEach((o, i) => assert.ok(s.startsWith(`${i + 1} 0 obj`, o), 'objet ' + (i + 1))); assert.ok(s.includes('/Count 3')); assert.equal(+/startxref\n(\d+)/.exec(s)[1], s.lastIndexOf('xref\n0')); assert.ok(/MediaBox\[0 0 595\.\d+ 841\.89\]/.test(s), 'A4');
+}
+console.log('scanner ok');
