@@ -276,4 +276,5 @@ console.log('yeux et couleurs précises ok');
   const kept = cleanEdit({ strokes: [{ m: 'abc', ai: 1, gen: 1, c: '#ffffff', p: [0, 0, 1] }], layers: [{ t: 'img', id: 'abc', w: 5, h: 5, gen: true }] }, {}); assert.equal(kept.strokes[0].gen, 1); assert.equal(kept.layers[0].gen, true);
   const { readFileSync } = await import('node:fs'), at = (f, r) => r.exec(readFileSync(new URL(f, import.meta.url), 'utf8'))[1]; assert.equal(at('./app.js', /const APK = '([\d.]+)'/), at('./apps/android/app/build.gradle', /versionName '([\d.]+)'/), "le numéro de l'appli Android");
 }
+{ const { readable } = await import('./carte.js'); assert.equal(readable('#111111'), '#111111'); for (const c of ['#ffffff', '#f2d14b', '#ff0000']) { const v = parseInt(readable(c).slice(1), 16), l = [v >> 16, v >> 8 & 255, v & 255].reduce((n, q, i) => n + [.2126, .7152, .0722][i] * ((q / 255 + .055) / 1.055) ** 2.4, 0); assert.ok(1.05 / (l + .05) > 6.7, c); } }
 console.log('marque IA ok');
