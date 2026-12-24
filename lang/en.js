@@ -1576,4 +1576,5 @@ export default {
   "Ruche": "Hive",
   "Une nouvelle version de Virage est prête.": "A new version of Virage is ready.",
   "Recharger": "Reload",
+  "En ligne": "Straight",
 };

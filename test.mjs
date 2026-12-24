@@ -319,4 +319,5 @@ console.log('polaroïds ok');
   const [a] = Y.arrange('grid', 1, 1000, 1000, 'pola', null, { own: { ar: 0, bd: '', pola: false, rd: 30, bg: ['#fff'], tilt: 10 } }); assert.ok(!a.bd && !a.pola && a.rd === 30 && !('bg' in a) && !('tilt' in a) && a.a === -10); assert.equal(Y.backdrop('pola', false), false); assert.equal(Y.backdrop('pola', ['#123456']).c, '#123456'); assert.equal(Y.backdrop('pola').c, Y.SKINS.pola.bg[0]);
   for (const ar of [.75, 1, 4 / 3]) for (const o of Y.arrange('grid', 4, 1600, 900, 'none', null, { gap: 0, own: { ar, tilt: 15 } })) { const t = Math.abs(o.a) * Math.PI / 180, w = o.s * 1600, h = w / ar; assert.ok(w * Math.cos(t) + h * Math.sin(t) <= 801 && w * Math.sin(t) + h * Math.cos(t) <= 451); }
 }
+{ const { angleOf } = await import('./carte.js'); assert.deepEqual([undefined, '', 'v', 'h', 0, 200].map(angleOf), [45, 45, 90, 0, 0, 200], 'dégradé du QR code : anciens sens et angle libre'); }
 console.log('habillage ok');
