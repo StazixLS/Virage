@@ -1494,4 +1494,9 @@ export default {
   "Ton logo": "Your logo",
   "Changer de logo": "Change the logo",
   "Virage travaille sur ton appareil, intelligence artificielle comprise. Aucune photo ne part sans que tu le demandes. Pas de compte, pas de pub, pas de filigrane sur tes photos, pas de limite.": "Virage works on your device, artificial intelligence included. No photo leaves unless you ask. No account, no ads, no watermark on your photos, no limits.",
+  "Mettre ton logo au centre": "Put your logo in the center",
+  "Sur ton logo": "On your logo",
+  "Sous le QR code": "Under the QR code",
+  "Créer…": "Create…",
+  "Sur le graphique : touche pour ajouter un point, glisse-le pour régler, touche-le deux fois pour le retirer.": "On the graph: tap to add a point, drag it to adjust, double-tap it to remove it.",
 };

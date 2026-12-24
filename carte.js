@@ -23,15 +23,16 @@ export function qr(text) {
   const best = MASKS.map((f, i) => { format(i); flip(f); const s = score(); flip(f); return [s, i]; }).sort((a, b) => a[0] - b[0])[0][1]; format(best); flip(MASKS[best]); return m;
 }
 // Dessine le QR dans un carré de côté s, logo compris. Marge claire de 4 cases, comme la norme le demande. look : { dots: '' carrés, 'round' points, 'soft' cases arrondies qui se touchent ; ink, ink2 : couleur ou dégradé ; bg }.
-export function drawQr(x, text, X, Y, s, logo, { dots = '', ink = '#171717', ink2, bg = '#fff', badge } = {}) {
+export function drawQr(x, text, X, Y, s, logo, { dots = '', ink = '#171717', ink2, bg = '#fff', badge, corner } = {}) {
   const m = qr(text), N = m.length, c = Math.floor(s / (N + 8)), o = Math.floor((s - c * N) / 2), at = (i, j) => m[j]?.[i] || 0, eye = (i, j) => (i < 7 && j < 7) || (i > N - 8 && j < 7) || (i < 7 && j > N - 8);
   x.fillStyle = bg; x.fillRect(X, Y, s, s); if (ink2) { x.fillStyle = x.createLinearGradient(X + o, Y + o, X + s - o, Y + s - o); x.fillStyle.addColorStop(0, ink); x.fillStyle.addColorStop(1, ink2); } else x.fillStyle = ink;
   const box = (i, j, n, r) => x.roundRect(X + o + i * c, Y + o + j * c, n * c, n * c, r); x.beginPath();
   m.forEach((l, j) => l.forEach((on, i) => { if (!on || (dots && eye(i, j))) return; if (!dots) x.rect(X + o + i * c, Y + o + j * c, c, c); else if (dots === 'round') { x.moveTo(X + o + (i + .96) * c, Y + o + (j + .5) * c); x.arc(X + o + (i + .5) * c, Y + o + (j + .5) * c, c * .46, 0, 7); } else { const [u, d, g, r] = [at(i, j - 1), at(i, j + 1), at(i - 1, j), at(i + 1, j)]; box(i, j, 1, [u || g, u || r, d || r, d || g].map(q => (q ? 0 : c / 2))); } }));
   x.fill(); if (dots) for (const [i, j] of [[0, 0], [N - 7, 0], [0, N - 7]]) { x.beginPath(); box(i, j, 7, 0); box(i + 1, j + 1, 5, 1.4 * c); x.fill('evenodd'); x.beginPath(); box(i + 2, j + 2, 3, (dots === 'round' ? 1.5 : .9) * c); x.fill(); } // les trois repères. Leur bord extérieur reste droit : arrondi, les lecteurs stricts ne les trouvent plus (essayé avec quirc)
   if (logo) { const w = c * (Math.floor(N * .2) | 1), p = X + o + (N * c - w) / 2, q = Y + o + (N * c - w) / 2, W = logo.naturalWidth || logo.width || 1, H = logo.naturalHeight || logo.height || 1, k = w / Math.max(W, H); x.fillStyle = bg; x.fillRect(p - c, q - c, w + 2 * c, w + 2 * c); x.drawImage(logo, p + (w - W * k) / 2, q + (w - H * k) / 2, W * k, H * k);
-    if (badge) { const z = Math.round(w * .46), a = p + w + c - z, b = q + w + c - z, r = z * .12; x.fillStyle = bg; x.beginPath(); x.roundRect(a - r, b - r, z + r, z + r, z * .3); x.fill(); x.drawImage(badge, a, b, z, z); } // le logo Virage, dans le coin du leur
+    if (badge && !corner) { const z = Math.round(w * .46), a = p + w + c - z, b = q + w + c - z, r = z * .12; x.fillStyle = bg; x.beginPath(); x.roundRect(a - r, b - r, z + r, z + r, z * .3); x.fill(); x.drawImage(badge, a, b, z, z); } // le logo Virage, dans le coin du leur
   }
+  if (badge && corner) { const e = o + (N - 4) * c; x.fillStyle = bg; x.fillRect(X + e, Y + e, 4 * c, 4 * c); x.drawImage(badge, X + e + c, Y + e + c, 6 * c, 6 * c); } // en bas à droite, à cheval sur la marge : au-delà de 4 cases, il cacherait le petit repère que les lecteurs cherchent
 }
 // Styles tout prêts. frame : '' rien, 'tag' étiquette de couleur, 'pola' polaroïd, 'film' pellicule.
 export const QRS = {
@@ -40,13 +41,14 @@ export const QRS = {
 };
 // Une couleur trop claire empêche les téléphones de lire : on la fonce jusqu'à un contraste de 7 pour 1 sur le blanc.
 export function readable(hex) { let v = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16)); const lum = () => v.reduce((n, q, i) => n + [.2126, .7152, .0722][i] * ((q /= 255) <= .04045 ? q / 12.92 : ((q + .055) / 1.055) ** 2.4), 0); while (1.05 / (lum() + .05) < 7) v = v.map(q => Math.floor(q * .94)); return '#' + v.map(q => q.toString(16).padStart(2, '0')).join(''); }
-// Le QR code habillé, sur un canvas à sa taille. Fond transparent autour du cadre. badge : le logo Virage, dans le coin de celui du centre quand ce n'est pas le sien.
-export async function styledQr(text, look, words = '', logo, badge) {
-  const N = qr(text).length + 8, s = N * Math.ceil(900 / N), { frame } = look, ink = readable(look.ink), side = { tag: 60, pola: 56, film: 0 }[frame] ?? 0, top = frame === 'film' ? 96 : side, foot = !frame ? 0 : frame === 'film' ? 96 : words ? 190 : frame === 'pola' ? 150 : side;
-  const c = Object.assign(document.createElement('canvas'), { width: s + 2 * side, height: s + top + foot }), x = c.getContext('2d'), W = c.width, H = c.height; c.cell = s / N; await document.fonts.load('800 60px Archivo').catch(() => {});
-  { x.fillStyle = { tag: ink, pola: '#fafafa', film: '#0d0d0d' }[frame] ?? '#fff'; x.beginPath(); x.roundRect(0, 0, W, H, frame === 'tag' ? 70 : frame === 'pola' ? 10 : 0); x.fill(); }
+// Le QR code habillé, sur un canvas à sa taille. Fond transparent autour du cadre. logo : celui de la personne. badge : celui de Virage, toujours là ; place : 'mid' au centre (ou en pastille sur l'autre logo), 'corner' en bas à droite, 'under' sous le QR code.
+export async function styledQr(text, look, words = '', logo, badge, place = 'mid') {
+  const N = qr(text).length + 8, s = N * Math.ceil(900 / N), { frame } = look, ink = readable(look.ink), side = { tag: 60, pola: 56, film: 0 }[frame] ?? 0, top = frame === 'film' ? 96 : side, foot = !frame ? 0 : frame === 'film' ? 96 : words ? 190 : frame === 'pola' ? 150 : side, under = place === 'under' && badge ? 72 : 0;
+  const c = Object.assign(document.createElement('canvas'), { width: s + 2 * side, height: s + top + foot + under }), x = c.getContext('2d'), W = c.width, H = s + top + foot; c.cell = s / N; await document.fonts.load('800 60px Archivo').catch(() => {});
+  { x.fillStyle = { tag: ink, pola: '#efede8', film: '#0d0d0d' }[frame] ?? '#fff'; x.beginPath(); x.roundRect(0, 0, W, c.height, frame === 'tag' ? 70 : frame === 'pola' ? 10 : 0); x.fill(); }
   if (frame === 'film') { x.globalCompositeOperation = 'destination-out'; x.beginPath(); for (let i = 0, n = Math.round(W / 84); i < n; i++) for (const y of [26, H - 70]) x.roundRect((i + .5) * W / n - 20, y, 40, 44, 9); x.fill(); x.globalCompositeOperation = 'source-over'; } // vrais trous : on voit la photo à travers
-  x.save(); if (frame === 'tag') { x.beginPath(); x.roundRect(side, top, s, s, 34); x.clip(); } drawQr(x, text, side, top, s, logo, { ...look, ink, ink2: look.ink2 && readable(look.ink2), bg: frame === 'pola' ? '#e9eff4' : '#ffffff', badge }); x.restore();
+  x.save(); if (frame === 'tag') { x.beginPath(); x.roundRect(side, top, s, s, 34); x.clip(); } drawQr(x, text, side, top, s, logo || (place === 'mid' ? badge : null), { ...look, ink, ink2: look.ink2 && readable(look.ink2), bg: '#ffffff', badge: logo || place === 'corner' ? under ? null : badge : null, corner: place === 'corner' }); x.restore();
+  if (under) { x.fillStyle = frame === 'tag' || frame === 'film' ? '#fff' : '#171717'; x.textAlign = 'left'; x.textBaseline = 'middle'; x.font = '800 36px Archivo, sans-serif'; const w = x.measureText('Virage').width, X = (W - w - 58) / 2, y = H + (frame ? 14 : 0); x.drawImage(badge, X, y - 22, 44, 44); x.fillText('Virage', X + 58, y + 2); }
   if (words && foot > 100) { x.fillStyle = frame === 'pola' ? '#171717' : '#fff'; x.textAlign = 'center'; x.textBaseline = 'middle'; let z = 84; do x.font = `800 ${z -= 4}px Archivo, sans-serif`; while (z > 24 && x.measureText(words).width > s - 40); x.fillText(words, W / 2, H - foot / 2 + 4, s - 20); }
   return c;
 }

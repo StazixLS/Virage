@@ -228,7 +228,7 @@ async function addFiles(files, first) {
   }
   last ??= first && photos[0]; if (last) await show(last); if (last?.again && cur === last) toast('Tu avais déjà retouché cette photo : tes réglages sont revenus.', ['Repartir de zéro', () => cur === last && $('#reset').click()]); if (last) last.again = false; if (!cur) opening(false); else filmBar();
 }
-async function show(p) {
+async function show(p) { rating = false; rating = false;
   if (busy) return;
   if (home && !p.sub && p !== home.p) return toast("Termine d'abord le calque que tu retouches.");
   const id = ++loadId, stage = $('#stage'), slow = setTimeout(() => { mould(p); stage.classList.add('fetching'); }, 200); // rien ne clignote quand c'est rapide
@@ -280,14 +280,15 @@ function marks() {
 function setLook(e, p = cur) { if (p === cur) morphFrom(p.e); p.e = { ...complete(e), ...Object.fromEntries(LOCAL.map(k => [k, p.e[k]])) }; commit(p); }
 
 // ---------- Notes de 1 à 5 étoiles et tri ----------
-let least = 0; // note minimale affichée
+let least = 0, rating = false; // note minimale affichée ; rating : étoiles dépliées, sur téléphone
 const starsOf = p => store.get('stars', {})[p.key] ?? 0, visible = () => photos.filter(p => starsOf(p) >= least);
 function rate(n) { const all = store.get('stars', {}); if (!n || all[cur.key] === n) delete all[cur.key]; else all[cur.key] = n; store.set('stars', all); filmBar(); }
 function filmBar() {
   const n = cur ? starsOf(cur) : 0; for (const p of photos) { p.btn.dataset.stars = '★'.repeat(starsOf(p)); p.btn.hidden = starsOf(p) < least; } $('#film').hidden = photos.length < 2;
   $('#rate').hidden = ui !== 'lr' && !Object.keys(store.get('stars', {})).length; // utile à qui trie ses photos, bruyant pour les autres
-  $('#rate').replaceChildren(el('div', {}, ...[1, 2, 3, 4, 5].map(i => btn('★', () => rate(i), { title: i > 1 ? tr`${i} étoiles` : '1 étoile', className: i <= n ? 'on' : '', attrs: { 'aria-label': tr`Noter ${i} sur 5`, 'aria-pressed': i === n } }))),
-    el('select', { title: 'Photos affichées et exportées', onchange: ev => { least = +ev.target.value; filmBar(); }, attrs: { 'aria-label': 'Filtrer par note' } }, ...['Toutes', '★ et plus', '★★ et plus', '★★★ et plus', '★★★★ et plus', '★★★★★'].map((t, i) => el('option', { value: i, textContent: t, selected: i === least }))));
+  if (slim.matches && !rating && !least) return $('#rate').replaceChildren(btn(n ? n + ' ★' : '★', () => { rating = true; filmBar(); }, { className: 'one' + (n ? ' on' : ''), title: 'Noter la photo', attrs: { 'aria-label': 'Noter la photo', 'aria-expanded': false } })); // téléphone : un seul bouton, il se déplie au toucher
+  $('#rate').replaceChildren(el('div', {}, ...[1, 2, 3, 4, 5].map(i => btn('★', () => { rating = false; rate(i); }, { title: i > 1 ? tr`${i} étoiles` : '1 étoile', className: i <= n ? 'on' : '', attrs: { 'aria-label': tr`Noter ${i} sur 5`, 'aria-pressed': i === n } }))),
+    el('select', { title: 'Photos affichées et exportées', onchange: ev => { least = +ev.target.value; rating = false; filmBar(); }, attrs: { 'aria-label': 'Filtrer par note' } }, ...['Toutes', '★ et plus', '★★ et plus', '★★★ et plus', '★★★★ et plus', '★★★★★'].map((t, i) => el('option', { value: i, textContent: t, selected: i === least }))));
 }
 // ---------- Rendu ----------
 let queued = false, histoTimer;
@@ -500,7 +501,8 @@ function slider(key, { get = () => cur.e[key], set = v => { cur.e[key] = v; }, t
   scale.ondblclick = () => { change(dflt); done(); };
   // Glisser relatif : le repère ne saute pas sous le doigt. S'écarter de l'échelle (ou tenir Maj) affine le geste.
   let grab = null;
-  scale.onpointerdown = ev => { if (!ev.isPrimary || ev.button) return; ev.preventDefault(); range.focus({ preventScroll: true, focusVisible: false }); scale.setPointerCapture(ev.pointerId); grab = { x: ev.clientX, x0: ev.clientX, v: get(), from: get(), moved: false }; };
+  const held = ev => { const r = scale.getBoundingClientRect(); return Math.abs(ev.clientX - r.left - (get() - min) / (max - min) * r.width) < 28; }; // au doigt, il faut tenir la poignée : ailleurs, on fait défiler le panneau
+  scale.onpointerdown = ev => { if (!ev.isPrimary || ev.button || (ev.pointerType === 'touch' && !held(ev))) return; ev.preventDefault(); range.focus({ preventScroll: true, focusVisible: false }); scale.setPointerCapture(ev.pointerId); grab = { x: ev.clientX, x0: ev.clientX, v: get(), from: get(), moved: false }; };
   scale.onpointermove = ev => {
     if (!grab) return;
     if (!ev.buttons) return end(ev);
@@ -1130,7 +1132,7 @@ function gradient(id, l, pip) {
   const dots = list.map((q, i) => { let hold = false; const b = btn('', () => {}, { attrs: { 'aria-pressed': q === on, 'aria-label': tr`Couleur ${i + 1}, à ${q[0]} %. Flèches pour déplacer` } });
     b.onpointerdown = ev => { ev.stopPropagation(); ev.preventDefault(); b.setPointerCapture(ev.pointerId); hold = true; }; b.onpointermove = ev => { if (hold && Math.abs(at(ev) - q[0]) > (q.go ? 0 : 1)) { q.go = true; q[0] = at(ev); live(); } }; b.onpointerup = b.onpointercancel = () => { if (!hold) return; hold = false; setStops(l, list); stopOn = l.gs.indexOf(q); if (q.go) commit(); refresh(); };
     b.onkeydown = ev => { const d = { ArrowLeft: -1, ArrowRight: 1 }[ev.key]; if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); stopOn = i; refresh(); } else if (d) { ev.preventDefault(); ev.stopPropagation(); q[0] = M.clamp(q[0] + d, 0, 100); live(); commit(); } }; return b; });
-  bar.onpointerdown = ev => { if (ev.target === bar && !ev.button) add(at(ev)); }; bar.append(...dots);
+  bar.onclick = ev => { if (ev.target === bar) add(at(ev)); }; bar.append(...dots);
   const draw = () => { bar.style.backgroundImage = strip(l) + ',repeating-conic-gradient(#999 0 25%,#ddd 0 50%)'; dots.forEach((b, i) => { b.style.left = list[i][0] + '%'; b.style.background = list[i][1]; }); }; draw();
   const turnTo = v => { l.ga = v; paint(); needle.style.transform = `rotate(${v}deg)`; }, needle = el('i'), dial = el('div', { className: 'dial', title: "Tourner pour choisir l'angle" }, needle), angle = slider('', { def: ['Angle', 0, 360, 1, 90], get: () => ((l.ga ?? 90) + 360) % 360, set: turnTo }); let spin = false;
   const aimAt = ev => { const r = dial.getBoundingClientRect(); let v = (Math.atan2(ev.clientY - r.top - r.height / 2, ev.clientX - r.left - r.width / 2) * 180 / Math.PI + 360) % 360; const near = Math.round(v / 45) * 45; v = Math.round(Math.abs(v - near) < 5 ? near % 360 : v); turnTo(v); angle.sync(); };
@@ -1241,22 +1243,23 @@ function board(pics, w0, h0, go, draw) {
     ['trash', 'Enlever', () => { let t = L.removeLeaf(tree, cell); const l = L.leaves(t), open = l.filter(q => q[5] !== 'void'), next = l.find(q => q[4].startsWith(cell.slice(0, -1))); if (open.length < n && !open.some(q => L.isPile(q[5]))) { t = L.edit(t, next[4], k => L.kindOf(true, L.shapeOf(k))); toast('Il y a plus de photos que de cases : la case voisine devient une pile.'); } save(t); }, { danger: true, off: all.length < 2, title: 'Enlever cette case' }]), ...(kind === 'void' ? [] : [el('h2', { textContent: L.isPile(kind) ? 'Format de cette pile' : 'Format de cette case' }), el('div', { className: 'chips' }, ...[['Remplir', ''], ['Vertical', 'v'], ['Horizontal', 'h'], ['Carré', 's'], ['Comme la photo', 'o']].map(([t, s]) => btn(t, () => set(L.kindOf(L.isPile(kind), s)), { type: 'button', attrs: { 'aria-pressed': shape_ === s } })), all.length > 1 && btn('Pareil partout', () => save(all.reduce((t, q) => (q[5] === 'void' ? t : L.edit(t, q[4], k => L.kindOf(L.isPile(k), shape_))), tree)), { type: 'button', title: 'Donner ce format à toutes les cases' }))]),
     tools(['save', 'Enregistrer cette disposition', async () => { const mine = plans(), n = await askText('Enregistrer cette disposition', tr`Disposition ${mine.length + 1}`, 'Enregistrer'); if (!n) return; store.set('layouts', [...mine.filter(q => q.n !== n), { n, t: tree }].slice(-30)); store.set('layout', tree); go(); toast('Disposition enregistrée. Elle est dans la liste, au-dessus.'); }], ['reset', 'Recommencer', () => { cell = ''; save(null); }, { off: !myTree(), title: 'Revenir à une grille simple' }], known() >= 0 && ['trash', 'Oublier cette disposition', () => { const k = known(); store.set('layouts', plans().filter((_, i) => i !== k)); go(); }, { danger: true, title: tr`Supprimer « ${plans()[known()].n} » de tes dispositions` }])];
 }
-// Un QR code dans le style voulu : à poser sur la photo, à ouvrir seul ou à enregistrer. Virage est toujours nommé dessus : son logo au centre, ou en pastille dans le coin du leur.
+// Un QR code dans le style voulu : à poser sur la photo, à ouvrir seul ou à enregistrer. Le logo Virage reste toujours dessus, à la place choisie.
 function openQr() {
-  let q = { k: 'Classique', ink: '', words: I.t('Scanne-moi'), ...store.get('qr', {}), own: false }, own = null, mark = null, made = null, turn = 0; if (!Object.hasOwn(QRS, q.k)) q.k = 'Classique';
+  let q = { k: 'Classique', ink: '', words: I.t('Scanne-moi'), place: 'mid', ...store.get('qr', {}), own: false }, own = null, mark = null, made = null, turn = 0; if (!Object.hasOwn(QRS, q.k)) q.k = 'Classique';
   const line = el('input', { type: 'text', maxLength: 119, placeholder: 'Lien, texte ou numéro', attrs: { 'aria-label': 'Ce que contient le QR code' }, oninput: () => draw() }), view = el('canvas', { attrs: { role: 'img', 'aria-label': 'Aperçu du QR code' } }), say = el('p', { attrs: { role: 'status' } }), body = el('div'), file = el('input', { type: 'file', accept: 'image/*', hidden: true, onchange: async ev => { const f = ev.target.files[0]; ev.target.value = ''; if (f) try { own = await createImageBitmap(f); set({ own: true }); disk.put('q:logo', f).catch(() => {}); } catch { toast(unreadable(f)); } } });
   const text = () => { const t = line.value.trim(); return /^([\w-]+\.)+[a-z]{2,}([/?#]\S*)?$/i.test(t) ? 'https://' + t : t; }, look = (k = q.k) => ({ ...QRS[k], ...(q.ink && k === q.k ? { ink: q.ink, ink2: undefined } : {}) }); // sans https://, le téléphone montre un texte au lieu d'ouvrir le site
-  const keep = () => store.set('qr', { k: q.k, ink: q.ink, words: q.words, own: q.own }), set = o => { q = { ...q, ...o }; keep(); controls(); draw(); };
+  const keep = () => store.set('qr', { k: q.k, ink: q.ink, words: q.words, own: q.own, place: q.place }), set = o => { q = { ...q, ...o }; keep(); controls(); draw(); };
   const draw = async () => {
     const id = ++turn, t = text(); made = null; act.forEach(b => { b.disabled = true; });
-    try { const c = await styledQr(t || 'https://virage-photo.pages.dev', look(), q.words.trim(), q.own ? own : mark, q.own ? mark : null); if (id !== turn) return; view.width = c.width; view.height = c.height; view.getContext('2d').drawImage(c, 0, 0); view.classList.toggle('faint', !t); say.textContent = I.t(t ? '' : 'Écris ton lien au-dessus : le QR code se dessine tout seul.'); if (t) { made = c; act.forEach(b => { b.disabled = false; }); } }
+    try { const c = await styledQr(t || 'https://virage-photo.pages.dev', look(), q.words.trim(), q.own ? own : null, mark, q.place); if (id !== turn) return; view.width = c.width; view.height = c.height; view.getContext('2d').drawImage(c, 0, 0); view.classList.toggle('faint', !t); say.textContent = I.t(t ? '' : 'Écris ton lien au-dessus : le QR code se dessine tout seul.'); if (t) { made = c; act.forEach(b => { b.disabled = false; }); } }
     catch { if (id === turn) { view.classList.add('faint'); say.textContent = I.t('Trop long pour un QR code. Les accents et les émojis prennent plus de place.'); } }
   };
   const chip = (t, on, f) => btn(t, f, { type: 'button', attrs: { 'aria-pressed': on } }), controls = () => {
-    body.replaceChildren(el('h2', { textContent: 'Style' }), el('div', { className: 'qrs' }, ...Object.keys(QRS).map(k => { const c = el('canvas'); styledQr('Virage', look(k), '', mark).then(b => { const z = 150 / b.height; c.width = b.width * z; c.height = 150; const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(b, 0, 0, c.width, 150); }); return el('button', { type: 'button', onclick: () => set({ k, ink: '' }), attrs: { 'aria-pressed': k === q.k } }, c, el('span', { textContent: k })); })),
+    body.replaceChildren(el('h2', { textContent: 'Style' }), el('div', { className: 'qrs' }, ...Object.keys(QRS).map(k => { const c = el('canvas'); styledQr('Virage', look(k), '', null, mark).then(b => { const z = 150 / b.height; c.width = b.width * z; c.height = 150; const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(b, 0, 0, c.width, 150); }); return el('button', { type: 'button', onclick: () => set({ k, ink: '' }), attrs: { 'aria-pressed': k === q.k } }, c, el('span', { textContent: k })); })),
       ...(QRS[q.k].frame && QRS[q.k].frame !== 'film' ? [el('label', {}, 'Légende', el('input', { type: 'text', maxLength: 40, value: q.words, oninput: ev => { q.words = ev.target.value; keep(); draw(); } }))] : []),
       el('h2', { textContent: 'Couleur' }), el('div', { className: 'inks' }, ...INKS.slice(1).map(c => btn('', () => set({ ink: c }), { type: 'button', title: c, attrs: { 'aria-label': tr`Couleur ${c}`, 'aria-pressed': q.ink === c, style: `--c:${c}` } }))), more('qrc', 'Cercle des couleurs', colorWheel(look().ink, c => { q.ink = c; draw(); }, () => set({}))), el('p', { className: 'hint', textContent: 'Une couleur trop claire est un peu foncée, pour que tous les téléphones arrivent à lire.' }),
-      el('h2', { textContent: 'Au centre' }), el('div', { className: 'chips' }, chip('Logo Virage', !q.own, () => set({ own: false })), chip('Ton logo', q.own, () => (own && !q.own ? set({ own: true }) : file.click())), ...(q.own ? [chip('Changer de logo', false, () => file.click())] : [])));
+      el('h2', { textContent: 'Ton logo' }), el('div', { className: 'chips' }, ...(q.own ? [btn('Changer de logo', () => file.click(), { type: 'button' }), btn('Retirer', () => set({ own: false }), { type: 'button' })] : [btn('Mettre ton logo au centre', () => (own ? set({ own: true }) : file.click()), { type: 'button' })])),
+      el('h2', { textContent: 'Logo Virage' }), el('div', { className: 'chips' }, ...[['mid', q.own ? 'Sur ton logo' : 'Au centre'], ['corner', 'En bas à droite'], ['under', 'Sous le QR code']].map(([k, t]) => chip(t, q.place === k, () => set({ place: k })))));
   };
   const png = async () => new File([await new Promise(ok => made.toBlob(ok, 'image/png'))], 'QR code.png', { type: 'image/png' }), use = (t, f, primary) => btn(t, async () => { if (!made) return; const c = made, g = await png(); d.close(); f(g, c); }, { type: 'button', className: primary ? 'primary' : '' });
   const act = [use('Enregistrer', g => save([g]).then(() => toast('QR code enregistré.')), !cur), use(cur ? 'Poser sur la photo' : 'Retoucher', (g, c) => { if (!cur) return addFiles([Object.assign(g, { fresh: true })]); goTab('layers'); addImages([g], { s: M.clamp(5 * c.width / c.cell / Math.max(...frame()), .25, .9) }); }, !!cur)]; // au moins 5 pixels par case, sinon il est illisible sur une petite photo
@@ -1416,7 +1419,7 @@ async function importLooks(files) {
 }
 $('#lookFile').onchange = ev => { const f = [...ev.target.files]; ev.target.value = ''; importLooks(f); };
 
-const changedCurve = k => '' + cur.e.curve[k] !== '0,0,1,1';
+const finger = matchMedia('(pointer: coarse)'), changedCurve = k => '' + cur.e.curve[k] !== '0,0,1,1';
 let redrawCurve = () => {}, tone = null; // tone : point de courbe tiré directement sur la photo
 function curveEditor() {
   const NS = 'http://www.w3.org/2000/svg', svg = document.createElementNS(NS, 'svg');
@@ -1430,7 +1433,7 @@ function curveEditor() {
     add('path', { class: 'g', d: 'M25 0V100M50 0V100M75 0V100M0 25H100M0 50H100M0 75H100M0 100L100 0' });
     add('path', { stroke: colors[channel], d: 'M' + [...M.curveLut(pts(), 101)].map((v, i) => `${i} ${100 - v * 100}`).join('L') });
     pts().forEach(([x, y], i) => {
-      const c = add('circle', { cx: x * 100, cy: 100 - y * 100, r: 2.6, tabindex: 0, role: 'button', 'aria-label': tr`Point ${i + 1}, entrée ${Math.round(x * 100)}, sortie ${Math.round(y * 100)}` });
+      const c = add('circle', { cx: x * 100, cy: 100 - y * 100, r: finger.matches ? 4 : 2.6, tabindex: 0, role: 'button', 'aria-label': tr`Point ${i + 1}, entrée ${Math.round(x * 100)}, sortie ${Math.round(y * 100)}` });
       c.onkeydown = ev => {
         const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[ev.key];
         if (d) move(i, x + d[0] / 100, y + d[1] / 100); else if (ev.key === 'Delete' || ev.key === 'Backspace') remove(i); else return;
@@ -1444,11 +1447,13 @@ function curveEditor() {
   const move = (i, x, y) => { const p = pts(); p[i] = [M.clamp(x, i ? p[i - 1][0] + .01 : 0, i < p.length - 1 ? p[i + 1][0] - .01 : 1), M.clamp(y, 0, 1)]; };
   const remove = i => { if (i && i < pts().length - 1) pts().splice(i, 1); };
   const at = ev => { const r = svg.getBoundingClientRect(); return [((ev.clientX - r.left) / r.width * 108 - 4) / 100, 1 - ((ev.clientY - r.top) / r.height * 108 - 4) / 100]; };
-  let drag = -1, off = [0, 0]; // off : écart doigt-point, pour que le point ne saute pas
+  let drag = -1, off = [0, 0], tap = null; // off : écart doigt-point, pour que le point ne saute pas. tap : doigt posé loin d'un point, qui va peut-être faire défiler
   svg.onpointerdown = ev => {
-    const [x, y] = at(ev), p = pts();
+    if (!ev.isPrimary || ev.button) return; const [x, y] = at(ev), p = pts();
     const reach = ev.pointerType === 'touch' ? .11 : .05, d = p.map(q => Math.hypot(q[0] - x, q[1] - y)); drag = Math.min(...d) < reach ? d.indexOf(Math.min(...d)) : -1;
     off = drag < 0 ? [0, 0] : [p[drag][0] - x, p[drag][1] - y];
+    if (drag < 0 && ev.pointerType === 'touch' && !tap?.up) { tap = { x: ev.clientX, y: ev.clientY }; return; }
+    tap = null;
     if (drag < 0) {
       drag = p.findIndex(q => q[0] > x);
       if (drag < 1 || x - p[drag - 1][0] < .02 || p[drag][0] - x < .02) { drag = -1; return; }
@@ -1457,7 +1462,11 @@ function curveEditor() {
     svg.setPointerCapture(ev.pointerId); drawCurve(); read(drag);
   };
   svg.onpointermove = ev => { if (drag >= 0) { const [x, y] = at(ev); move(drag, x + off[0], y + off[1]); drawCurve(); read(drag); } };
-  svg.onpointerup = svg.onpointercancel = () => { if (drag >= 0) { drag = -1; commit(); drawCurve(); } };
+  svg.addEventListener('touchmove', ev => { if (drag >= 0) ev.preventDefault(); }, { passive: false }); // un point tenu ne fait pas défiler le panneau
+  svg.onpointerup = svg.onpointercancel = ev => {
+    if (tap && ev.type === 'pointerup' && Math.hypot(ev.clientX - tap.x, ev.clientY - tap.y) < 10) { tap.up = true; svg.onpointerdown(ev); } tap = null; // simple toucher : un point se pose
+    if (drag >= 0) { drag = -1; commit(); drawCurve(); }
+  };
   svg.ondblclick = ev => { const [x, y] = at(ev), i = pts().findIndex(q => Math.hypot(q[0] - x, q[1] - y) < .06); if (i >= 0) { remove(i); commit(); drawCurve(); } };
   drawCurve(); redrawCurve = drawCurve;
   // Trois curseurs pour qui ne veut pas toucher au graphique : ils posent un point au quart, au milieu, aux trois quarts.
@@ -1468,7 +1477,7 @@ function curveEditor() {
     hint(tr`Vers le haut ${I.t(more)}, vers le bas ${I.t(less)}. Les parties sombres sont à gauche, les claires à droite.`), el('div', { id: 'curveBox' }, svg),
     tools(['image', 'Régler sur la photo', () => { picking = picking === 'curve' ? false : 'curve'; refresh(); }, { on: picking === 'curve' }], ['reset', 'Remettre droite', () => { morphFrom(cur.e); cur.e.curve[channel] = line(); commit(); refresh(); }, { off: !changedCurve(channel) }]),
     ...(picking === 'curve' ? [el('p', { className: 'hint', textContent: tr`Pose le doigt sur la photo, puis glisse : en haut ${I.t(more)}, en bas ${I.t(less)}.` })] : []),
-    spot(.25, 'Parties sombres'), spot(.5, 'Parties moyennes'), spot(.75, 'Parties claires'), hint('Sur le graphique : touche pour ajouter un point, touche-le deux fois pour le retirer.')];
+    spot(.25, 'Parties sombres'), spot(.5, 'Parties moyennes'), spot(.75, 'Parties claires'), hint('Sur le graphique : touche pour ajouter un point, glisse-le pour régler, touche-le deux fois pour le retirer.')];
 }
 
 let cameFrom = null; const leaveCrop = () => goTab(cameFrom && cameFrom !== 'crop' && tabsNow().includes(cameFrom) ? cameFrom : homeTab());
@@ -1921,7 +1930,7 @@ function pickFiles() { // ailleurs, la fenêtre du système propose déjà tout
 }
 $('#open2').onclick = pickFiles; $('#check2').onclick = () => $('#checkFile').click(); $('#checkFile').onchange = ev => { const file = ev.target.files[0]; ev.target.value = ''; if (file) checkPhoto({ file }); };
 const slim = matchMedia('(max-width: 700px)'); // téléphone : pas la place pour Créer, le thème et la croix, tout est dans ce bouton
-$('#open').onclick = () => (cur && slim.matches && $('#spot').showPopover ? popMenu([...(android ? PICKS : [['open', 'Ouvrir des photos', pickFiles]]), ['plus', 'Créer une image', () => openNew('blank')], ['montage', 'Faire un montage', () => openNew('mont')], ['merge', 'Fusionner des photos', () => openNew('merge')], ['film', 'Faire une vidéo', openFilm], ['save', 'Exporter', () => $('#export').click()], ['undo', 'Historique', () => openPast()], ['shut', 'Fermer cette photo', () => closePhoto(cur)]], 0, 0, $('#open')) : pickFiles());
+$('#open').onclick = () => (cur && slim.matches && $('#spot').showPopover ? popMenu([...(android ? PICKS : [['open', 'Ouvrir des photos', pickFiles]]), ['plus', 'Créer…', () => openNew('blank')], ['undo', 'Historique', () => openPast()], ['shut', 'Fermer cette photo', () => closePhoto(cur)]], 0, 0, $('#open')) : pickFiles());
 $('#file').onchange = ev => { const f = [...ev.target.files]; ev.target.value = ''; gotFiles(f); };
 const gotFiles = f => { const go = awaiting; awaiting = false; addFiles(f).then(() => { if (go && visible().length > 1) go === 'merge' ? openNew('merge') : montage(); }); };
 $('#undo').onclick = () => travel('undo', 'redo');
