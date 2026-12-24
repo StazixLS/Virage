@@ -304,3 +304,9 @@ console.log('cacher et wifi ok');
   assert.equal(await inside(new File([jpeg, new Uint8Array(90)], 'a.jpg', { type: 'image/jpeg' })), null); assert.equal(await inside(new File([jpeg, 'VIRAGEIN', new Uint32Array([4e9])], 'coupe-pendant-un-envoi.jpg')), null);
 }
 console.log('projet dans une photo ok');
+{ // QR code : un fond foncé est éclairci, et l'encre garde un contraste de 7 avec lui
+  const { readable, pale, QRS, DOTS, EYES, FRAMES } = await import('./carte.js'), lum = c => [1, 3, 5].reduce((n, i, k) => { const q = parseInt(c.slice(i, i + 2), 16) / 255; return n + [.2126, .7152, .0722][k] * (q <= .04045 ? q / 12.92 : ((q + .055) / 1.055) ** 2.4); }, 0);
+  for (const c of ['#000000', '#d8455b', '#0000ff', '#f2d14b', '#ffffff']) { const f = lum(pale(c)); assert.ok(f >= .42, c); for (const i of ['#ffffff', '#f2d14b', '#111111']) assert.ok((f + .05) / (lum(readable(i, f)) + .05) >= 7, i + ' sur ' + c); } assert.equal(pale('#ffffff'), '#ffffff');
+  for (const [n, l] of Object.entries(QRS)) assert.ok(l.dots in DOTS && l.frame in FRAMES && (!l.eye || l.eye in EYES), n);
+}
+console.log('qr perso ok');
