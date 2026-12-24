@@ -20,9 +20,10 @@ class Choix {
 
   private static SharedPreferences store(Context c) { return c.getSharedPreferences("widgets", Context.MODE_PRIVATE); }
 
+  /** Le numéro 0 garde les derniers choix : un nouveau widget part de là. */
   static Choix load(Context c, int id) {
     Choix q = new Choix();
-    String[] s = store(c).getString("" + id, "").split("\\|");
+    String[] s = store(c).getString("" + id, store(c).getString("0", "")).split("\\|");
     if (s.length == 5) try { q.theme = Integer.parseInt(s[1]); q.couleur = Math.floorMod(Integer.parseInt(s[2]), COULEURS.length); q.fond = Integer.parseInt(s[3]); q.noms = s[4].equals("1"); } catch (NumberFormatException e) { q = new Choix(); }
     for (String b : s[0].split(",")) if (index(b) >= 0 && !q.boutons.contains(b)) q.boutons.add(b);
     if (q.boutons.isEmpty()) for (int i = 0; i < 5; i++) q.boutons.add(ACTIONS[i]);

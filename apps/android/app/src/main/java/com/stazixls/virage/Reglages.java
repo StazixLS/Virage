@@ -132,8 +132,9 @@ public class Reglages extends Activity {
   }
 
   private void save() {
+    q.save(this, 0);
     if (ids.length == 0) { // rien de posé : l'écran d'accueil propose de l'ajouter
-      if (m.isRequestPinAppWidgetSupported()) { q.save(this, 0); m.requestPinAppWidget(new ComponentName(this, Widget.class), null, null); }
+      if (m.isRequestPinAppWidgetSupported()) m.requestPinAppWidget(new ComponentName(this, Widget.class), null, null);
       else android.widget.Toast.makeText(this, R.string.r_main, android.widget.Toast.LENGTH_LONG).show();
       finish();
       return;
