@@ -1572,4 +1572,8 @@ export default {
   "Changer les photos de place au hasard": "Move the photos around at random",
   "Direction du dégradé": "Gradient direction",
   "Photos": "Photos",
+  "Blason": "Crest",
+  "Ruche": "Hive",
+  "Une nouvelle version de Virage est prête.": "A new version of Virage is ready.",
+  "Recharger": "Reload",
 };
