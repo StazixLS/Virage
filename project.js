@@ -33,7 +33,7 @@ const piece = async (kind, id, prefix) => { const v = await disk.get(prefix + id
 const lutPiece = id => piece('lut', id, 'l:');
 
 // Une IA a-t-elle fabriqué des pixels ici ? Un détourage n'en crée pas : il ne compte pas. shortcut: les photos fusionnées (rafale, panorama) ne transmettent pas l'info.
-export const byAI = e => e.heals.some(q => q.ai) || e.strokes.some(q => q.gen) || e.layers.some(l => l.gen || (l.src?.e?.heals && byAI(l.src.e)));
+export const byAI = e => e.heals.some(q => q.ai && !q.cov) || e.strokes.some(q => q.gen) || e.layers.some(l => l.gen || (l.src?.e?.heals && byAI(l.src.e)));
 export const masksOf = e => new Set([e.sel, ...e.strokes.flatMap(q => [q.m, q.k]), ...e.heals.filter(q => q.ai).map(q => q.id)].filter(Boolean));
 const fontPiece = async id => { const v = await piece('font', id, 'p:'); return v && [v]; }, fontsIn = (all, ids) => Object.fromEntries(Object.entries(all).filter(([id]) => ids.has(id)));
 export const cleanFonts = v => Object.fromEntries(Object.entries(v && typeof v === 'object' ? v : {}).filter(([id, n]) => ID.test(id) && typeof n === 'string').slice(0, 200).map(([id, n]) => [id, n.slice(0, 60)]));
@@ -64,6 +64,6 @@ export function cleanEdit(raw, def) {
     ...(l.nm ? { nm: String(l.nm).slice(0, 60) } : {}), ...(typeof l.g === 'string' && ID.test(l.g) ? { g: l.g } : {}), ...(l.t === 'dir' ? { id: l.id, ...(l.cl ? { cl: true } : {}) } : {}), ...(HEX.test(l.c2) && Array.isArray(l.gs) && l.gs.length > 1 && l.gs.length <= 12 && l.gs.every(q => Array.isArray(q) && Number.isFinite(q[0]) && HEX.test(q[1])) ? { gs: l.gs.map(q => [num(q[0], 0, 100, 0), q[1], ...(Number.isFinite(q[2]) ? [num(q[2], 0, 100, 100)] : [])]).sort((a, b) => a[0] - b[0]) } : {}),
     ...(l.t === 'text' ? { text: String(l.text ?? '').slice(0, 2000), f: String(l.f ?? '').slice(0, 40) } : {}), ...(l.t === 'img' ? { id: l.id, w: int(l.w, 1, 1e5), h: int(l.h, 1, 1e5), ...(l.ar ? { ar: num(l.ar, .02, 50, 1) } : {}), ...(HEX.test(l.bd) ? { bd: l.bd } : {}), ...Object.fromEntries(['mx', 'my', 'pola'].filter(k => l[k]).map(k => [k, true])), ...(Number.isFinite(l.bw) ? { bw: num(l.bw, 0, 30, 4.5) } : {}), ...Object.fromEntries(['px', 'py'].filter(k => Number.isFinite(l[k])).map(k => [k, num(l[k], 0, 100, 50)])) } : {}) })); e.layers = tidy(e.layers);
   const inside = v => Number.isFinite(v) && v >= -.5 && v <= 1.5;
-  e.heals = list(raw.heals, 500).filter(q => ID.test(q.id) && (q.ai ? [q.x, q.y, q.w, q.h].every(inside) && q.w > 0 && q.h > 0 : ['x', 'y', 'w', 'h', 'gw', 'gh'].every(k => Number.isInteger(q[k]) && q[k] >= 0 && q[k] <= 1024) && q.x + q.w <= q.gw && q.y + q.h <= q.gh)).map(({ id, ai, x, y, w, h, gw, gh, seed }) => (ai ? { id, ai: 1, x, y, w, h, seed: int(seed, 1, 1e6) } : { id, x, y, w, h, gw, gh, seed: int(seed, 1, 1e6) }));
+  e.heals = list(raw.heals, 500).filter(q => ID.test(q.id) && (q.ai ? [q.x, q.y, q.w, q.h].every(inside) && q.w > 0 && q.h > 0 : ['x', 'y', 'w', 'h', 'gw', 'gh'].every(k => Number.isInteger(q[k]) && q[k] >= 0 && q[k] <= 1024) && q.x + q.w <= q.gw && q.y + q.h <= q.gh)).map(({ id, ai, cov, x, y, w, h, gw, gh, seed }) => (ai ? { id, ai: 1, ...(cov ? { cov: 1 } : {}), x, y, w, h, seed: int(seed, 1, 1e6) } : { id, x, y, w, h, gw, gh, seed: int(seed, 1, 1e6) }));
   return e;
 }

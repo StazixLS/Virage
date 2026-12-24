@@ -62,3 +62,5 @@ export async function card(url, pics, words) {
   x.fillStyle = '#171717'; x.font = '800 62px Archivo, sans-serif'; x.textBaseline = 'top'; const room = side - s + 8, lines = (t, y, gap) => { let l = ''; for (const q of t.split(' ')) { if (l && x.measureText(l + ' ' + q).width > room) { x.fillText(l, L, y); y += gap; l = q; } else l += (l ? ' ' : '') + q; } x.fillText(l, L, y); return y + gap; };
   let y = lines(words.title, T + 60, 66); x.font = '500 34px Archivo, sans-serif'; y = lines(words.hint, y + 14, 44); x.fillStyle = '#5a5a5a'; lines(words.until, y + 10, 44); return c;
 }
+// Ce que lit un téléphone pour se connecter à un Wi-Fi. Certains signes doivent être précédés d'une barre oblique.
+export const wifiText = (name, pass) => { const s = v => v.replace(/[\\;,:"]/g, '\\$&'); return name && `WIFI:T:${pass ? 'WPA' : 'nopass'};S:${s(name)};${pass ? `P:${s(pass)};` : ''};`; };

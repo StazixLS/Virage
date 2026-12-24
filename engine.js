@@ -453,7 +453,7 @@ export function createEngine(canvas) {
       const s = Math.min(1, (matchMedia('(pointer: coarse)').matches ? 1536 : 2048) / Math.max(sw, sh)), W = Math.max(1, Math.round(sw * s)), H = Math.max(1, Math.round(sh * s)), px = new Uint8Array(W * H * 4);
       for (const { x, y, w, h, img } of list.map(q => ({ ...q, img: getMask(q.id) }))) for (let j = Math.max(0, Math.floor(y * H)); j < Math.min(H, (y + h) * H); j++) for (let i = Math.max(0, Math.floor(x * W)); i < Math.min(W, (x + w) * W); i++) {
         const u = Math.max(0, Math.min(img.w - 1.001, ((i + .5) / W - x) / w * img.w - .5)), v = Math.max(0, Math.min(img.h - 1.001, ((j + .5) / H - y) / h * img.h - .5)), a = u | 0, b = v | 0, fu = u - a, fv = v - b, p = (b * img.w + a) * 4, r = img.w * 4, o = (j * W + i) * 4;
-        const at = c => (img.d[p + c] * (1 - fu) + img.d[p + 4 + c] * fu) * (1 - fv) + (img.d[p + r + c] * (1 - fu) + img.d[p + r + 4 + c] * fu) * fv, k = at(3) / 255; if (!k) continue; let c = [at(0), at(1), at(2)];
+        const at = c => (img.d[p + c] * (1 - fu) + img.d[p + 4 + c] * fu) * (1 - fv) + (img.d[p + r + c] * (1 - fu) + img.d[p + r + 4 + c] * fu) * fv, k = at(3) / 255; if (!k && px[o + 3]) continue; let c = [at(0), at(1), at(2)];
         if (toneAt) c = undevelop(c); if (!px[o + 3]) { for (let q = 0; q < 3; q++) px[o + q] = c[q]; } else for (let q = 0; q < 3; q++) px[o + q] = px[o + q] * (1 - k) + c[q] * k; px[o + 3] = Math.max(px[o + 3], k * 255);
       }
       patch = texture(gl.LINEAR_MIPMAP_LINEAR); gl.texImage2D(gl.TEXTURE_2D, 0, gl.SRGB8_ALPHA8, W, H, 0, gl.RGBA, gl.UNSIGNED_BYTE, px); gl.generateMipmap(gl.TEXTURE_2D); patch.lod = Math.log2(sw / W);
