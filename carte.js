@@ -34,10 +34,10 @@ const SHAPE = {
 // Les trois repères : arrondi du trou, arrondi du centre, en cases. Leur bord extérieur reste droit : arrondi, les lecteurs stricts ne les trouvent plus (essayé avec quirc).
 export const EYES = { sq: 'Carrés', soft: 'Doux', round: 'Ronds' }; const EYE = { sq: [0, 0], soft: [1.4, .9], round: [2, 1.5] };
 // Dessine le QR dans un carré de côté s, logo compris. Marge claire de 4 cases, comme la norme le demande. look : { dots : une clé de DOTS ; eye : une clé de EYES ; eyeInk ; ink, ink2, dir : couleur ou dégradé ; bg : couleur ou dégradé déjà prêt }.
-export function drawQr(x, text, X, Y, s, logo, { dots = '', eye = dots === 'round' ? 'round' : dots ? 'soft' : 'sq', eyeInk, ink = '#171717', ink2, dir, bg = '#fff', badge, corner, around } = {}) { // around(i, j) : points de décor hors du code et de sa marge
+export function drawQr(x, text, X, Y, s, logo, { dots = '', eye = dots === 'round' ? 'round' : dots ? 'soft' : 'sq', eyeInk, ink = '#171717', ink2, dir, bg = '#fff', badge, corner, around, quiet = 4 } = {}) { // around(i, j) : points de décor hors du code et de sa marge
  
   const m = qr(text), N = m.length, A = ALIGN[(N - 21) / 4], marks = A.flatMap(a => A.map(b => [a, b])).filter(([a, b]) => !((a === 6 && b === 6) || (a === 6 && b === A.at(-1)) || (a === A.at(-1) && b === 6))), // petits repères du milieu : pleins, les lecteurs s'y calent. En points séparés, un long lien ne passait pas à toutes les tailles
-    c = Math.floor(s / (N + 8)), o = Math.floor((s - c * N) / 2), out = (i, j) => i < 0 || j < 0 || i >= N || j >= N, at = (i, j) => (out(i, j) ? around && (i < -4 || j < -4 || i >= N + 4 || j >= N + 4) && around(i, j) ? 1 : 0 : m[j][i]), eyes = [[0, 0], [N - 7, 0], [0, N - 7]], inEye = (i, j) => !out(i, j) && ((i < 7 && j < 7) || (i > N - 8 && j < 7) || (i < 7 && j > N - 8) || marks.some(([a, b]) => Math.abs(i - a) < 3 && Math.abs(j - b) < 3)), R = around ? N : 0;
+    c = Math.floor(s / (N + 8)), o = Math.floor((s - c * N) / 2), out = (i, j) => i < 0 || j < 0 || i >= N || j >= N, at = (i, j) => (out(i, j) ? around && (i < -quiet || j < -quiet || i >= N + quiet || j >= N + quiet) && around(i, j) ? 1 : 0 : m[j][i]), eyes = [[0, 0], [N - 7, 0], [0, N - 7]], inEye = (i, j) => !out(i, j) && ((i < 7 && j < 7) || (i > N - 8 && j < 7) || (i < 7 && j > N - 8) || marks.some(([a, b]) => Math.abs(i - a) < 3 && Math.abs(j - b) < 3)), R = around ? N : 0;
   x.fillStyle = bg; x.fillRect(X, Y, s, s); x.fillStyle = shade(x, X + o, Y + o, s - 2 * o, s - 2 * o, ink, ink2, dir);
   const box = (i, j, n, r) => x.roundRect(X + o + i * c, Y + o + j * c, n * c, n * c, r); x.beginPath();
   const dot = (i, j) => {
@@ -49,7 +49,7 @@ export function drawQr(x, text, X, Y, s, logo, { dots = '', eye = dots === 'roun
   if (logo) { const w = c * (Math.floor(N * .2) | 1), p = X + o + (N * c - w) / 2, q = Y + o + (N * c - w) / 2, W = logo.naturalWidth || logo.width || 1, H = logo.naturalHeight || logo.height || 1, k = w / Math.max(W, H); x.fillStyle = bg; x.fillRect(p - c, q - c, w + 2 * c, w + 2 * c); x.drawImage(logo, p + (w - W * k) / 2, q + (w - H * k) / 2, W * k, H * k);
     if (badge && !corner) { const z = Math.round(w * .46), a = p + w + c - z, b = q + w + c - z, r = z * .12; x.fillStyle = bg; x.beginPath(); x.roundRect(a - r, b - r, z + r, z + r, z * .3); x.fill(); x.drawImage(badge, a, b, z, z); } // le logo Virage, dans le coin du leur
   }
-  if (badge && corner) { const e = o + (N - 4) * c; x.fillStyle = bg; x.fillRect(X + e, Y + e, 4 * c, 4 * c); x.drawImage(badge, X + e + c, Y + e + c, 6 * c, 6 * c); } // en bas à droite, à cheval sur la marge : au-delà de 4 cases, il cacherait le petit repère que les lecteurs cherchent
+  if (badge && corner) { const e = o + (N - 4) * c; x.fillStyle = bg; x.beginPath(); x.roundRect(X + e, Y + e, (around ? 8 : 4) * c, (around ? 8 : 4) * c, around ? 2 * c : 0); x.fill(); x.drawImage(badge, X + e + c, Y + e + c, 6 * c, 6 * c); } // en bas à droite, à cheval sur la marge : au-delà de 4 cases, il cacherait le petit repère que les lecteurs cherchent
 }
 // Grandes formes derrière le code : [nom, tracé autour de 0 (sens des aiguilles d'une montre), cadre du tracé].
 const poly = (p, pts, r = .12) => { const n = pts.length, mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; p.moveTo(...mid(pts[n - 1], pts[0])); pts.forEach((q, i) => p.arcTo(...q, ...mid(q, pts[(i + 1) % n]), r)); p.closePath(); }, disc = (p, x, y, r) => { p.moveTo(x + r, y); p.arc(x, y, r, 0, 7); }, star = (n, a, b) => Array.from({ length: n * 2 }, (_, i) => { const r = i % 2 ? b : a, t = i * Math.PI / n - Math.PI / 2; return [r * Math.cos(t), r * Math.sin(t)]; });
@@ -60,10 +60,10 @@ export const SHAPES = {
   shield: ['Écusson', p => p.addPath(new Path2D('M-.92-.8Q-.4-.82 0-1Q.4-.82 .92-.8L.92.12C.92.7.4 1 0 1.16C-.4 1-.92.7-.92.12Z')), [-.92, -1, .92, 1.16]], hexa: ['Hexagone', p => poly(p, Array.from({ length: 6 }, (_, i) => [Math.sin(i * Math.PI / 3), -Math.cos(i * Math.PI / 3)]), .14), [-.87, -1, .87, 1]],
 };
 const fits = {}; // plus petite taille qui contient tout le code et sa marge, cherchée une fois par forme : [échelle, décalage vertical]
-function fitShape(x, key) {
-  if (fits[key]) return fits[key]; const u = new Path2D(), p = new Path2D(), pts = []; SHAPES[key][1](u); p.addPath(u, new DOMMatrix([999, 0, 0, 999, 0, 0])); // agrandi : au pixel près, les courbes seraient trop grossières
-  for (let i = 0; i <= 12; i++) for (const e of [-.48, .48]) pts.push([-.48 + i * .08, e], [e, -.48 + i * .08]);
-  for (let k = .5; k < 2; k += .01) for (let d = 0; d < .5; d += .02) for (const y of [-d, d]) if (pts.every(([a, b]) => x.isPointInPath(p, a / k * 999, (b + y) / k * 999))) return (fits[key] = [k, y]); return [1.5, 0];
+function fitShape(x, key, half) { // half : demi-côté à contenir, en part du carré du code
+  const id = key + half; if (fits[id]) return fits[id]; const u = new Path2D(), p = new Path2D(), pts = []; SHAPES[key][1](u); p.addPath(u, new DOMMatrix([999, 0, 0, 999, 0, 0])); // agrandi : au pixel près, les courbes seraient trop grossières
+  for (let i = 0; i <= 12; i++) for (const e of [-half, half]) pts.push([half * (i / 6 - 1), e], [e, half * (i / 6 - 1)]);
+  for (let k = .5; k < 2; k += .01) for (let d = 0; d < .5; d += .02) for (const y of [-d, d]) if (pts.every(([a, b]) => x.isPointInPath(p, a / k * 999, (b + y) / k * 999))) return (fits[id] = [k, y]); return [1.5, 0];
 }
 // Styles tout prêts. frame : une clé de FRAMES ou de SHAPES ; full : false sans points de décor autour ; fc : sa couleur. Tout peut être changé ensuite.
 export const FRAMES = { '': 'Aucun', line: 'Contour', tag: 'Étiquette', bubble: 'Bulle', ticket: 'Ticket', pola: 'Polaroïd', film: 'Pellicule' };
@@ -97,13 +97,13 @@ export async function styledQr(text, look, words = '', logo, badge, place = 'mid
   if (words && foot > 100) { x.fillStyle = on; x.textAlign = 'center'; x.textBaseline = 'middle'; let z = 84; do x.font = `800 ${z -= 4}px Archivo, sans-serif`; while (z > 24 && x.measureText(words).width > s - 40); x.fillText(words, W / 2, H - foot / 2 + (frame === 'ticket' ? 20 : 4), s - 20); }
   return c;
 }
-// Le code au milieu d'une grande forme. Dessous, la légende et le nom Virage sur des pastilles : autour, le fond est transparent.
+// Le code au milieu d'une grande forme. quiet : cases vides entre lui et le décor. La norme en veut 4, trop pour l'œil ; à 1, un long lien dans un cœur ne se lisait plus. Dessous, la légende et le nom Virage sur des pastilles : autour, le fond est transparent.
 function shaped(text, look, bg, bg2, s, N, words, logo, badge, place) {
-  const c = document.createElement('canvas'), x = c.getContext('2d'), [k, dy] = fitShape(x, look.frame), [, trace, [x0, y0, x1, y1]] = SHAPES[look.frame], K = k * s, e = 20, W = Math.ceil((x1 - x0) * K + 2 * e), H = Math.ceil((y1 - y0) * K + 2 * e), cx = e - x0 * K, cy = e - y0 * K, under = place === 'under' && badge ? 84 : 0;
+  const c = document.createElement('canvas'), x = c.getContext('2d'), quiet = 2, [k, dy] = fitShape(x, look.frame, ((N - 8) / 2 + quiet - .4) / N), [, trace, [x0, y0, x1, y1]] = SHAPES[look.frame], K = k * s, e = 20, W = Math.ceil((x1 - x0) * K + 2 * e), H = Math.ceil((y1 - y0) * K + 2 * e), cx = e - x0 * K, cy = e - y0 * K, under = place === 'under' && badge ? 84 : 0;
   c.width = W; c.height = H + (words ? 150 : 0) + under; c.cell = s / N; const unit = new Path2D(), p = new Path2D(); trace(unit); p.addPath(unit, new DOMMatrix([K, 0, 0, K, cx, cy])); const X = Math.round(cx - s / 2), Y = Math.round(cy + dy * s - s / 2), q = s / N, X0 = X + 4 * q, Y0 = Y + 4 * q, paper = shade(x, 0, 0, W, H, bg, bg2, look.bdir), edge = look.fc ?? look.ink;
   x.lineJoin = 'round'; x.lineWidth = 2 * e - 4; x.strokeStyle = edge; x.stroke(p); x.fillStyle = paper; x.fill(p); // le trait d'abord : seul le contour extérieur reste
   const inside = (i, j) => [-.7, .5, 1.7].every(a => [-.7, .5, 1.7].every(b => x.isPointInPath(p, X0 + (i + a) * q, Y0 + (j + b) * q))), seen = new Map(), around = look.full === false ? null : (i, j) => { const id = i * 4096 + j; if (!seen.has(id)) seen.set(id, (Math.imul(i + 99, 73856093) ^ Math.imul(j + 77, 19349663)) >>> 7 & 1 && inside(i, j)); return seen.get(id); };
-  x.save(); x.clip(p); drawQr(x, text, X, Y, s, logo || (place === 'mid' ? badge : null), { ...look, bg: paper, around, badge: logo || place === 'corner' ? under ? null : badge : null, corner: place === 'corner' }); x.restore(); x.textBaseline = 'middle';
+  x.save(); x.clip(p); drawQr(x, text, X, Y, s, logo || (place === 'mid' ? badge : null), { ...look, bg: paper, around, quiet, badge: logo || place === 'corner' ? under ? null : badge : null, corner: place === 'corner' }); x.restore(); x.textBaseline = 'middle';
   if (words) { let z = 80; do x.font = `800 ${z -= 4}px Archivo, sans-serif`; while (z > 24 && x.measureText(words).width > W - 160); const w = Math.min(W, x.measureText(words).width + 100); x.fillStyle = edge; x.beginPath(); x.roundRect((W - w) / 2, H + 16, w, 124, 62); x.fill(); x.fillStyle = lum(rgb(edge)) > .3 ? '#171717' : '#ffffff'; x.textAlign = 'center'; x.fillText(words, W / 2, H + 82, W - 100); }
   if (under) { x.font = '800 36px Archivo, sans-serif'; const w = x.measureText('Virage').width + 58, y = c.height - 38; x.fillStyle = '#ffffff'; x.beginPath(); x.roundRect((W - w) / 2 - 22, y - 34, w + 44, 68, 34); x.fill(); x.fillStyle = '#171717'; x.textAlign = 'left'; x.drawImage(badge, (W - w) / 2, y - 22, 44, 44); x.fillText('Virage', (W - w) / 2 + 58, y + 2); }
   return c;
