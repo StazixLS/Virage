@@ -4,7 +4,7 @@ import { tr } from './i18n.js';
 import { remote } from './formats.js';
 import { fonts, stamp } from './layers.js';
 import { pack } from './project.js';
-import { readExif, writeExif } from './exif.js';
+import { readExif, writeExif, mark } from './exif.js';
 
 export const FORMATS = {
   jpg: { name: 'JPEG', mime: 'image/jpeg', lossy: true, about: 'Lisible partout.' },
@@ -116,7 +116,7 @@ export async function renderFile(engine, p, opt, tick = () => {}) {
   if (engine.region(p.e, W, H, W - 1, H - 1, 1, 1).data[3] && !x.getImageData(L.x + W - 1, L.y + H - 1, 1, 1).data[3]) throw fail();
   if (opt.sheet) { const k = sheet(c); c.width = k.width; c.height = k.height; x.globalCompositeOperation = 'source-over'; x.drawImage(k, 0, 0); k.width = 0; }
   const info = type === 'jpg' && opt.meta ? readExif(new Uint8Array(await p.file.slice(0, 4e6).arrayBuffer())) : null; // l'en-tête suffit
-  const encode = async (q, k = c) => {
+  const plain = async (q, k = c) => {
     const { width: TW, height: TH } = k, x = k.getContext('2d');
     if (type === 'bmp') return bmp(x.getImageData(0, 0, TW, TH));
     const mime = type === 'pdf' ? 'image/jpeg' : form.mime;
@@ -130,6 +130,7 @@ export async function renderFile(engine, p, opt, tick = () => {}) {
     const { data } = x.getImageData(0, 0, TW, TH);
     return new Blob([await codec({ kind: type, data, width: TW, height: TH, quality: q }, [data.buffer])], { type: mime });
   };
+  const encode = async (q, k) => { const b = await plain(q, k); return opt.ai && ['jpg', 'png', 'webp'].includes(type) ? new Blob([mark(new Uint8Array(await b.arrayBuffer()), opt.ai)], { type: b.type }) : b; };
   if (opt.cut && type !== 'pdf') { // morceaux pour Instagram. Grille : le numéro 1 se publie en premier et finit en bas à droite. Carrousel : de gauche à droite.
     const { x: nx, y: ny, row } = opt.cut, out = [], at = (i, n, t) => Math.round(i * t / n), n = nx * ny;
     for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {

@@ -11,6 +11,12 @@
     "photo",
     "productivity"
   ],
+  "related_applications": [
+    {
+      "platform": "play",
+      "id": "com.stazixls.virage"
+    }
+  ],
   "shortcuts": [
     {
       "name": "Créer une image",
