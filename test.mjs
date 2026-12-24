@@ -315,3 +315,8 @@ for (const k of ['ring', 'stack', 'loose']) for (const n of [1, 3, 5, 8]) for (c
   for (const u of [-hw, hw]) for (const v of ys) { const X = o.x * w + u * Math.cos(r) - v * Math.sin(r), Z = o.y * h + u * Math.sin(r) + v * Math.cos(r); assert.ok(Math.abs(X) <= w * .505 && Math.abs(Z) <= h * .505, JSON.stringify([k, n, w, h, X / w, Z / h])); }
 }
 console.log('polaroïds ok');
+{ // habillage changé à la main : appliqué aux photos, sans rien d'étranger sur le calque ; une photo penchée reste dans sa case
+  const [a] = Y.arrange('grid', 1, 1000, 1000, 'pola', null, { own: { ar: 0, bd: '', pola: false, rd: 30, bg: ['#fff'], tilt: 10 } }); assert.ok(!a.bd && !a.pola && a.rd === 30 && !('bg' in a) && !('tilt' in a) && a.a === -10); assert.equal(Y.backdrop('pola', false), false); assert.equal(Y.backdrop('pola', ['#123456']).c, '#123456'); assert.equal(Y.backdrop('pola').c, Y.SKINS.pola.bg[0]);
+  for (const ar of [.75, 1, 4 / 3]) for (const o of Y.arrange('grid', 4, 1600, 900, 'none', null, { gap: 0, own: { ar, tilt: 15 } })) { const t = Math.abs(o.a) * Math.PI / 180, w = o.s * 1600, h = w / ar; assert.ok(w * Math.cos(t) + h * Math.sin(t) <= 801 && w * Math.sin(t) + h * Math.cos(t) <= 451); }
+}
+console.log('habillage ok');

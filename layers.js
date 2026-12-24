@@ -143,6 +143,8 @@ export const SKINS = {
   pola: { n: 'Polaroïd', gap: .045, ar: 1, o: { bd: '#fbf9f4', bw: 6, pola: true, sh: true, sb: 30, so: 50 }, bg: ['#d9d2c5', '#b9ad98', 60] }, night: { n: 'Nuit', gap: .02, o: { rd: 8, sh: true, sb: 60, sc: '#7a5cff', so: 80 }, bg: ['#0d0b1e', '#2a1a4a', 120] },
   bubble: { n: 'Bulles', gap: .035, o: { rd: 100, bd: '#ffffff', bw: 3 }, bg: ['#ff9a9e', '#fecfef', 90], ar: 1 }, sunset: { n: 'Coucher de soleil', gap: .035, o: { rd: 10, sh: true, sb: 40 }, bg: ['#ff7e5f', '#feb47b', 100] },
   mag: { n: 'Magazine', gap: .012, bg: ['#ffffff'], o: { bd: undefined } }, noir: { n: 'Galerie noire', gap: .06, o: { bd: '#f5f5f5', bw: 2 }, bg: ['#141414'] }, mint: { n: 'Menthe', gap: .03, o: { rd: 22 }, bg: ['#a8edea', '#fed6e3', 45] }, scrap: { n: 'Carnet', gap: .05, o: { bd: '#ffffff', bw: 3, sh: true, sb: 22, so: 45 }, tilt: 3, bg: ['#efe3cf', '#e2cfa9', 30] },
+  kraft: { n: 'Kraft', gap: .045, o: { bd: '#fffdf8', bw: 3, sh: true, sb: 25, so: 50 }, tilt: 2, bg: ['#c9a27a', '#a87f55', 45] }, cine: { n: 'Cinéma', gap: .02, ar: 16 / 9, bg: ['#000000'] }, neon: { n: 'Néon', gap: .05, o: { rd: 8, bd: '#39f3d0', bw: 1.5, sh: true, sb: 55, sc: '#39f3d0', so: 90, sd: 0 }, bg: ['#05060f', '#160a33', 120] },
+  pastel: { n: 'Pastel', gap: .035, o: { rd: 40 }, bg: ['#fde2ff', '#d7f0ff', 60] }, gold: { n: 'Doré', gap: .05, o: { bd: '#d6b25e', bw: 2 }, bg: ['#1c1a17', '#322c22', 90] },
 };
 // Disposition faite à la main : un arbre de coupes. { v: vrai si côte à côte, r: part de a, a, b } ; une case vaut null (une photo qui remplit), 'pile' (plusieurs) ou 'void' (vide).
 // Un format peut s'y ajouter : 'v' vertical, 'h' horizontal, 's' carré, 'o' celui de la photo ; 'pile-v' pour une pile verticale.
@@ -183,8 +185,8 @@ function whole(ars, W, H) {
   return best ?? [];
 }
 export const LOOSE = ['loose', 'fan', 'ring', 'stack']; // photos libres : ni écart ni marge
-export function arrange(kind, n, W, H, skin = 'plain', tree = null, { gap: space, pad = 0, ars = [] } = {}) {
-  const big = Math.max(W, H), K = SKINS[skin] ?? SKINS.plain, free = LOOSE.includes(kind), gap = (space ?? K.gap ?? .014) * big, cells = [], fill = (x, y, w, h, count, across) => { for (let i = 0; i < count; i++) cells.push(across ? [x + w * i / count, y, w / count, h] : [x, y + h * i / count, w, h / count]); };
+export function arrange(kind, n, W, H, skin = 'plain', tree = null, { gap: space, pad = 0, ars = [], own: { ar: form, tilt, bg, ...wear } = {} } = {}) { // own : ce que la personne a changé dans l'habillage. ar à 0 : la forme des cases
+  const big = Math.max(W, H), base_ = SKINS[skin] ?? SKINS.plain, K = { ...base_, ar: form === undefined ? base_.ar : form || undefined, tilt: tilt ?? base_.tilt, o: { ...base_.o, ...wear } }, free = LOOSE.includes(kind), gap = (space ?? K.gap ?? .014) * big, cells = [], fill = (x, y, w, h, count, across) => { for (let i = 0; i < count; i++) cells.push(across ? [x + w * i / count, y, w / count, h] : [x, y + h * i / count, w, h / count]); };
   const grid = (x, y, w, h, m) => { const rows = Math.max(1, Math.round(Math.sqrt(m * (h * H) / (w * W)))), r = Math.min(rows, m); for (let i = 0, left = m; i < r; i++) { const c = Math.ceil(left / (r - i)); fill(x, y + h * i / r, w, h / r, c, true); left -= c; } }, wide = W >= H;
   if (kind === 'mine') { const t = fit(tree, n, W / H), l = leaves(t); seats(t, n).forEach((c, i) => { for (let j = 0; j < c; j++) cells.push([...l[i].slice(0, 4), j, c, shapeOf(l[i][5]) === 'o' ? ars[cells.length] : RATIO[shapeOf(l[i][5])]]); }); }
   else if (kind === 'whole') cells.push(...whole(Array.from({ length: n }, (_, i) => ars[i] ?? [1.5, .75, 1][i % 3]), W, H));
@@ -205,14 +207,14 @@ export function arrange(kind, n, W, H, skin = 'plain', tree = null, { gap: space
     if (of > 1 || kind === 'stack') { // posées l'une sur l'autre, un peu de travers, la dernière presque droite
       const ar = own ?? K.ar ?? clamp(ars[i] ?? cw / ch, .7, 1.4), z = Math.min(cw, ch * ar) * .76 * tight, last = rank === of - 1; return { ...at, bd: at.bd ?? '#ffffff', sh: at.sh ?? true, x: at.x + (last ? 0 : [-.05, .05, .02][rank % 3] * z / W), y: at.y - up * Math.min(z, z / ar) + (last ? 0 : [.02, -.03, .04][rank % 3] * z / H), s: z / big, ar, a: last ? -2 : [-9, 7, 13, -5][rank % 4] };
     }
-    if (!free) { const inW = cw / (1 + 2 * m), inH = ch / (1 + (look.pola ? 5 : 2) * m), ar = own ?? K.ar ?? inW / inH, s = Math.min(inW, inH * ar); return { ...at, y: at.y - up * Math.min(s, s / ar), s: s / big, ar, a: K.tilt ? [-1, 1, -.5, .8][i % 4] * K.tilt : 0 }; }
+    if (!free) { const inW = cw / (1 + 2 * m), inH = ch / (1 + (look.pola ? 5 : 2) * m), ar = own ?? K.ar ?? inW / inH, a = K.tilt ? [-1, 1, -.5, .8][i % 4] * K.tilt : 0, t = Math.abs(a) * Math.PI / 180, s = Math.min(inW, inH * ar) / (Math.cos(t) + Math.sin(t) * Math.max(ar, 1 / ar)); return { ...at, y: at.y - up * Math.min(s, s / ar), s: s / big, ar, a }; }
     const base = { bd: at.bd ?? (skin === 'plain' ? '#ffffff' : undefined), sh: at.sh ?? true };
     if (kind === 'fan') { const t = n > 1 ? i / (n - 1) - .5 : 0, side = Math.min(W, H) * (n > 4 ? .5 : .58) * tight ** 2; return { ...at, ...base, x: t * .52 * tight, y: Math.abs(t) * .16 - .02 - up * side, s: side / big, ar: K.ar ?? .8, a: t * 34 }; }
     if (kind === 'ring') { const a = i / n * 2 * Math.PI - Math.PI / 2, side = Math.min(W, H) * Math.min(.42, 1.5 / n + .08) * tight, rx = (W - side * 1.15) / 2 / W, ry = (H - side * (look.pola ? 1.36 : 1.15)) / 2 / H; return { ...at, ...base, x: Math.cos(a) * rx, y: Math.sin(a) * ry - up * side, s: side / big, ar: 1, a: 0 }; }
     const ar = K.ar ?? 1.15, side = Math.min(cw, ch * ar) * .94 * (look.pola ? .74 : 1); return { ...at, ...base, x: at.x * .88, y: at.y * .88 - up * side, s: side / big, ar, a: [-7, 5, -3, 8, -5, 4][i % 6] };
   });
 }
-export const backdrop = skin => { const b = SKINS[skin]?.bg; return b && { t: 'rect', bg: true, x: 0, y: 0, a: 0, o: 100, s: 1, s2: 1, c: b[0], ...(b[1] ? { c2: b[1], ga: b[2] } : {}) }; };
+export const backdrop = (skin, bg) => { const b = bg ?? SKINS[skin]?.bg; return b && { t: 'rect', bg: true, x: 0, y: 0, a: 0, o: 100, s: 1, s2: 1, c: b[0], ...(b[1] ? { c2: b[1], ga: b[2] } : {}) }; };
 
 // La signature : un calque de plus, posé seulement à l'export. sg : { on, text, f, c, at (0 à 8, ou 9 : partout), s : % du petit côté, o, id, w, h (logo) }
 export function signed(e, sg, size) {

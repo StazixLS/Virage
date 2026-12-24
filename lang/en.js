@@ -1563,4 +1563,13 @@ export default {
   "Remplir de points": "Fill with dots",
   "Couleur du contour": "Outline color",
   "Trop claire pour ce fond : elle est foncée juste ce qu'il faut pour que les téléphones arrivent à lire.": "Too light for this background: it gets just dark enough for phones to read.",
+  "Kraft": "Kraft",
+  "Pastel": "Pastel",
+  "Doré": "Gold",
+  "Comme les cases": "Like the slots",
+  "Pencher les photos": "Tilt the photos",
+  "Mélanger": "Shuffle",
+  "Changer les photos de place au hasard": "Move the photos around at random",
+  "Direction du dégradé": "Gradient direction",
+  "Photos": "Photos",
 };
