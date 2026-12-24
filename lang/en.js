@@ -1527,4 +1527,9 @@ export default {
   "Lien ou texte": "Link or text",
   "Le mot de passe est écrit dans le QR code : donne-le seulement à tes invités.": "The password is written in the QR code: only give it to your guests.",
   "Écris le nom exact de ton Wi-Fi, majuscules comprises.": "Type the exact name of your Wi-Fi, including capitals.",
+  "Photo, visible dans la galerie": "Photo, shown in the gallery",
+  "Fichier .virage": ".virage file",
+  "Une vraie photo JPEG, avec le projet rangé dedans. Pour l'envoyer, passe par Google Drive ou « envoyer comme document » : les messageries et les réseaux sociaux enlèvent souvent les réglages.": "A real JPEG photo with the project stored inside. To send it, use Google Drive or “send as document”: messaging apps and social networks often strip the settings.",
+  "Attention : ce que tu as caché reste dans ce fichier. Pour l'envoyer à quelqu'un, exporte plutôt en JPEG.": "Careful: what you hid is still in this file. To send it to someone, export as JPEG instead.",
+  "Les réglages rangés dans « {0} » sont abîmés : j'ouvre la photo seule.": "The settings stored in “{0}” are damaged: opening the photo on its own.",
 };

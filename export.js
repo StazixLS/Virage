@@ -3,7 +3,7 @@ import * as M from './math.js';
 import { tr } from './i18n.js';
 import { remote } from './formats.js';
 import { fonts, stamp } from './layers.js';
-import { pack } from './project.js';
+import { pack, wrap } from './project.js';
 import { readExif, writeExif, mark } from './exif.js';
 
 export const FORMATS = {
@@ -101,7 +101,10 @@ export function sheet(photo, k = 1) {
 }
 // tick(part faite, 0 à 1) est appelé entre deux morceaux ; s'il lève une erreur, l'export s'arrête.
 export async function renderFile(engine, p, opt, tick = () => {}) {
-  if (opt.type === 'virage') return new File([await pack(p, Object.fromEntries(fonts))], p.file.name.replace(/\.[^.]*$/, '') + '.virage', { type: FORMATS.virage.mime });
+  if (opt.type === 'virage') {
+    const all = await pack(p, Object.fromEntries(fonts)), name = p.file.name.replace(/\.[^.]*$/, '') + '.virage'; if (!opt.inPhoto) return new File([all], name, { type: FORMATS.virage.mime });
+    return new File([wrap(await renderFile(engine, p, { type: 'jpg', quality: 92, size: 0, up: 0, frame: 0, margin: 0, color: '#ffffff', meta: opt.meta, ai: opt.ai }, tick), all)], name + '.jpg', { type: 'image/jpeg' });
+  }
   const { type } = opt, form = FORMATS[type], L = layout(...M.cropSize(p.e.crop, ...engine.size), opt), { W, H, TW, TH } = L, back = rgb(opt.color), framed = TW !== W || TH !== H;
   const file = blob => new File([blob], p.file.name.replace(/\.[^.]*$/, '') + '-virage.' + type, { type: form.mime });
   if (type === 'tif') return file(await deepTiff(engine, p.e, L, back, tick));

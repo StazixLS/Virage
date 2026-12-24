@@ -298,3 +298,9 @@ console.log('scanner ok');
   assert.equal(cover(new Uint8Array(gw * gh), image, gw, gh), null); assert.equal(wifiText('Chez;moi', 'a"b\\c:d'), 'WIFI:T:WPA;S:Chez\\;moi;P:a\\"b\\\\c\\:d;;'); assert.equal(wifiText('Libre', ''), 'WIFI:T:nopass;S:Libre;;'); assert.equal(wifiText('', 'x'), '');
 }
 console.log('cacher et wifi ok');
+{ // Projet rangé dans une photo : la photo reste une photo, le projet ressort entier ; une photo normale n'en contient pas
+  const { wrap, inside } = await import('./project.js'), jpeg = new Uint8Array([255, 216, 1, 2, 3, 255, 217]), all = new Blob(['VIRAGE01', new Uint8Array(300).fill(7)]), f = new File([wrap(jpeg, all)], 'plage.virage.jpg', { type: 'image/jpeg' }), got = await inside(f);
+  assert.deepEqual(new Uint8Array(await f.slice(0, 7).arrayBuffer()), jpeg); assert.equal(got.name, 'plage.virage'); assert.equal(got.photo, f); assert.deepEqual(await got.arrayBuffer(), await all.arrayBuffer());
+  assert.equal(await inside(new File([jpeg, new Uint8Array(90)], 'a.jpg', { type: 'image/jpeg' })), null); assert.equal(await inside(new File([jpeg, 'VIRAGEIN', new Uint32Array([4e9])], 'coupe-pendant-un-envoi.jpg')), null);
+}
+console.log('projet dans une photo ok');

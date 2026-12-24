@@ -13,6 +13,12 @@ function write(head, parts) { // parts : [{ kind, id, blob }]
   const h = new TextEncoder().encode(JSON.stringify({ v: 1, ...head, parts: parts.map(p => ({ kind: p.kind, id: p.id, type: p.blob.type, size: p.blob.size })) }));
   return new Blob([MAGIC, new Uint32Array([h.length]), h, ...parts.map(p => p.blob)], { type: MIME });
 }
+// Le même projet rangé dans une vraie photo JPEG, après l'image : la galerie montre la photo, Virage retrouve tout. À la fin : « VIRAGEIN », puis la longueur du projet (4 octets).
+export const wrap = (jpeg, project) => new Blob([jpeg, project, 'VIRAGEIN', new Uint32Array([project.size])], { type: 'image/jpeg' });
+export async function inside(file) {
+  if (file.size < 24 || !(file.type === 'image/jpeg' || /\.jpe?g$/i.test(file.name))) return null; const end = await file.slice(-12).arrayBuffer(); if (new TextDecoder().decode(end.slice(0, 8)) !== 'VIRAGEIN') return null;
+  const n = new DataView(end).getUint32(8, true); return n && n + 12 < file.size ? Object.assign(new File([file.slice(file.size - 12 - n, file.size - 12)], file.name.replace(/(\.virage)?\.\w+$/i, '') + '.virage', { type: MIME }), { photo: file }) : null;
+}
 export async function read(file) {
   const top = await file.slice(0, 12).arrayBuffer(), n = top.byteLength === 12 && new TextDecoder().decode(top.slice(0, 8)) === MAGIC ? new DataView(top).getUint32(8, true) : 0;
   if (!n || n > 64e6 || 12 + n > file.size) throw new Error('pas un fichier Virage');
