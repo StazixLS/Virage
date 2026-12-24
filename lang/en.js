@@ -1570,7 +1570,6 @@ export default {
   "Pencher les photos": "Tilt the photos",
   "Mélanger": "Shuffle",
   "Changer les photos de place au hasard": "Move the photos around at random",
-  "Direction du dégradé": "Gradient direction",
   "Photos": "Photos",
   "Blason": "Crest",
   "Ruche": "Hive",
