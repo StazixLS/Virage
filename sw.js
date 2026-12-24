@@ -10,8 +10,8 @@ addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addA
 addEventListener('activate', e => e.waitUntil(clients.claim()));
 // « Partager » vers Virage (Android, Windows) : les photos attendent ici que l'app s'ouvre.
 async function receive(req) {
-  const files = (await req.formData()).getAll('photos').filter(f => f instanceof File && f.size).slice(0, 20); await caches.delete('virage-partage'); const c = await caches.open('virage-partage');
-  await Promise.all(files.map((f, i) => c.put(registration.scope + 'partage/' + i, new Response(f, { headers: { 'content-type': f.type || 'application/octet-stream', 'x-nom': encodeURIComponent(f.name) } })))); return Response.redirect('./#partage', 303);
+  const sent = await req.formData(), then = String(sent.get('faire') ?? '').match(/^(?!ouvrir$)[a-z]+$/)?.[0], files = sent.getAll('photos').filter(f => f instanceof File && f.size).slice(0, 20); await caches.delete('virage-partage'); const c = await caches.open('virage-partage');
+  await Promise.all(files.map((f, i) => c.put(registration.scope + 'partage/' + i, new Response(f, { headers: { 'content-type': f.type || 'application/octet-stream', 'x-nom': encodeURIComponent(f.name) } })))); return Response.redirect('./#partage' + (then ? '-' + then : ''), 303); // then : le bouton touché dans le widget Android
 }
 let weak = 0; // réseau trop lent à l'ouverture : cette page entière vient alors du cache, pour ne pas mélanger deux versions
 const saved = req => caches.match(req, { ignoreSearch: true });

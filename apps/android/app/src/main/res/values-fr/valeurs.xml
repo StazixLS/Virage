@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="retoucher">Ouvrir dans Virage</string>
+  <string name="premiere">Virage se prépare. Rouvre ton fichier dans une minute.</string>
+  <string name="inconnu">Virage ne sait pas ouvrir ce fichier.</string>
+  <string name="navigateur">Installe Chrome pour utiliser Virage.</string>
+  <string name="w_dit">Ouvre, crée, détoure ou efface d\'un appui. Change sa taille pour voir plus de boutons.</string>
+  <string name="w_ouvrir">Ouvrir</string>
+  <string name="w_creer">Créer</string>
+  <string name="w_montage">Montage</string>
+  <string name="w_detourer">Détourer</string>
+  <string name="w_effacer">Effacer</string>
+  <string name="w_auto">Auto</string>
+  <string name="w_flou">Flouter</string>
+  <string name="w_coloriser">Coloriser</string>
+  <string name="w_recadrer">Recadrer</string>
+  <string name="w_texte">Texte</string>
+  <string name="w_qr">QR code</string>
+  <string name="r_nom">Personnaliser le widget</string>
+  <string name="r_boutons">Boutons</string>
+  <string name="r_ordre">Touche-les dans l\'ordre que tu veux : le premier est mis en avant. Un widget plus grand en montre plus.</string>
+  <string name="r_theme">Thème</string>
+  <string name="r_auto">Auto</string>
+  <string name="r_clair">Clair</string>
+  <string name="r_sombre">Sombre</string>
+  <string name="r_couleur">Couleur du premier bouton</string>
+  <string name="r_fond">Opacité du fond</string>
+  <string name="r_noms">Afficher les noms</string>
+  <string name="r_garder">Enregistrer</string>
+  <string name="r_poser">Ajouter à l\'écran d\'accueil</string>
+  <string name="r_main">Appui long sur l\'écran d\'accueil, « Widgets », puis Virage.</string>
+  <string-array name="r_couleurs"><item>Violet</item><item>Sépia</item><item>Sélénium</item><item>Vert vanadium</item><item>Bleu cyanotype</item><item>Argent</item></string-array>
+</resources>

@@ -1,7 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-  <string name="retoucher">Open in Virage</string>
-  <string name="premiere">Virage is getting ready. Open your file again in a minute.</string>
-  <string name="inconnu">Virage cannot open this file.</string>
-  <string name="navigateur">Install Chrome to use Virage.</string>
-</resources>

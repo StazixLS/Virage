@@ -9,6 +9,7 @@
     <meta-data android:name="asset_statements" android:resource="@string/liens" />
     <activity android:name=".Ouvrir" android:exported="true" android:documentLaunchMode="never">
       <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+      <meta-data android:name="android.app.shortcuts" android:resource="@xml/raccourcis" />
       <intent-filter android:label="@string/retoucher">
         <action android:name="android.intent.action.VIEW" /><action android:name="android.intent.action.EDIT" /><category android:name="android.intent.category.DEFAULT" />
         <data android:scheme="content" /><data android:mimeType="image/*" /><data android:mimeType="application/x-virage" /><data android:mimeType="application/octet-stream" />
@@ -27,6 +28,13 @@
         <data android:mimeType="image/*" /><data android:mimeType="application/x-virage" /><data android:mimeType="application/octet-stream" />
       </intent-filter>
     </activity>
+    <activity android:name=".Reglages" android:exported="true" android:label="@string/r_nom" android:theme="@style/Reglages" android:taskAffinity="com.stazixls.virage.reglages" android:excludeFromRecents="true">
+      <intent-filter><action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" /></intent-filter>
+    </activity>
+    <receiver android:name=".Widget" android:exported="false" android:label="Virage">
+      <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+      <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget" />
+    </receiver>
     <provider android:name=".Recus" android:authorities="com.stazixls.virage.recus" android:exported="false" android:grantUriPermissions="true" />
   </application>
 </manifest>

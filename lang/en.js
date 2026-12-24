@@ -1288,7 +1288,6 @@ export default {
   "Google Drive ou un dossier": "Google Drive or a folder",
   "Impossible d'écrire à cet endroit. Je l'enregistre dans tes téléchargements.": "Cannot write there. Saving to your downloads instead.",
   "Enregistré à l'endroit choisi.": "Saved where you chose.",
-  "L'appli complète ouvre tes projets .virage et apparaît dans « Ouvrir avec ». Android te demandera d'autoriser l'installation depuis ton navigateur : c'est normal pour une appli hors du Play Store.": "The full app opens your .virage projects and shows up in “Open with”. Android will ask you to allow installs from your browser: that is normal for an app outside the Play Store.",
   "Télécharger l'appli": "Download the app",
   "Plutôt la version Chrome, sans fichier": "Use the Chrome version instead, no file",
   "Ouvre le fichier téléchargé pour l'installer.": "Open the downloaded file to install it.",
@@ -1579,4 +1578,7 @@ export default {
   "Pas encore exporté": "Not exported yet",
   "Tu as utilisé une IA sur cette photo dans Virage. Ce n'est pas encore dans le fichier d'origine : ça le sera dans la photo exportée.": "You used an AI on this photo in Virage. It is not in the original file yet: it will be in the exported photo.",
   "Tu l'as modifiée dans Virage. Ce n'est pas encore dans le fichier d'origine : ça le sera dans la photo exportée.": "You edited it in Virage. It is not in the original file yet: it will be in the exported photo.",
+  "L'appli complète ouvre tes projets .virage, apparaît dans « Ouvrir avec » et ajoute un widget à ton écran d'accueil. Android te demandera d'autoriser l'installation depuis ton navigateur : c'est normal pour une appli hors du Play Store.": "The full app opens your .virage projects, shows up in “Open with” and adds a home screen widget. Android will ask you to allow installs from your browser: that is normal for an app outside the Play Store.",
+  "Choisis d'abord une photo.": "Choose a photo first.",
+  "Choisir": "Choose",
 };

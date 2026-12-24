@@ -1,10 +1,37 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
   <color name="fond">#202020</color>
-  <string name="retoucher">Ouvrir dans Virage</string>
-  <string name="premiere">Virage se prépare. Rouvre ton fichier dans une minute.</string>
-  <string name="inconnu">Virage ne sait pas ouvrir ce fichier.</string>
-  <string name="navigateur">Installe Chrome pour utiliser Virage.</string>
   <string name="liens" translatable="false">[{\"relation\":[\"delegate_permission/common.handle_all_urls\"],\"target\":{\"namespace\":\"web\",\"site\":\"https://virage-photo.pages.dev\"}}]</string>
   <style name="Virage" parent="@android:style/Theme.Material.NoActionBar"><item name="android:windowBackground">@color/fond</item><item name="android:statusBarColor">@color/fond</item><item name="android:navigationBarColor">@color/fond</item></style>
+  <!-- Anglais par défaut, français dans values-fr : à l'envers, un téléphone en français avec l'anglais en deuxième langue afficherait l'anglais. -->
+  <string name="retoucher">Open in Virage</string>
+  <string name="premiere">Virage is getting ready. Open your file again in a minute.</string>
+  <string name="inconnu">Virage cannot open this file.</string>
+  <string name="navigateur">Install Chrome to use Virage.</string>
+  <string name="w_dit">Open, create, cut out or erase in one tap. Resize it to see more buttons.</string>
+  <string name="w_ouvrir">Open</string>
+  <string name="w_creer">Create</string>
+  <string name="w_montage">Collage</string>
+  <string name="w_detourer">Cut out</string>
+  <string name="w_effacer">Erase</string>
+  <string name="w_auto">Auto</string>
+  <string name="w_flou">Blur</string>
+  <string name="w_coloriser">Colorize</string>
+  <string name="w_recadrer">Crop</string>
+  <string name="w_texte">Text</string>
+  <string name="w_qr">QR code</string>
+  <string name="r_nom">Customize the widget</string>
+  <string name="r_boutons">Buttons</string>
+  <string name="r_ordre">Tap them in the order you want: the first one stands out. A bigger widget shows more.</string>
+  <string name="r_theme">Theme</string>
+  <string name="r_auto">Auto</string>
+  <string name="r_clair">Light</string>
+  <string name="r_sombre">Dark</string>
+  <string name="r_couleur">First button color</string>
+  <string name="r_fond">Background opacity</string>
+  <string name="r_noms">Show names</string>
+  <string name="r_garder">Save</string>
+  <string name="r_poser">Add to home screen</string>
+  <string name="r_main">Long-press the home screen, “Widgets”, then Virage.</string>
+  <string-array name="r_couleurs"><item>Purple</item><item>Sepia</item><item>Selenium</item><item>Vanadium green</item><item>Cyanotype blue</item><item>Silver</item></string-array>
 </resources>

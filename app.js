@@ -2370,7 +2370,7 @@ async function ping() {
   const os = android ? 'android' : onApple ? 'ios' : /Windows/.test(ua) ? 'windows' : /Mac/.test(ua) ? 'mac' : /Linux|CrOS/.test(ua) ? 'linux' : 'autre';
   const r = await fetch('api/ping', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ os, mode: inApp ? 'appli' : 'site', first: !last, month: last.slice(0, 7) !== day.slice(0, 7) }) }).catch(() => null); if (r?.ok) store.set('ping', day);
 }
-const APK = '1.0.2'; // le même numéro que dans apps/android/app/build.gradle : test.mjs le vérifie
+const APK = '1.0.3'; // le même numéro que dans apps/android/app/build.gradle : test.mjs le vérifie
 async function newApk() { // l'appli Android installée depuis le site ne se met pas à jour seule : on prévient, une fois par jour au plus
   const day = new Date().toISOString().slice(0, 10); if (!android || !navigator.getInstalledRelatedApps || store.get('apk', '') === day) return;
   const had = (await navigator.getInstalledRelatedApps().catch(() => [])).find(q => q.id === 'com.stazixls.virage')?.version; if (!had || had.localeCompare(APK, 'en', { numeric: true }) >= 0) return;
@@ -2383,7 +2383,7 @@ addEventListener('beforeinstallprompt', ev => { ev.preventDefault(); installer =
 async function chromeInstall() { const q = installer; installer = null; q.prompt(); if ((await q.userChoice).outcome === 'accepted') toast("Virage s'installe. Tu le retrouveras avec tes autres applis."); }
 async function install() {
   if (android) {
-    const how = await ask("Installer Virage", "L'appli complète ouvre tes projets .virage et apparaît dans « Ouvrir avec ». Android te demandera d'autoriser l'installation depuis ton navigateur : c'est normal pour une appli hors du Play Store.", "Télécharger l'appli", false, installer ? el('button', { type: 'button', textContent: 'Plutôt la version Chrome, sans fichier', onclick: ev => { ev.target.closest('dialog').close(); chromeInstall(); } }) : undefined);
+    const how = await ask("Installer Virage", "L'appli complète ouvre tes projets .virage, apparaît dans « Ouvrir avec » et ajoute un widget à ton écran d'accueil. Android te demandera d'autoriser l'installation depuis ton navigateur : c'est normal pour une appli hors du Play Store.", "Télécharger l'appli", false, installer ? el('button', { type: 'button', textContent: 'Plutôt la version Chrome, sans fichier', onclick: ev => { ev.target.closest('dialog').close(); chromeInstall(); } }) : undefined);
     if (how) { el('a', { href: 'telecharger/Virage-Android.apk', download: '' }).click(); toast("Ouvre le fichier téléchargé pour l'installer."); } return;
   }
   if (/Windows/.test(navigator.userAgent)) { if (await ask("Installer Virage", "Un petit installateur pour Windows 10 et 11 (1 Mo). Un double-clic sur tes projets .virage les ouvrira ici. Si Windows affiche « Windows a protégé votre ordinateur », clique sur « Informations complémentaires », puis « Exécuter quand même ».", 'Télécharger')) el('a', { href: 'telecharger/Virage-Windows.exe', download: '' }).click(); return; }
@@ -2392,7 +2392,12 @@ async function install() {
   await ask("Installer l'app", apple ? "Dans Safari, touche le bouton Partager (le carré avec une flèche), puis « Sur l'écran d'accueil »." : /Firefox/.test(ua) ? "Firefox ne sait pas l'installer sur cet appareil. Ouvre cette page dans Chrome ou Edge, puis recommence." : /Android/.test(ua) ? "Dans le menu ⋮ de Chrome, touche « Installer l'application » ou « Ajouter à l'écran d'accueil »." : /Mac/.test(ua) && !/Chrome/.test(ua) ? 'Dans Safari, menu Fichier, choisis « Ajouter au Dock ».' : "Dans Chrome ou Edge, clique sur l'icône d'installation à droite de la barre d'adresse, ou ouvre le menu et choisis « Installer ». Si tu ne la vois pas, l'app est peut-être déjà installée.", 'Compris');
 }
 for (const b of document.querySelectorAll('[data-install]')) { b.hidden = inApp; b.onclick = install; }
-resumed.then(() => { const go = { '#partage': () => shared().catch(err => console.warn(err)), '#creer': openNew, '#montage': () => openNew('mont'), '#detourer': () => cur && ACTIONS.subject[1](), '#effacer': () => cur && ACTIONS.heal[1]() }[location.hash]; if (go) { history.replaceState(null, '', location.pathname); go(); } });
+const TOOLS = { detourer: 'subject', effacer: 'heal', auto: 'auto', flou: 'blurBack', coloriser: 'colorize', recadrer: 'crop', texte: 'text' };
+function jump() { // raccourcis de l'appli et boutons du widget Android : #outil, ou #partage-outil quand une photo arrive avec
+  const [, got, name = ''] = location.hash.match(/^#(partage(?:-|$))?([a-z]*)$/) ?? [], made = { creer: () => openNew(), montage: () => openNew('mont'), qr: openQr }[name], tool = ACTIONS[TOOLS[name]]; if (!got && !made && !tool) return;
+  history.replaceState(null, '', location.pathname); const run = () => (tool ? cur ? tool[1]() : toast("Choisis d'abord une photo.", ['Choisir', pickFiles]) : made?.()); if (got) shared().then(run).catch(err => console.warn(err)); else run();
+}
+resumed.then(() => { jump(); addEventListener('hashchange', jump); }); // appli déjà ouverte : seule la fin de l'adresse change
 if (engine) window.launchQueue?.setConsumer(async q => { await resumed; if (q.files?.length) addFiles(await Promise.all(q.files.map(h => h.getFile()))); }); // double-clic sur un fichier, app installée
 if (engine && shell) { // appli Windows (apps/windows) : elle passe les fichiers double-cliqués une fois qu'on lui a dit « prêt »
   shell.addEventListener('message', async ev => { const l = await Promise.all([...ev.additionalObjects ?? []].filter(h => h?.getFile).map(h => h.getFile())); await resumed; if (l.length) addFiles(l); });
