@@ -1279,8 +1279,9 @@ function board(pics, w0, h0, go, draw) {
 }
 // Refait un panneau en gardant le bouton touché (hit) sous le doigt, même si des réglages apparaissent au-dessus.
 function hold(scroll, body, hit, redo) {
-  const idOf = n => (n.closest('details')?.firstChild.textContent ?? '') + '|' + (n.title || n.textContent), same = id => [...body.querySelectorAll('button, summary')].filter(n => idOf(n) === id), from = hit?.isConnected && body.contains(hit) ? hit.closest('button') ?? hit.closest('details')?.firstChild : null, id = from && idOf(from), rank = from && same(id).indexOf(from), y = from?.getBoundingClientRect().top;
-  body.style.minHeight = ''; redo(); const to = from && same(id)[rank]; if (!to) return; const gap = () => Math.round(to.getBoundingClientRect().top - y); if (Math.abs(gap()) > 1) scroll.scrollTop += gap(); if (gap() > 1) { body.style.minHeight = body.offsetHeight + Math.abs(gap()) + 'px'; scroll.scrollTop += gap(); } to.focus({ preventScroll: true });
+  const topOf = n => { const r = n.getBoundingClientRect(); return (r.top + r.bottom - n.offsetHeight) / 2; }; // sa place sans l'animation d'appui : un bouton enfoncé est plus petit, et chaque clic faisait remonter la fenêtre
+  const idOf = n => (n.closest('details')?.firstChild.textContent ?? '') + '|' + (n.title || n.textContent), same = id => [...body.querySelectorAll('button, summary')].filter(n => idOf(n) === id), from = hit?.isConnected && body.contains(hit) ? hit.closest('button') ?? hit.closest('details')?.firstChild : null, id = from && idOf(from), rank = from && same(id).indexOf(from), y = from && topOf(from);
+  body.style.minHeight = ''; redo(); const to = from && same(id)[rank]; if (!to) return; const gap = () => Math.round(topOf(to) - y); if (Math.abs(gap()) > 1) scroll.scrollTop += gap(); if (gap() > 1) { body.style.minHeight = body.offsetHeight + Math.abs(gap()) + 'px'; scroll.scrollTop += gap(); } to.focus({ preventScroll: true });
 }
 // Un QR code dans le style voulu : à poser sur la photo, à ouvrir seul ou à enregistrer. Le logo Virage reste toujours dessus, à la place choisie.
 function openQr() {
