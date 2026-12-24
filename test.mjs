@@ -276,7 +276,7 @@ console.log('yeux et couleurs précises ok');
   const kept = cleanEdit({ strokes: [{ m: 'abc', ai: 1, gen: 1, c: '#ffffff', p: [0, 0, 1] }], layers: [{ t: 'img', id: 'abc', w: 5, h: 5, gen: true }] }, {}); assert.equal(kept.strokes[0].gen, 1); assert.equal(kept.layers[0].gen, true);
   const { readFileSync } = await import('node:fs'), at = (f, r) => r.exec(readFileSync(new URL(f, import.meta.url), 'utf8'))[1]; assert.equal(at('./app.js', /const APK = '([\d.]+)'/), at('./apps/android/app/build.gradle', /versionName '([\d.]+)'/), "le numéro de l'appli Android");
 }
-{ const { readable } = await import('./carte.js'); assert.equal(readable('#111111'), '#111111'); for (const c of ['#ffffff', '#f2d14b', '#ff0000']) { const v = parseInt(readable(c).slice(1), 16), l = [v >> 16, v >> 8 & 255, v & 255].reduce((n, q, i) => n + [.2126, .7152, .0722][i] * ((q / 255 + .055) / 1.055) ** 2.4, 0); assert.ok(1.05 / (l + .05) > 6.7, c); } }
+{ const { readable } = await import('./carte.js'); assert.equal(readable('#111111'), '#111111'); for (const c of ['#ffffff', '#f2d14b', '#ff0000']) { const v = parseInt(readable(c).slice(1), 16), l = [v >> 16, v >> 8 & 255, v & 255].reduce((n, q, i) => n + [.2126, .7152, .0722][i] * ((q / 255 + .055) / 1.055) ** 2.4, 0); assert.ok(1.05 / (l + .05) > 2.9, c); } }
 console.log('marque IA ok');
 { // scanner : la feuille est trouvée, remise à plat et nettoyée
   const C = await import('./scan.js'), W = 400, H = 300, want = [[.2, .15], [.75, .22], [.85, .9], [.12, .8]], f = C.warp(want); want.forEach((p, i) => [[0, 0], [1, 0], [1, 1], [0, 1]].forEach((q, j) => { if (i === j) f(...q).forEach((v, k) => near(v, p[k], 1e-9)); }));
@@ -304,10 +304,10 @@ console.log('cacher et wifi ok');
   assert.equal(await inside(new File([jpeg, new Uint8Array(90)], 'a.jpg', { type: 'image/jpeg' })), null); assert.equal(await inside(new File([jpeg, 'VIRAGEIN', new Uint32Array([4e9])], 'coupe-pendant-un-envoi.jpg')), null);
 }
 console.log('projet dans une photo ok');
-{ // QR code : un fond foncé est éclairci, et l'encre garde un contraste de 7 avec lui
-  const { readable, pale, QRS, DOTS, EYES, FRAMES } = await import('./carte.js'), lum = c => [1, 3, 5].reduce((n, i, k) => { const q = parseInt(c.slice(i, i + 2), 16) / 255; return n + [.2126, .7152, .0722][k] * (q <= .04045 ? q / 12.92 : ((q + .055) / 1.055) ** 2.4); }, 0);
-  for (const c of ['#000000', '#d8455b', '#0000ff', '#f2d14b', '#ffffff']) { const f = lum(pale(c)); assert.ok(f >= .42, c); for (const i of ['#ffffff', '#f2d14b', '#111111']) assert.ok((f + .05) / (lum(readable(i, f)) + .05) >= 7, i + ' sur ' + c); } assert.equal(pale('#ffffff'), '#ffffff');
-  for (const [n, l] of Object.entries(QRS)) assert.ok(l.dots in DOTS && l.frame in FRAMES && (!l.eye || l.eye in EYES), n);
+{ // QR code : un fond foncé est éclairci, et l'encre garde un contraste de 3 avec lui
+  const { readable, pale, QRS, DOTS, EYES, FRAMES, SHAPES } = await import('./carte.js'), lum = c => [1, 3, 5].reduce((n, i, k) => { const q = parseInt(c.slice(i, i + 2), 16) / 255; return n + [.2126, .7152, .0722][k] * (q <= .04045 ? q / 12.92 : ((q + .055) / 1.055) ** 2.4); }, 0);
+  for (const c of ['#000000', '#d8455b', '#0000ff', '#f2d14b', '#ffffff']) { const f = lum(pale(c)); assert.ok(f >= .3, c); for (const i of ['#ffffff', '#f2d14b', '#111111']) assert.ok((f + .05) / (lum(readable(i, f)) + .05) >= 3, i + ' sur ' + c); } assert.equal(pale('#ffffff'), '#ffffff'); for (const c of ['#d8455b', '#3f8fd0', '#8f6bd8', '#8a5a3c']) assert.equal(readable(c), c, 'couleur choisie gardée');
+  for (const [n, l] of Object.entries(QRS)) assert.ok(l.dots in DOTS && (l.frame in FRAMES || l.frame in SHAPES) && (!l.eye || l.eye in EYES), n);
 }
 console.log('qr perso ok');
 for (const k of ['ring', 'stack', 'loose']) for (const n of [1, 3, 5, 8]) for (const [w, h] of [[1080, 1350], [1920, 1080], [1080, 1080]]) for (const o of Y.arrange(k, n, w, h, 'pola')) { // polaroïd : carré, et la carte entière, bande du bas comprise, reste dans l'image

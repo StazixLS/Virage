@@ -34,40 +34,59 @@ const SHAPE = {
 // Les trois repères : arrondi du trou, arrondi du centre, en cases. Leur bord extérieur reste droit : arrondi, les lecteurs stricts ne les trouvent plus (essayé avec quirc).
 export const EYES = { sq: 'Carrés', soft: 'Doux', round: 'Ronds' }; const EYE = { sq: [0, 0], soft: [1.4, .9], round: [2, 1.5] };
 // Dessine le QR dans un carré de côté s, logo compris. Marge claire de 4 cases, comme la norme le demande. look : { dots : une clé de DOTS ; eye : une clé de EYES ; eyeInk ; ink, ink2, dir : couleur ou dégradé ; bg : couleur ou dégradé déjà prêt }.
-export function drawQr(x, text, X, Y, s, logo, { dots = '', eye = dots === 'round' ? 'round' : dots ? 'soft' : 'sq', eyeInk, ink = '#171717', ink2, dir, bg = '#fff', badge, corner } = {}) {
+export function drawQr(x, text, X, Y, s, logo, { dots = '', eye = dots === 'round' ? 'round' : dots ? 'soft' : 'sq', eyeInk, ink = '#171717', ink2, dir, bg = '#fff', badge, corner, around } = {}) { // around(i, j) : points de décor hors du code et de sa marge
+ 
   const m = qr(text), N = m.length, A = ALIGN[(N - 21) / 4], marks = A.flatMap(a => A.map(b => [a, b])).filter(([a, b]) => !((a === 6 && b === 6) || (a === 6 && b === A.at(-1)) || (a === A.at(-1) && b === 6))), // petits repères du milieu : pleins, les lecteurs s'y calent. En points séparés, un long lien ne passait pas à toutes les tailles
-    c = Math.floor(s / (N + 8)), o = Math.floor((s - c * N) / 2), at = (i, j) => m[j]?.[i] || 0, eyes = [[0, 0], [N - 7, 0], [0, N - 7]], inEye = (i, j) => (i < 7 && j < 7) || (i > N - 8 && j < 7) || (i < 7 && j > N - 8) || marks.some(([a, b]) => Math.abs(i - a) < 3 && Math.abs(j - b) < 3);
+    c = Math.floor(s / (N + 8)), o = Math.floor((s - c * N) / 2), out = (i, j) => i < 0 || j < 0 || i >= N || j >= N, at = (i, j) => (out(i, j) ? around && (i < -4 || j < -4 || i >= N + 4 || j >= N + 4) && around(i, j) ? 1 : 0 : m[j][i]), eyes = [[0, 0], [N - 7, 0], [0, N - 7]], inEye = (i, j) => !out(i, j) && ((i < 7 && j < 7) || (i > N - 8 && j < 7) || (i < 7 && j > N - 8) || marks.some(([a, b]) => Math.abs(i - a) < 3 && Math.abs(j - b) < 3)), R = around ? N : 0;
   x.fillStyle = bg; x.fillRect(X, Y, s, s); x.fillStyle = shade(x, X + o, Y + o, s - 2 * o, s - 2 * o, ink, ink2, dir);
   const box = (i, j, n, r) => x.roundRect(X + o + i * c, Y + o + j * c, n * c, n * c, r); x.beginPath();
-  m.forEach((l, j) => l.forEach((on, i) => {
-    if (!on || inEye(i, j)) return; const l0 = X + o + i * c, t0 = Y + o + j * c; if (SHAPE[dots]) return SHAPE[dots](x, l0 + c / 2, t0 + c / 2, c); if (!dots) return x.rect(l0, t0, c, c);
+  const dot = (i, j) => {
+    if (!at(i, j) || inEye(i, j)) return; const l0 = X + o + i * c, t0 = Y + o + j * c; if (SHAPE[dots]) return SHAPE[dots](x, l0 + c / 2, t0 + c / 2, c); if (!dots) return x.rect(l0, t0, c, c);
     if (dots === 'bar' || dots === 'line') { const v = dots === 'bar', a = v ? at(i, j - 1) : at(i - 1, j), b = v ? at(i, j + 1) : at(i + 1, j), g = c * .08, r = (c - 2 * g) / 2, A = a ? 0 : r, B = b ? 0 : r; return v ? x.roundRect(l0 + g, t0, c - 2 * g, c, [A, A, B, B]) : x.roundRect(l0, t0 + g, c, c - 2 * g, [A, B, B, A]); }
     const [u, d, g, r] = [at(i, j - 1), at(i, j + 1), at(i - 1, j), at(i + 1, j)]; box(i, j, 1, [u || g, u || r, d || r, d || g].map(q => (q ? 0 : c / 2)));
-  }));
+  }; for (let j = -R; j < N + R; j++) for (let i = -R; i < N + R; i++) dot(i, j);
   for (const [i, j] of marks) { box(i, j, 1, dots ? c * .3 : 0); } x.fill(); x.beginPath(); for (const [i, j] of marks) { box(i - 2, j - 2, 5, 0); box(i - 1, j - 1, 3, dots ? c * .6 : 0); } x.fill('evenodd'); if (eyeInk) x.fillStyle = eyeInk; const [hole, mid] = EYE[eye]; for (const [i, j] of eyes) { x.beginPath(); box(i, j, 7, 0); box(i + 1, j + 1, 5, hole * c); x.fill('evenodd'); x.beginPath(); box(i + 2, j + 2, 3, mid * c); x.fill(); }
   if (logo) { const w = c * (Math.floor(N * .2) | 1), p = X + o + (N * c - w) / 2, q = Y + o + (N * c - w) / 2, W = logo.naturalWidth || logo.width || 1, H = logo.naturalHeight || logo.height || 1, k = w / Math.max(W, H); x.fillStyle = bg; x.fillRect(p - c, q - c, w + 2 * c, w + 2 * c); x.drawImage(logo, p + (w - W * k) / 2, q + (w - H * k) / 2, W * k, H * k);
     if (badge && !corner) { const z = Math.round(w * .46), a = p + w + c - z, b = q + w + c - z, r = z * .12; x.fillStyle = bg; x.beginPath(); x.roundRect(a - r, b - r, z + r, z + r, z * .3); x.fill(); x.drawImage(badge, a, b, z, z); } // le logo Virage, dans le coin du leur
   }
   if (badge && corner) { const e = o + (N - 4) * c; x.fillStyle = bg; x.fillRect(X + e, Y + e, 4 * c, 4 * c); x.drawImage(badge, X + e + c, Y + e + c, 6 * c, 6 * c); } // en bas à droite, à cheval sur la marge : au-delà de 4 cases, il cacherait le petit repère que les lecteurs cherchent
 }
-// Styles tout prêts. frame : une clé de FRAMES ; fc : sa couleur. Tout peut être changé ensuite.
+// Grandes formes derrière le code : [nom, tracé autour de 0 (sens des aiguilles d'une montre), cadre du tracé].
+const poly = (p, pts, r = .12) => { const n = pts.length, mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; p.moveTo(...mid(pts[n - 1], pts[0])); pts.forEach((q, i) => p.arcTo(...q, ...mid(q, pts[(i + 1) % n]), r)); p.closePath(); }, disc = (p, x, y, r) => { p.moveTo(x + r, y); p.arc(x, y, r, 0, 7); }, star = (n, a, b) => Array.from({ length: n * 2 }, (_, i) => { const r = i % 2 ? b : a, t = i * Math.PI / n - Math.PI / 2; return [r * Math.cos(t), r * Math.sin(t)]; });
+export const SHAPES = {
+  heart: ['Cœur', p => p.addPath(new Path2D('M0-.68C.3-1.08 1.14-1.06 1.14-.3C1.14.3.5.72 0 1.14C-.5.72-1.14.3-1.14-.3C-1.14-1.06-.3-1.08 0-.68Z')), [-1.14, -.97, 1.14, 1.14]], disc: ['Rond', p => disc(p, 0, 0, 1), [-1, -1, 1, 1]],
+  flower: ['Fleur', p => { disc(p, 0, 0, .85); for (let i = 0; i < 8; i++) disc(p, .72 * Math.cos(i * Math.PI / 4), .72 * Math.sin(i * Math.PI / 4), .34); }, [-1.06, -1.06, 1.06, 1.06]], star: ['Étoile', p => poly(p, star(5, 1.2, .76), .16), [-1.15, -1.2, 1.15, 1]],
+  cloud: ['Nuage', p => { disc(p, -.72, .22, .48); disc(p, -.32, -.32, .58); disc(p, .4, -.22, .54); disc(p, .78, .28, .42); p.rect(-.72, 0, 1.5, .7); }, [-1.2, -.9, 1.2, .7]], cat: ['Chat', p => { p.moveTo(1.02, .08); p.ellipse(0, .08, 1.02, .92, 0, 0, 7); poly(p, [[-.98, .1], [-.92, -1.2], [-.1, -.72]], .1); poly(p, [[.1, -.72], [.92, -1.2], [.98, .1]], .1); }, [-1.02, -1.12, 1.02, 1]],
+  shield: ['Écusson', p => p.addPath(new Path2D('M-.92-.8Q-.4-.82 0-1Q.4-.82 .92-.8L.92.12C.92.7.4 1 0 1.16C-.4 1-.92.7-.92.12Z')), [-.92, -1, .92, 1.16]], hexa: ['Hexagone', p => poly(p, Array.from({ length: 6 }, (_, i) => [Math.sin(i * Math.PI / 3), -Math.cos(i * Math.PI / 3)]), .14), [-.87, -1, .87, 1]],
+};
+const fits = {}; // plus petite taille qui contient tout le code et sa marge, cherchée une fois par forme : [échelle, décalage vertical]
+function fitShape(x, key) {
+  if (fits[key]) return fits[key]; const u = new Path2D(), p = new Path2D(), pts = []; SHAPES[key][1](u); p.addPath(u, new DOMMatrix([999, 0, 0, 999, 0, 0])); // agrandi : au pixel près, les courbes seraient trop grossières
+  for (let i = 0; i <= 12; i++) for (const e of [-.48, .48]) pts.push([-.48 + i * .08, e], [e, -.48 + i * .08]);
+  for (let k = .5; k < 2; k += .01) for (let d = 0; d < .5; d += .02) for (const y of [-d, d]) if (pts.every(([a, b]) => x.isPointInPath(p, a / k * 999, (b + y) / k * 999))) return (fits[key] = [k, y]); return [1.5, 0];
+}
+// Styles tout prêts. frame : une clé de FRAMES ou de SHAPES ; full : false sans points de décor autour ; fc : sa couleur. Tout peut être changé ensuite.
 export const FRAMES = { '': 'Aucun', line: 'Contour', tag: 'Étiquette', bubble: 'Bulle', ticket: 'Ticket', pola: 'Polaroïd', film: 'Pellicule' };
 export const QRS = {
   Classique: { dots: '', frame: '', ink: '#111111' }, Points: { dots: 'round', frame: '', ink: '#111111' }, Doux: { dots: 'soft', frame: '', ink: '#5b2fc4' }, 'Dégradé': { dots: 'soft', frame: '', ink: '#c2294a', ink2: '#5b2fc4' },
+  'Cœur': { dots: 'soft', frame: 'heart', ink: '#a01640', bg: '#ffe3ea' }, Fleur: { dots: 'round', frame: 'flower', ink: '#5b2fc4', ink2: '#a01650', bg: '#f6ecff' }, Nuage: { dots: 'round', frame: 'cloud', ink: '#0b4f8a', bg: '#e6f4ff' }, Chat: { dots: 'soft', frame: 'cat', ink: '#171717', bg: '#ffe9c9' },
   'Étiquette': { dots: 'soft', frame: 'tag', ink: '#5b2fc4' }, Nuit: { dots: 'round', frame: 'tag', ink: '#171717' }, 'Polaroïd': { dots: 'soft', frame: 'pola', ink: '#1f4f7a' }, Pellicule: { dots: '', frame: 'film', ink: '#111111' },
   'Océan': { dots: 'bar', frame: 'line', ink: '#0b4f8a', ink2: '#0a5a4e', dir: 'v', bg: '#e6f6fb' }, Coucher: { dots: 'round', frame: 'bubble', ink: '#8a1c4a', ink2: '#8a3a06', dir: 'v', bg: '#fff0d6', bg2: '#ffd9d2', bdir: 'v', fc: '#d8455b' }, Bonbon: { dots: 'heart', frame: 'line', ink: '#a01650', bg: '#ffeaf3' }, Menthe: { dots: 'line', frame: '', ink: '#0b5a44', bg: '#d9f7e8' },
   Ticket: { dots: 'mini', frame: 'ticket', ink: '#171717', bg: '#fff6da', fc: '#f2d14b' }, 'Étoiles': { dots: 'star', frame: 'tag', ink: '#23306e', fc: '#23306e', bg: '#eef0ff' }, Losange: { dots: 'gem', eye: 'sq', frame: '', ink: '#4a2a0c', bg: '#f6ead9' }, Arcade: { dots: 'mini', eye: 'sq', eyeInk: '#a01650', frame: 'bubble', ink: '#23306e', fc: '#23306e' },
 };
 const rgb = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16)), hexOf = v => '#' + v.map(q => Math.round(q).toString(16).padStart(2, '0')).join(''), lum = v => v.reduce((n, q, i) => n + [.2126, .7152, .0722][i] * ((q /= 255) <= .04045 ? q / 12.92 : ((q + .055) / 1.055) ** 2.4), 0);
-// Une couleur trop claire empêche les téléphones de lire : on la fonce jusqu'à un contraste de 7 pour 1 avec le fond. floor : luminance du fond à son endroit le plus sombre.
-export function readable(hex, floor = 1) { let v = rgb(hex); while ((floor + .05) / (lum(v) + .05) < 7 && v.some(Boolean)) v = v.map(q => Math.floor(q * .94)); return hexOf(v); }
+// Une couleur trop claire empêche les téléphones de lire : on la fonce jusqu'à un contraste de 3 pour 1 avec le fond (au-delà, on perdait la couleur choisie). floor : luminance du fond à son endroit le plus sombre.
+export function readable(hex, floor = 1) { let v = rgb(hex); while ((floor + .05) / (lum(v) + .05) < 3 && v.some(Boolean)) v = v.map(q => Math.floor(q * .94)); return hexOf(v); }
 // Beaucoup de téléphones ne lisent pas un code clair sur fond sombre : un fond trop foncé est éclairci.
-export function pale(hex) { let v = rgb(hex); while (lum(v) < .42) v = v.map(q => Math.ceil(q + (255 - q) * .06)); return hexOf(v); }
+export function pale(hex) { let v = rgb(hex); while (lum(v) < .3) v = v.map(q => Math.ceil(q + (255 - q) * .06)); return hexOf(v); }
+// Ce que deviennent les couleurs d'un look : fonds éclaircis, et luminance du fond à son endroit le plus sombre.
+export function ground(look) { const bg = pale(look.bg ?? '#ffffff'), bg2 = look.bg2 && pale(look.bg2); return { bg, bg2, floor: bg2 ? Math.min(...[0, .25, .5, .75, 1].map(t => lum(rgb(bg).map((q, i) => q + (rgb(bg2)[i] - q) * t)))) : lum(rgb(bg)) }; }
 // Le QR code habillé, sur un canvas à sa taille. Fond transparent autour du cadre. logo : celui de la personne. badge : celui de Virage, toujours là ; place : 'mid' au centre (ou en pastille sur l'autre logo), 'corner' en bas à droite, 'under' sous le QR code.
 export async function styledQr(text, look, words = '', logo, badge, place = 'mid') {
-  const bg = pale(look.bg ?? '#ffffff'), bg2 = look.bg2 && pale(look.bg2), floor = bg2 ? Math.min(...[0, .25, .5, .75, 1].map(t => lum(rgb(bg).map((q, i) => q + (rgb(bg2)[i] - q) * t)))) : lum(rgb(bg)), dark = c => c && readable(c, floor), ink = dark(look.ink);
-  const N = qr(text).length + 8, s = N * Math.ceil(900 / N), { frame } = look, side = { tag: 60, line: 44, bubble: 60, ticket: 64, pola: 56 }[frame] ?? 0, top = frame === 'film' ? 96 : side, foot = !frame ? 0 : frame === 'film' ? 96 : words ? 190 : frame === 'pola' ? 150 : side, under = place === 'under' && badge ? 72 : 0, tail = frame === 'bubble' ? 70 : 0;
-  const c = Object.assign(document.createElement('canvas'), { width: s + 2 * side, height: s + top + foot + under + tail }), x = c.getContext('2d'), W = c.width, H = s + top + foot, B = H + under; c.cell = s / N; await document.fonts.load('800 60px Archivo').catch(() => {});
+  const { bg, bg2, floor } = ground(look), dark = c => c && readable(c, floor), ink = dark(look.ink);
+  const N = qr(text).length + 8, s = N * Math.ceil(900 / N), { frame } = look; await document.fonts.load('800 60px Archivo').catch(() => {}); if (SHAPES[frame]) return shaped(text, { ...look, ink, ink2: dark(look.ink2), eyeInk: dark(look.eyeInk) }, bg, bg2, s, N, words, logo, badge, place);
+  const side = { tag: 60, line: 44, bubble: 60, ticket: 64, pola: 56 }[frame] ?? 0, top = frame === 'film' ? 96 : side, foot = !frame ? 0 : frame === 'film' ? 96 : words ? 190 : frame === 'pola' ? 150 : side, under = place === 'under' && badge ? 72 : 0, tail = frame === 'bubble' ? 70 : 0;
+  const c = Object.assign(document.createElement('canvas'), { width: s + 2 * side, height: s + top + foot + under + tail }), x = c.getContext('2d'), W = c.width, H = s + top + foot, B = H + under; c.cell = s / N;
   const paper = shade(x, 0, 0, W, B, bg, bg2, look.bdir), plain = !frame || frame === 'line', fc = look.fc ?? { pola: '#efede8', film: '#0d0d0d' }[frame] ?? ink, on = plain || lum(rgb(fc)) > .3 ? '#171717' : '#ffffff';
   x.fillStyle = plain ? paper : fc; x.beginPath(); x.roundRect(0, 0, W, B, { tag: 70, line: 60, bubble: 80, ticket: 26, pola: 10 }[frame] ?? 0); if (tail) { x.moveTo(W * .5 - 62, B - 2); x.lineTo(W * .5, B + tail); x.lineTo(W * .5 + 62, B - 2); } x.fill();
   if (frame === 'film' || frame === 'ticket') { x.globalCompositeOperation = 'destination-out'; x.beginPath(); if (frame === 'film') for (let i = 0, n = Math.round(W / 84); i < n; i++) for (const y of [26, H - 70]) x.roundRect((i + .5) * W / n - 20, y, 40, 44, 9); else for (const X of [0, W]) { x.moveTo(X, H - foot + 30); x.arc(X, H - foot + 30, 40, 0, 7); } x.fill(); x.globalCompositeOperation = 'source-over'; } // vrais trous : on voit la photo à travers
@@ -76,6 +95,17 @@ export async function styledQr(text, look, words = '', logo, badge, place = 'mid
   if (frame === 'line') { x.strokeStyle = look.fc ?? ink; x.lineWidth = 16; x.beginPath(); x.roundRect(8, 8, W - 16, B - 16, 52); x.stroke(); }
   if (under) { x.fillStyle = on; x.textAlign = 'left'; x.textBaseline = 'middle'; x.font = '800 36px Archivo, sans-serif'; const w = x.measureText('Virage').width, X = (W - w - 58) / 2, y = H + (frame ? 14 : 0); x.drawImage(badge, X, y - 22, 44, 44); x.fillText('Virage', X + 58, y + 2); }
   if (words && foot > 100) { x.fillStyle = on; x.textAlign = 'center'; x.textBaseline = 'middle'; let z = 84; do x.font = `800 ${z -= 4}px Archivo, sans-serif`; while (z > 24 && x.measureText(words).width > s - 40); x.fillText(words, W / 2, H - foot / 2 + (frame === 'ticket' ? 20 : 4), s - 20); }
+  return c;
+}
+// Le code au milieu d'une grande forme. Dessous, la légende et le nom Virage sur des pastilles : autour, le fond est transparent.
+function shaped(text, look, bg, bg2, s, N, words, logo, badge, place) {
+  const c = document.createElement('canvas'), x = c.getContext('2d'), [k, dy] = fitShape(x, look.frame), [, trace, [x0, y0, x1, y1]] = SHAPES[look.frame], K = k * s, e = 20, W = Math.ceil((x1 - x0) * K + 2 * e), H = Math.ceil((y1 - y0) * K + 2 * e), cx = e - x0 * K, cy = e - y0 * K, under = place === 'under' && badge ? 84 : 0;
+  c.width = W; c.height = H + (words ? 150 : 0) + under; c.cell = s / N; const unit = new Path2D(), p = new Path2D(); trace(unit); p.addPath(unit, new DOMMatrix([K, 0, 0, K, cx, cy])); const X = Math.round(cx - s / 2), Y = Math.round(cy + dy * s - s / 2), q = s / N, X0 = X + 4 * q, Y0 = Y + 4 * q, paper = shade(x, 0, 0, W, H, bg, bg2, look.bdir), edge = look.fc ?? look.ink;
+  x.lineJoin = 'round'; x.lineWidth = 2 * e - 4; x.strokeStyle = edge; x.stroke(p); x.fillStyle = paper; x.fill(p); // le trait d'abord : seul le contour extérieur reste
+  const inside = (i, j) => [-.7, .5, 1.7].every(a => [-.7, .5, 1.7].every(b => x.isPointInPath(p, X0 + (i + a) * q, Y0 + (j + b) * q))), seen = new Map(), around = look.full === false ? null : (i, j) => { const id = i * 4096 + j; if (!seen.has(id)) seen.set(id, (Math.imul(i + 99, 73856093) ^ Math.imul(j + 77, 19349663)) >>> 7 & 1 && inside(i, j)); return seen.get(id); };
+  x.save(); x.clip(p); drawQr(x, text, X, Y, s, logo || (place === 'mid' ? badge : null), { ...look, bg: paper, around, badge: logo || place === 'corner' ? under ? null : badge : null, corner: place === 'corner' }); x.restore(); x.textBaseline = 'middle';
+  if (words) { let z = 80; do x.font = `800 ${z -= 4}px Archivo, sans-serif`; while (z > 24 && x.measureText(words).width > W - 160); const w = Math.min(W, x.measureText(words).width + 100); x.fillStyle = edge; x.beginPath(); x.roundRect((W - w) / 2, H + 16, w, 124, 62); x.fill(); x.fillStyle = lum(rgb(edge)) > .3 ? '#171717' : '#ffffff'; x.textAlign = 'center'; x.fillText(words, W / 2, H + 82, W - 100); }
+  if (under) { x.font = '800 36px Archivo, sans-serif'; const w = x.measureText('Virage').width + 58, y = c.height - 38; x.fillStyle = '#ffffff'; x.beginPath(); x.roundRect((W - w) / 2 - 22, y - 34, w + 44, 68, 34); x.fill(); x.fillStyle = '#171717'; x.textAlign = 'left'; x.drawImage(badge, (W - w) / 2, y - 22, 44, 44); x.fillText('Virage', (W - w) / 2 + 58, y + 2); }
   return c;
 }
 // La carte : une pile de polaroïds, et sur la bande blanche du premier, le QR code. pics : une à trois images. words : { title, hint, until }.

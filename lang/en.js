@@ -1555,4 +1555,12 @@ export default {
   "Une autre couleur": "Another color",
   "Cadre": "Frame",
   "Couleur du cadre": "Frame color",
+  "Forme derrière": "Shape behind",
+  "Fleur": "Flower",
+  "Nuage": "Cloud",
+  "Chat": "Cat",
+  "Écusson": "Shield",
+  "Remplir de points": "Fill with dots",
+  "Couleur du contour": "Outline color",
+  "Trop claire pour ce fond : elle est foncée juste ce qu'il faut pour que les téléphones arrivent à lire.": "Too light for this background: it gets just dark enough for phones to read.",
 };
