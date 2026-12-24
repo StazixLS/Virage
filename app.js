@@ -1218,7 +1218,7 @@ function arranger(pics, W, H, go, live = () => {}) {
     ...(L.LOOSE.includes(mont.k) ? [] : [sl('gap', 'Écart entre les photos', 12, (L.SKINS[mont.skin].gap ?? .014) * 100), sl('pad', 'Marge autour', 20, 0)]),
     el('h2', { textContent: 'Style du montage' }), tiles(Object.entries(L.SKINS).map(([k, q]) => [k, q.n, mini(mont.k, k)]), mont.skin, k => { keep({ skin: k, gap: undefined }); go(); })];
 }
-const spot = (o, W, H) => { const w = o.s * Math.max(W, H); return `left:${(o.x + .5) * 100}%;top:${(o.y + .5) * 100}%;width:${w}px;height:${w / o.ar}px;rotate:${o.a}deg;border-radius:${(o.rd ?? 0) / 2}%;${o.bd ? `box-shadow:0 0 0 ${W > 60 ? 3 : 1.5}px ${o.bd}` : ''}`; };
+const spot = (o, W, H) => { const w = o.s * Math.max(W, H), m = Math.max(W > 60 ? 2 : 1, Math.min(w, w / o.ar) * (o.bw ?? 4.5) / 100).toFixed(1); return `left:${(o.x + .5) * 100}%;top:${(o.y + .5) * 100}%;width:${w}px;height:${w / o.ar}px;rotate:${o.a}deg;border-radius:${(o.rd ?? 0) / 2}%;${o.bd ? `box-shadow:0 0 0 ${m}px ${o.bd}${o.pola ? `,0 ${m * 3}px 0 ${m}px ${o.bd}` : ''}` : ''}`; };
 // Le montage en petit : tirer une photo sur une autre les échange. Dans « La tienne », on choisit aussi les cases.
 let cell = '', taken = -1; // case choisie ; photo prise au clic, en attente de sa nouvelle place
 function board(pics, w0, h0, go, draw) {

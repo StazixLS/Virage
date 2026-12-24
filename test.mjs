@@ -310,3 +310,8 @@ console.log('projet dans une photo ok');
   for (const [n, l] of Object.entries(QRS)) assert.ok(l.dots in DOTS && l.frame in FRAMES && (!l.eye || l.eye in EYES), n);
 }
 console.log('qr perso ok');
+for (const k of ['ring', 'stack', 'loose']) for (const n of [1, 3, 5, 8]) for (const [w, h] of [[1080, 1350], [1920, 1080], [1080, 1080]]) for (const o of Y.arrange(k, n, w, h, 'pola')) { // polaroïd : carré, et la carte entière, bande du bas comprise, reste dans l'image
+  const g = Math.max(w, h), s = o.s * g, m = s * o.bw / 100, r = o.a * Math.PI / 180, hw = s / 2 + m, ys = [-s / 2 - m, s / 2 + 4 * m]; assert.equal(o.ar, 1);
+  for (const u of [-hw, hw]) for (const v of ys) { const X = o.x * w + u * Math.cos(r) - v * Math.sin(r), Z = o.y * h + u * Math.sin(r) + v * Math.cos(r); assert.ok(Math.abs(X) <= w * .505 && Math.abs(Z) <= h * .505, JSON.stringify([k, n, w, h, X / w, Z / h])); }
+}
+console.log('polaroïds ok');

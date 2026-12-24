@@ -89,10 +89,10 @@ function one(x, l, ow, oh, k, tx, ty) {
   if (l.sh) { x.shadowColor = veil(l.sc ?? '#000000', l.so ?? 67); x.shadowBlur = l.sb === undefined ? (l.t === 'text' ? l.s * .18 : .012) * big : l.sb / 100 * .08 * big; const d = l.sd === undefined ? x.shadowBlur * .25 : l.sd / 100 * .06 * big; x.shadowOffsetX = l.sd === undefined ? 0 : d * .7; x.shadowOffsetY = d; }
   const plain = () => { x.shadowColor = 'transparent'; };
   if (l.t === 'img') {
-    const b = images.get(l.id), m = l.bd ? Math.min(w, h) * (l.bw ?? 4.5) / 100 : 0, foot = l.bd && l.pola ? m * 3 : 0, rd = (l.rd ?? 0) / 100 * Math.min(w, h) / 2, box = d => { x.beginPath(); x.roundRect(-w / 2 - d, -h / 2 - d, w + 2 * d, h + 2 * d + (d ? foot : 0), rd && rd + d); };
+    const b = images.get(l.id), m = l.bd ? Math.min(w, h) * (l.bw ?? 4.5) / 100 : 0, foot = l.bd && l.pola ? m * 3 : 0, rd = (l.rd ?? 0) / 100 * Math.min(w, h) / 2, box = d => { x.beginPath(); x.roundRect(-w / 2 - d, -h / 2 - d, w + 2 * d, h + 2 * d + (d ? foot : 0), rd ? rd + d : d && foot ? m * .2 : 0); };
     if (b) {
       if (l.bd || (l.sh && rd)) { box(m); x.fillStyle = l.bd ?? '#000'; x.fill(); plain(); } if (rd) { box(0); x.clip(); } x.scale(l.mx ? -1 : 1, l.my ? -1 : 1);
-      const ar = w / h, sw = Math.min(b.width, b.height * ar), sh = sw / ar; x.imageSmoothingQuality = 'high'; x.drawImage(b, (b.width - sw) * (l.px ?? 50) / 100, (b.height - sh) * (l.py ?? 50) / 100, sw, sh, -w / 2, -h / 2, w, h);
+      const ar = w / h, sw = Math.min(b.width, b.height * ar), sh = sw / ar; x.imageSmoothingQuality = 'high'; x.drawImage(b, (b.width - sw) * (l.px ?? 50) / 100, (b.height - sh) * (l.py ?? 50) / 100, sw, sh, -w / 2, -h / 2, w, h); if (foot && !rd) { x.strokeStyle = '#0003'; x.lineWidth = m * .07; x.strokeRect(-w / 2, -h / 2, w, h); } // le creux de la photo dans le carton : une photo blanche s'en détache
     }
   } else if (l.t === 'text') {
     const px = l.s * big, lines = l.text.split('\n'), fw = flat(x, l, big)[0]; x.textAlign = l.al ?? 'center'; x.textBaseline = 'middle'; const at = { left: -w / 2, right: w / 2 }[l.al] ?? 0;
@@ -140,7 +140,7 @@ export const LAYOUTS = { grid: 'Grille', cols: 'Côte à côte', rows: 'Empilée
 // Habillages : ce que chaque photo porte, l'écart entre elles et le fond.
 export const SKINS = {
   plain: { n: 'Simple' }, none: { n: 'Bord à bord', gap: 0 }, wide: { n: 'Aéré', gap: .05, bg: ['#f4f4f4'] }, modern: { n: 'Moderne', gap: .03, o: { rd: 16, sh: true, sb: 35, so: 45 }, bg: ['#8ec5fc', '#e0c3fc', 45] },
-  pola: { n: 'Polaroïd', gap: .06, o: { bd: '#ffffff', bw: 5, pola: true, sh: true, sb: 30, so: 50 }, bg: ['#d9d2c5', '#b9ad98', 60] }, night: { n: 'Nuit', gap: .02, o: { rd: 8, sh: true, sb: 60, sc: '#7a5cff', so: 80 }, bg: ['#0d0b1e', '#2a1a4a', 120] },
+  pola: { n: 'Polaroïd', gap: .045, ar: 1, o: { bd: '#fbf9f4', bw: 6, pola: true, sh: true, sb: 30, so: 50 }, bg: ['#d9d2c5', '#b9ad98', 60] }, night: { n: 'Nuit', gap: .02, o: { rd: 8, sh: true, sb: 60, sc: '#7a5cff', so: 80 }, bg: ['#0d0b1e', '#2a1a4a', 120] },
   bubble: { n: 'Bulles', gap: .035, o: { rd: 100, bd: '#ffffff', bw: 3 }, bg: ['#ff9a9e', '#fecfef', 90], ar: 1 }, sunset: { n: 'Coucher de soleil', gap: .035, o: { rd: 10, sh: true, sb: 40 }, bg: ['#ff7e5f', '#feb47b', 100] },
   mag: { n: 'Magazine', gap: .012, bg: ['#ffffff'], o: { bd: undefined } }, noir: { n: 'Galerie noire', gap: .06, o: { bd: '#f5f5f5', bw: 2 }, bg: ['#141414'] }, mint: { n: 'Menthe', gap: .03, o: { rd: 22 }, bg: ['#a8edea', '#fed6e3', 45] }, scrap: { n: 'Carnet', gap: .05, o: { bd: '#ffffff', bw: 3, sh: true, sb: 22, so: 45 }, tilt: 3, bg: ['#efe3cf', '#e2cfa9', 30] },
 };
@@ -201,15 +201,15 @@ export function arrange(kind, n, W, H, skin = 'plain', tree = null, { gap: space
   const px = free ? 0 : Math.min(.4, pad * big / W), py = free ? 0 : Math.min(.4, pad * big / H);
   return cells.map(([x, y, w, h, rank = 0, of = 1, own], i) => {
     x = px + x * (1 - 2 * px); y = py + y * (1 - 2 * py); w *= 1 - 2 * px; h *= 1 - 2 * py;
-    const cw = Math.max(w * W - gap, w * W * .2), ch = Math.max(h * H - gap, h * H * .2), look = { bd: undefined, bw: undefined, sh: undefined, sb: undefined, so: undefined, sc: undefined, sd: undefined, rd: undefined, pola: undefined, ...K.o }, m = look.bd ? (look.bw ?? 4.5) / 100 : 0; let at = { x: x + w / 2 - .5, y: y + h / 2 - .5, ...look };
+    const cw = Math.max(w * W - gap, w * W * .2), ch = Math.max(h * H - gap, h * H * .2), look = { bd: undefined, bw: undefined, sh: undefined, sb: undefined, so: undefined, sc: undefined, sd: undefined, rd: undefined, pola: undefined, ...K.o }, m = look.bd ? (look.bw ?? 4.5) / 100 : 0, up = look.pola ? 1.5 * m / H : 0, tight = look.pola ? .86 : 1; let at = { x: x + w / 2 - .5, y: y + h / 2 - .5, ...look };
     if (of > 1 || kind === 'stack') { // posées l'une sur l'autre, un peu de travers, la dernière presque droite
-      const ar = own ?? clamp(ars[i] ?? cw / ch, .7, 1.4), z = Math.min(cw, ch * ar) * .76, last = rank === of - 1; return { ...at, bd: at.bd ?? '#ffffff', sh: at.sh ?? true, x: at.x + (last ? 0 : [-.05, .05, .02][rank % 3] * z / W), y: at.y + (last ? 0 : [.02, -.03, .04][rank % 3] * z / H), s: z / big, ar, a: last ? -2 : [-9, 7, 13, -5][rank % 4] };
+      const ar = own ?? K.ar ?? clamp(ars[i] ?? cw / ch, .7, 1.4), z = Math.min(cw, ch * ar) * .76 * tight, last = rank === of - 1; return { ...at, bd: at.bd ?? '#ffffff', sh: at.sh ?? true, x: at.x + (last ? 0 : [-.05, .05, .02][rank % 3] * z / W), y: at.y - up * Math.min(z, z / ar) + (last ? 0 : [.02, -.03, .04][rank % 3] * z / H), s: z / big, ar, a: last ? -2 : [-9, 7, 13, -5][rank % 4] };
     }
-    if (!free) { const inW = cw / (1 + 2 * m), inH = ch / (1 + (look.pola ? 5 : 2) * m), ar = own ?? K.ar ?? inW / inH, s = Math.min(inW, inH * ar), shift = look.pola ? -1.5 * m * Math.min(s, s / ar) / H : 0; return { ...at, y: at.y + shift, s: s / big, ar, a: K.tilt ? [-1, 1, -.5, .8][i % 4] * K.tilt : 0 }; }
+    if (!free) { const inW = cw / (1 + 2 * m), inH = ch / (1 + (look.pola ? 5 : 2) * m), ar = own ?? K.ar ?? inW / inH, s = Math.min(inW, inH * ar); return { ...at, y: at.y - up * Math.min(s, s / ar), s: s / big, ar, a: K.tilt ? [-1, 1, -.5, .8][i % 4] * K.tilt : 0 }; }
     const base = { bd: at.bd ?? (skin === 'plain' ? '#ffffff' : undefined), sh: at.sh ?? true };
-    if (kind === 'fan') { const t = n > 1 ? i / (n - 1) - .5 : 0, side = Math.min(W, H) * (n > 4 ? .5 : .58); return { ...at, ...base, x: t * .52, y: Math.abs(t) * .16 - .02, s: side / big, ar: .8, a: t * 34 }; }
-    if (kind === 'ring') { const a = i / n * 2 * Math.PI - Math.PI / 2, side = Math.min(W, H) * Math.min(.42, 1.5 / n + .08), rx = (W - side * 1.15) / 2 / W, ry = (H - side * 1.15) / 2 / H; return { ...at, ...base, x: Math.cos(a) * rx, y: Math.sin(a) * ry, s: side / big, ar: 1, a: 0 }; }
-    const side = Math.min(cw, ch * 1.15) * .94; return { ...at, ...base, x: at.x * .88, y: at.y * .88, s: side / big, ar: 1.15, a: [-7, 5, -3, 8, -5, 4][i % 6] };
+    if (kind === 'fan') { const t = n > 1 ? i / (n - 1) - .5 : 0, side = Math.min(W, H) * (n > 4 ? .5 : .58) * tight ** 2; return { ...at, ...base, x: t * .52 * tight, y: Math.abs(t) * .16 - .02 - up * side, s: side / big, ar: K.ar ?? .8, a: t * 34 }; }
+    if (kind === 'ring') { const a = i / n * 2 * Math.PI - Math.PI / 2, side = Math.min(W, H) * Math.min(.42, 1.5 / n + .08) * tight, rx = (W - side * 1.15) / 2 / W, ry = (H - side * (look.pola ? 1.36 : 1.15)) / 2 / H; return { ...at, ...base, x: Math.cos(a) * rx, y: Math.sin(a) * ry - up * side, s: side / big, ar: 1, a: 0 }; }
+    const ar = K.ar ?? 1.15, side = Math.min(cw, ch * ar) * .94 * (look.pola ? .74 : 1); return { ...at, ...base, x: at.x * .88, y: at.y * .88 - up * side, s: side / big, ar, a: [-7, 5, -3, 8, -5, 4][i % 6] };
   });
 }
 export const backdrop = skin => { const b = SKINS[skin]?.bg; return b && { t: 'rect', bg: true, x: 0, y: 0, a: 0, o: 100, s: 1, s2: 1, c: b[0], ...(b[1] ? { c2: b[1], ga: b[2] } : {}) }; };
