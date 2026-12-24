@@ -2,7 +2,7 @@
 // Une trace peut manquer ou être fausse : la signature Content Credentials est lue, pas vérifiée.
 const text = b => new TextDecoder().decode(b), latin = b => new TextDecoder('latin1').decode(b), be = (b, i) => ((b[i] << 24) | (b[i + 1] << 16) | (b[i + 2] << 8) | b[i + 3]) >>> 0, MAX = 6.4e7, TEXT = 2e6;
 const AI = /midjourney|dall[·\-\s]?e\b|stable diffusion|comfyui|automatic1111|invokeai|novelai|ideogram|bing image creator/i;
-const EDITOR = /photoshop|lightroom|camera raw|\bgimp\b|affinity|capture one|snapseed|pixelmator|photomator|darktable|rawtherapee|luminar|\bdxo\b|picsart|canva|photopea|paint\.net|\bvsco\b|facetune|photoscape|acdsee|\bon1\b|topaz|photodirector|paintshop|krita|polarr|fotor|remini|meitu|lightleap|pixlr|photoroom/i;
+const EDITOR = /photoshop|lightroom|camera raw|\bgimp\b|affinity|capture one|snapseed|pixelmator|photomator|darktable|rawtherapee|luminar|\bdxo\b|picsart|canva|photopea|paint\.net|\bvsco\b|facetune|photoscape|acdsee|\bon1\b|topaz|photodirector|paintshop|krita|polarr|fotor|remini|meitu|lightleap|pixlr|photoroom|\bvirage\b/i;
 // Mots exacts de l'IPTC. « composite » ou « algorithmicMedia » ne disent pas qu'une IA générative a servi.
 const SOURCE = { trainedAlgorithmicMedia: 'made', compositeWithTrainedAlgorithmicMedia: 'edited', compositeSynthetic: 'edited', humanEdits: 'touched', minorHumanEdits: 'touched', algorithmicallyEnhanced: 'touched' };
 const TOUCH = new Set(['edited', 'color_adjustments', 'adjustedColor', 'cropped', 'drawing', 'filtered', 'placed', 'removed', 'changedSpeed', 'enhanced'].map(a => 'c2pa.' + a));

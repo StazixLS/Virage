@@ -1454,8 +1454,6 @@ export default {
   "Le fichier est passé par un logiciel de retouche. C'est peut-être juste un recadrage : rien n'indique une IA.": "The file went through editing software. It may just be a crop: nothing points to an AI.",
   "Signature illisible": "Unreadable signature",
   "Ce fichier porte une signature d'origine que Virage n'arrive pas à lire. Il peut y avoir une IA derrière, ou pas.": "This file carries a signature of origin that Virage can't read. There may be an AI behind it, or not.",
-  "Rien trouvé": "Nothing found",
-  "Ça ne prouve pas que l'image est vraie : une capture d'écran, un réseau social ou une messagerie effacent souvent ces traces.": "This does not prove the image is real: screenshots, social networks and messaging apps often erase these traces.",
   "Format non vérifiable": "Format can't be checked",
   "Virage ne sait pas lire les traces dans ce format. Essaie avec le fichier d'origine en JPEG, PNG, WebP, HEIC, AVIF, TIFF ou RAW.": "Virage can't read traces in this format. Try the original file in JPEG, PNG, WebP, HEIC, AVIF, TIFF or RAW.",
   "Outil d'IA": "AI tool",
@@ -1576,4 +1574,9 @@ export default {
   "Une nouvelle version de Virage est prête.": "A new version of Virage is ready.",
   "Recharger": "Reload",
   "En ligne": "Straight",
+  "Aucune trace dans le fichier": "No trace in the file",
+  "Impossible de dire si une IA ou une retouche est passée par là. Virage lit ce qui est écrit dans le fichier, il ne devine pas en regardant l'image. Une capture d'écran, un réseau social ou une messagerie effacent souvent ces traces.": "There is no way to tell whether an AI or an edit was involved. Virage reads what is written in the file, it does not guess by looking at the image. Screenshots, social networks and messaging apps often erase these traces.",
+  "Pas encore exporté": "Not exported yet",
+  "Tu as utilisé une IA sur cette photo dans Virage. Ce n'est pas encore dans le fichier d'origine : ça le sera dans la photo exportée.": "You used an AI on this photo in Virage. It is not in the original file yet: it will be in the exported photo.",
+  "Tu l'as modifiée dans Virage. Ce n'est pas encore dans le fichier d'origine : ça le sera dans la photo exportée.": "You edited it in Virage. It is not in the original file yet: it will be in the exported photo.",
 };
