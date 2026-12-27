@@ -1601,4 +1601,6 @@ export default {
   "Ce défi est complet : 30 retouches au plus.": "This challenge is full: 30 edits at most.",
   "Trop de demandes. Réessaie dans une heure.": "Too many requests. Try again in an hour.",
   "Les défis ne sont pas activés sur ce site.": "Challenges are not enabled on this site.",
+  "Aucun calque pour l'instant. Pose un texte, une image ou une forme par-dessus : ta photo n'est jamais abîmée.": "No layers yet. Put text, an image or a shape on top: your photo is never harmed.",
+  "Tu es hors connexion : les liens et les sites reviendront avec le réseau.": "You are offline: links and websites will be back with the network.",
 };

@@ -1,5 +1,6 @@
 // Défi photo : une image de départ, des retouches, un vote. Chaque image est un envoi chiffré (../envoi), toutes avec la clé du lien, qui n'arrive jamais ici.
 // POST /api/defi {envoi} : change un envoi en défi. GET /api/defi/<id> : où il en est. POST /api/defi/<id>/essai, vote {envoi}, ou etape {etape} : participer, voter, passer à la suite. DELETE /api/defi/<id> : efface tout.
+// Avant la première mise en ligne, crée les trois tables : wrangler d1 execute virage-stats --remote --file stats.sql
 import { tooMany } from '../report.js';
 import { json, hash, stepOf, DAY, MAX } from '../envoi/[[path]].js';
 const ID = /^[\w-]{16}$/, WHO = /^[\w-]{24}$/;
