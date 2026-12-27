@@ -1,47 +1,53 @@
-<p align="center"><img src="icons/192.png" alt="Virage logo" width="88"></p>
-<h1 align="center">Virage</h1>
+<a href="https://virage-photo.pages.dev"><img src=".github/assets/banner.svg" alt="Virage, the complete photo editor that runs in your browser" width="100%"></a>
 
 <p align="center">
-  <b>A complete photo editor that runs in your browser.</b><br>
-  Free, no account, and your photos never leave your device.
+  Free, no account, no watermark. Your photos never leave your device.
 </p>
 
-<p align="center">
-  <a href="https://virage-photo.pages.dev"><b>Open Virage</b></a> ·
-  <a href="https://virage-photo.pages.dev/install">Install it</a> ·
-  <a href="#what-it-does">What it does</a> ·
-  <a href="#run-it-locally">Run it locally</a> ·
+<h3 align="center">
+  <a href="https://virage-photo.pages.dev">Open Virage</a> &nbsp;&nbsp;
+  <a href="#install">Install</a> &nbsp;&nbsp;
+  <a href="#run-it-locally">Run it locally</a> &nbsp;&nbsp;
   <a href="README.fr.md">Français</a>
-</p>
+</h3>
 
-![A photo open in Virage, with the light sliders, and the histogram](stores/captures/en-1.jpg)
+![The same landscape before and after the Cyanotype style, split down the middle](.github/assets/compare.webp)
 
-## Why Virage
+## Open the page, drop a photo
 
 - **Nothing to upload.** Editing happens on your graphics card, and the AI tools run on your device too.
-- **Nothing to install.** Open the page and drop a photo. Install it if you want it offline and in your menu.
-- **Your files keep working.** It reads RAW, HEIC and TIFF, Lightroom presets, Photoshop curves and `.cube` filters.
+- **Nothing to install.** Add it to your device if you want it offline and in your menu.
+- **Your files keep working.** RAW, HEIC, TIFF and JPEG XL open directly. Lightroom presets, Photoshop curves and `.cube` filters import.
 
-## What it does
+## Start from a style, then make it yours
 
-| | |
-|---|---|
-| **Adjust** | Light, curves, colour, effects, detail, perspective, and six local adjustment zones |
-| **AI, on your device** | Isolate a subject, blur or replace the background, erase an object, colourise black and white |
-| **Layers** | Text, shapes, images and gradients, each with its own mask and settings, plus collages |
-| **Presets** | Built-in styles, Lightroom `.xmp` and `.lrtemplate`, Photoshop `.acv`, `.cube` |
-| **Export** | JPEG, PNG, WebP, AVIF, JPEG XL, 16-bit TIFF, BMP, PDF |
-| **Projects** | Save a `.virage` file and pick the edit up on another device |
+<img src=".github/assets/styles.webp" alt="The Neon style applied, with a preview of every cinema style" width="100%">
 
-| Styles | Effects |
-|:---:|:---:|
-| ![Styles panel with previews of the open photo](stores/captures/en-2.jpg) | ![Effects panel](stores/captures/en-3.jpg) |
+There are 44 built-in styles, previewed on your own photo. Set the strength, then adjust light, curves, colour, detail and perspective, or work on up to six separate areas.
+
+<table>
+  <tr>
+    <td width="50%"><img src=".github/assets/layers.webp" alt="A text layer reading Golden hour placed on the photo"></td>
+    <td width="50%"><img src=".github/assets/effects.webp" alt="The comic book effect, with thumbnails of the other artistic effects"></td>
+  </tr>
+  <tr>
+    <td valign="top"><b>Layers.</b> Text, shapes, images and gradients, each with its own mask and settings. Text can slide behind a person.</td>
+    <td valign="top"><b>Artistic effects.</b> Comic book, stained glass, VHS, sketch, thermal and more.</td>
+  </tr>
+</table>
+
+## AI that stays on your device
+
+Tap a person to cut them out. Blur or replace the background, erase a passer-by, or colourise a black and white photo. Each model downloads the first time you use it, then works offline.
+
+## The same editor on your phone
 
 <p align="center">
-  <img src="stores/captures/tel-1.png" alt="Virage on a phone" width="24%">&nbsp;
-  <img src="stores/captures/tel-2.png" alt="Editing on a phone" width="24%">&nbsp;
-  <img src="stores/captures/tel-3.png" alt="Tools on a phone" width="24%">
+  <img src=".github/assets/phone-styles.webp" alt="Choosing a style on a phone" width="32%"> &nbsp;&nbsp;
+  <img src=".github/assets/phone-light.webp" alt="Adjusting the light on a phone" width="32%">
 </p>
+
+Save your work as a `.virage` project and pick it up on another device. When you're done, export to JPEG, PNG, WebP, AVIF, JPEG XL, 16-bit TIFF, BMP or PDF.
 
 ## Install
 
