@@ -1,6 +1,5 @@
-<p align="center">
-  <img src="stores/captures/banniere-1024x500.png" alt="Virage, free photo editing on your device" width="640">
-</p>
+<p align="center"><img src="icons/192.png" alt="Virage logo" width="88"></p>
+<h1 align="center">Virage</h1>
 
 <p align="center">
   <b>A complete photo editor that runs in your browser.</b><br>
@@ -15,7 +14,7 @@
   <a href="README.fr.md">Français</a>
 </p>
 
-![A photo open in Virage, with the light sliders, the histogram and the curve](stores/captures/pc-1.png)
+![A photo open in Virage, with the light sliders, and the histogram](stores/captures/en-1.jpg)
 
 ## Why Virage
 
@@ -36,7 +35,7 @@
 
 | Styles | Effects |
 |:---:|:---:|
-| ![Styles panel with previews of the open photo](stores/captures/pc-2.png) | ![Artistic effects panel](stores/captures/pc-3.png) |
+| ![Styles panel with previews of the open photo](stores/captures/en-2.jpg) | ![Effects panel](stores/captures/en-3.jpg) |
 
 <p align="center">
   <img src="stores/captures/tel-1.png" alt="Virage on a phone" width="24%">&nbsp;
