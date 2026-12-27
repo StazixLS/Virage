@@ -1,9 +1,9 @@
-# Fabrique telecharger\Virage-Windows.exe.
+# Fabrique site\telecharger\Virage-Windows.exe.
 # -WebView2 : dossier du paquet NuGet Microsoft.Web.WebView2 (1.0.4402.50) déplié.
 param([Parameter(Mandatory)][string]$WebView2)
 $ErrorActionPreference = 'Stop'
 $here = $PSScriptRoot; $out = Join-Path $here 'sortie'; $csc = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
-$pkg = (Resolve-Path $WebView2).Path; $lib = "$pkg\lib\net462"; $dl = Join-Path $here '..\..\telecharger'
+$pkg = (Resolve-Path $WebView2).Path; $lib = "$pkg\lib\net462"; $dl = Join-Path $here '..\..\site\telecharger'
 New-Item -ItemType Directory -Force $out, $dl | Out-Null
 Copy-Item "$lib\Microsoft.Web.WebView2.Core.dll", "$lib\Microsoft.Web.WebView2.WinForms.dll", "$pkg\runtimes\win-x64\native\WebView2Loader.dll", "$here\projet.ico", "$here\bug.ico" $out
 Copy-Item "$pkg\LICENSE.txt" "$out\LICENCE-WebView2.txt"

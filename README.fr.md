@@ -25,11 +25,11 @@ Puis http://localhost:5178. Tests des calculs : `node test.mjs`.
 
 ## Fichiers
 
-`engine.js` calcule l'image sur la carte graphique, `app.js` gère l'interface, `export.js` écrit les fichiers, `ai.js` lance les IA du dossier `ia`, `project.js` lit et écrit les projets. Les bibliothèques incluses sont listées dans `vendor/LISEZMOI.md`.
+L'application est dans `site/` : `engine.js` calcule l'image sur la carte graphique, `app.js` gère l'interface, `export.js` écrit les fichiers, `ai.js` lance les IA du dossier `ia`, `project.js` lit et écrit les projets. Les bibliothèques incluses sont listées dans [site/vendor/LISEZMOI.md](site/vendor/LISEZMOI.md).
 
 ## Mettre en ligne
 
-Tout est statique : n'importe quel hébergeur en HTTPS convient. Aucun fichier ne dépasse 25 Mo.
+Tout le dossier `site/` est statique : n'importe quel hébergeur en HTTPS convient. Aucun fichier ne dépasse 25 Mo.
 
 « Ton avis » (notes, bugs, idées) a besoin en plus de la fonction `functions/api/report.js`, faite pour Cloudflare Pages, qui la trouve toute seule. Dans Pages, Settings, Variables and Secrets, ajoute en secret :
 
@@ -38,7 +38,7 @@ Tout est statique : n'importe quel hébergeur en HTTPS convient. Aucun fichier n
 
 Limites par adresse : 5 envois par heure, dont 2 idées et 3 bugs par jour, et 1 note par semaine. `BETA_CODES` (facultatif, plusieurs codes séparés par des virgules) les remonte à 40 par heure pour tes testeurs.
 
-Ne mets jamais ces valeurs dans le code. Si le site est hébergé ailleurs, change `REPORT_URL` dans `app.js` et ajoute la variable `ALLOW_ORIGIN` avec l'adresse du site.
+Ne mets jamais ces valeurs dans le code. Si le site est hébergé ailleurs, change `REPORT_URL` dans `site/app.js` et ajoute la variable `ALLOW_ORIGIN` avec l'adresse du site.
 
 ## Windows, Play Store, App Store
 

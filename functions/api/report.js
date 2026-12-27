@@ -2,7 +2,7 @@
 // À régler dans Pages > Settings > Variables, en secret : DISCORD_WEBHOOK (un salon), ou DISCORD_BOT_TOKEN + DISCORD_USER_ID (message privé).
 // ALLOW_ORIGIN (facultatif) : adresse du site s'il est hébergé ailleurs, par exemple https://moi.github.io
 import { trash } from './interact.js';
-import { seal, unseal } from '../../vbug.js';
+import { seal, unseal } from '../../site/vbug.js';
 const MAX = 6 * 1024 * 1024, KINDS = { note: ['⭐ Note', 0xf2c14b], bug: ['🐞 Bug', 0xff5c6c], idea: ['💡 Idée', 0x6e8bff] };
 const clip = (v, n) => String(v ?? '').replace(/@(everyone|here)/gi, '@\u200b$1').replace(/<@/g, '<\u200b@').slice(0, n);
 const flat = v => Object.fromEntries(Object.entries(v && typeof v === 'object' && !Array.isArray(v) ? v : {}).slice(0, 120).map(([k, x]) => [clip(k, 30), typeof x === 'number' || typeof x === 'boolean' ? x : clip(typeof x === 'object' ? JSON.stringify(x) : x, 1500)]));

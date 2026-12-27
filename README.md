@@ -71,13 +71,13 @@ node test.mjs     # checks the image maths
 
 | File | Role |
 |---|---|
-| `engine.js` | Computes the image on the graphics card |
-| `app.js` | Interface |
-| `ai.js`, `ia/` | AI tools and their models |
-| `export.js`, `project.js` | Image formats and `.virage` projects |
+| `site/engine.js` | Computes the image on the graphics card |
+| `site/app.js` | Interface |
+| `site/ai.js`, `site/ia/` | AI tools and their models |
+| `site/export.js`, `site/project.js` | Image formats and `.virage` projects |
 
 Hosting, the feedback form and the app stores are covered in the [French README](README.fr.md).
 
 ## Licence
 
-Free to use, for personal and professional work, and the images you make are yours. The code is **not open source**: all rights reserved, see [LICENSE.txt](LICENSE.txt). Virage includes [third-party libraries and models](vendor/LISEZMOI.md) under their own licences.
+Free to use, for personal and professional work, and the images you make are yours. The code is **not open source**: all rights reserved, see [LICENSE.txt](LICENSE.txt). Virage includes [third-party libraries and models](site/vendor/LISEZMOI.md) under their own licences.

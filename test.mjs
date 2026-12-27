@@ -1,6 +1,6 @@
 // node test.mjs
 import assert from 'node:assert/strict';
-import * as M from './math.js';
+import * as M from './site/math.js';
 const near = (a, b, e = 1e-6) => assert.ok(Math.abs(a - b) < e, `${a} ≠ ${b}`);
 
 // Recadrage : quel que soit l'angle, les coins restent dans l'image.
@@ -45,7 +45,7 @@ for (const v of [0, .002, .2, 1]) near(M.toLinear(M.toGamma(v)), v);
 const ramp = (a, b) => Float32Array.from({ length: 500 }, (_, i) => a + (b - a) * i / 499);
 assert.ok(M.autoTone(ramp(0, .3)).exp > .3 && M.autoTone(ramp(.6, 1)).exp < -.2);
 // ---------- tools.js ----------
-const T = await import('./tools.js');
+const T = await import('./site/tools.js');
 const image = (w, h, f) => { const data = new Uint8ClampedArray(w * h * 4); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) data.set([...f(x, y), 255], (y * w + x) * 4); return { data, width: w, height: h }; };
 // Horizon penché de 3° (descend vers la droite) : il faut tourner de -3°. Rien à redresser dans du bruit.
 for (const a of [-7, -1.5, 0, 3, 8]) {
@@ -68,12 +68,12 @@ assert.deepEqual(T.cleanLook(JSON.parse('{"exp":99,"sat":"x","__proto__":{"a":1}
 const flat = { sat: 0, gsS: 0, gsH: 0, gmS: 0, gmH: 0, ghS: 0, ghH: 0, curve: { rgb: [[0, 0], [1, 1]] } }, half = T.blend(flat, { ...flat, sat: -100, gsH: 200, gsS: 40, curve: { rgb: [[0, .1], [1, 1]] } }, .5);
 assert.deepEqual([half.sat, half.gsH, half.gsS], [-50, 200, 20]); near(half.curve.rgb[0][1], .05);
 // Dominante : une scène grise bleutée est réchauffée, une scène très colorée reste telle quelle.
-const M2 = await import('./math.js'), blue = T.cast(image(20, 20, (x, y) => { const v = 60 + x * 6 + y * 2; return [v * .85, v, Math.min(255, v * 1.15)]; }));
+const M2 = await import('./site/math.js'), blue = T.cast(image(20, 20, (x, y) => { const v = 60 + x * 6 + y * 2; return [v * .85, v, Math.min(255, v * 1.15)]; }));
 assert.ok(M2.wbFromPixel(blue).temp > 15);
 { const w = M2.wbFromPixel(T.cast(image(40, 40, (x, y) => (y < 14 ? [225, 226, 228] : [86 + x, 100 + x, 50 + x])))); assert.ok(Math.abs(w.tint) < 25 && Math.abs(w.temp) < 30, 'jardin sous ciel gris ' + JSON.stringify(w)); } assert.equal(T.cast(image(20, 20, () => [220, 30, 20])), null);
 // ---------- export.js ----------
 globalThis.matchMedia ??= () => ({ matches: false });
-const X = await import('./export.js');
+const X = await import('./site/export.js');
 assert.deepEqual(X.layout(3000, 2000, { size: 1500 }), { W: 1500, H: 1000, TW: 1500, TH: 1000, x: 0, y: 0 });
 assert.deepEqual(X.layout(3000, 2000, { size: 1080, frame: 1 }), { W: 1080, H: 720, TW: 1080, TH: 1080, x: 0, y: 180 });
 const td = new DataView(await X.tiff(2, 3, 2, [new Uint16Array(12).fill(7), new Uint16Array(6).fill(9)]).arrayBuffer());
@@ -82,7 +82,7 @@ assert.deepEqual([td.getUint32(4, true), entry(256), entry(257), td.getUint16(td
 const pd = new TextDecoder('latin1').decode(await X.pdf(new Uint8Array([1, 2, 3]), 300, 600).arrayBuffer()), first = +pd.match(/xref\n0 6\n.*\n(\d{10})/)[1];
 assert.ok(pd.startsWith('1 0 obj', first) && pd.startsWith('xref', +pd.match(/startxref\n(\d+)/)[1]));
 // ---------- presets.js : fichiers Lightroom, Photoshop, .cube ----------
-const Z = await import('./presets.js');
+const Z = await import('./site/presets.js');
 const x1 = Z.readAdobe(`<rdf:Description crs:Exposure2012="+0.35" crs:Shadows2012="-20" crs:SplitToningShadowHue="120"><crs:Name><rdf:Alt><rdf:li xml:lang="x-default">Été &amp; mer</rdf:li></rdf:Alt></crs:Name><crs:ToneCurvePV2012Red><rdf:Seq><rdf:li>0, 0</rdf:li><rdf:li>128, 150</rdf:li><rdf:li>255, 255</rdf:li></rdf:Seq></crs:ToneCurvePV2012Red>`, 'x');
 assert.deepEqual([x1.name, x1.e.exp, x1.e.sh, x1.e.gsH, x1.e.curve.r.length], ['Été & mer', .35, -20, 142, 3]);
 const x2 = Z.readAdobe('s = {\n title = "Doux",\n value = { settings = {\n Contrast2012 = -15,\n ToneCurvePV2012 = { 0, 10, 255, 240 },\n Temperature = 5200,\n} } }', 'x');
@@ -92,7 +92,7 @@ const cube = 'TITLE "Froid"\nLUT_3D_SIZE 2\n' + Array.from({ length: 8 }, (_, i)
 assert.throws(() => Z.readCube(cube + '\n0 0 0', 'x')); assert.throws(() => Z.readCube('LUT_3D_SIZE 900', 'x'));
 near(Z.readCube('LUT_1D_SIZE 2\n1 0 0\n0 1 1', 'x').data[0], 1);
 // ---------- fill.js ----------
-const F = await import('./fill.js'), stripes = (x, y) => [((x >> 2) + (y >> 2)) % 2 ? 200 : 60, 120, 90], pic = image(96, 72, stripes), hole = new Uint8Array(96 * 72);
+const F = await import('./site/fill.js'), stripes = (x, y) => [((x >> 2) + (y >> 2)) % 2 ? 200 : 60, 120, 90], pic = image(96, 72, stripes), hole = new Uint8Array(96 * 72);
 for (let y = 30; y < 42; y++) for (let x = 40; x < 54; x++) { hole[y * 96 + x] = 1; pic.data.set([255, 0, 255], (y * 96 + x) * 4); }
 const fh = F.fillHole(pic, hole); let good = 0, seen = 0;
 for (let i = 0; i < fh.w * fh.h; i++) { const x = fh.x + i % fh.w, y = fh.y + ((i / fh.w) | 0); if (!hole[y * 96 + x]) { assert.ok(!fh.off[i * 2] && !fh.off[i * 2 + 1]); continue; } const X = x + fh.off[i * 2], Y = y + fh.off[i * 2 + 1]; assert.ok(!hole[Y * 96 + X]); seen++; good += pic.data[(Y * 96 + X) * 4] === stripes(x, y)[0]; }
@@ -100,13 +100,13 @@ assert.ok(seen === 168 && good / seen > .85, `motif prolongé : ${good}/${seen}`
 const two = image(40, 20, x => (x < 20 ? [60, 60, 60] : [180, 180, 180])), touch = new Uint8ClampedArray(3200); touch.set([255, 0, 0, 255], (10 * 40 + 4) * 4); touch.set([0, 0, 255, 255], (10 * 40 + 35) * 4);
 const sp = F.spread(two, touch); assert.ok(sp[(3 * 40 + 18) * 4] > 240 && sp[(3 * 40 + 21) * 4 + 2] > 240, 'la couleur s\'arrête au contour');
 // ---------- project.js, layers.js, perspective ----------
-const J = await import('./project.js'), ok1 = J.cleanEdit({ strokes: [{ p: [0, 0, 1], m: 'ab12', su: 1, gr: 5, z: 1 }, { p: [0, 0, 1], m: '../x' }], heals: [{ id: 'a1', ai: 1, x: .1, y: .1, w: .3, h: .2 }, { id: 'a2', ai: 1, x: 9, y: 0, w: 1, h: 1 }], zones: [{ flo: 500 }], layers: [{ t: 'star', bm: 'multiply', c2: '#ff0000', bh: 1 }, { t: 'rect', bm: 'url(x)' }, { t: 'toString' }] }, {});
+const J = await import('./site/project.js'), ok1 = J.cleanEdit({ strokes: [{ p: [0, 0, 1], m: 'ab12', su: 1, gr: 5, z: 1 }, { p: [0, 0, 1], m: '../x' }], heals: [{ id: 'a1', ai: 1, x: .1, y: .1, w: .3, h: .2 }, { id: 'a2', ai: 1, x: 9, y: 0, w: 1, h: 1 }], zones: [{ flo: 500 }], layers: [{ t: 'star', bm: 'multiply', c2: '#ff0000', bh: 1 }, { t: 'rect', bm: 'url(x)' }, { t: 'toString' }] }, {});
 assert.deepEqual([ok1.strokes[0].m, ok1.strokes[0].su, ok1.strokes[1].m, ok1.heals.length, ok1.heals[0].w, ok1.zones[0].flo, ok1.layers.length, ok1.layers[0].bm, ok1.layers[0].c2, ok1.layers[1].bm], ['ab12', 1, undefined, 1, .3, 100, 2, 'multiply', '#ff0000', undefined]);
 assert.deepEqual(J.cleanEdit({ zones: [{ n: ' Ciel ' }, { n: 7 }, { n: 'x'.repeat(99) }] }, {}).zones.map(z => z.n?.length), [4, undefined, 24]); // noms de zones
 const bad = J.cleanEdit({ exp: 99, lut: '../x', crop: { r: 9, w: 'a' }, zones: [{ exp: 50, col: 'red' }], strokes: [{ p: [0, 0, NaN] }, { p: [.1, .1, 1], c: 'x"y' }], layers: [{ t: 'img', id: 'f:e:1' }, { t: 'text', text: 'a', c: 'url()' }], heals: [{ id: 'a', x: 0, y: 0, w: 2000, h: 1, gw: 10, gh: 10 }] }, { exp: ['', -5, 5] });
 assert.deepEqual([bad.exp, bad.lut, bad.crop.r, bad.crop.w, bad.zones[0].exp, bad.zones[0].col, bad.strokes.length, bad.strokes[0].c, bad.layers.length, bad.layers[0].c, bad.heals.length], [5, '', 3, 1, 3, 0, 1, undefined, 1, '#ffffff', 0]);
 await assert.rejects(J.read(new Blob(['VIRAGE01\xff\xff\xff\xff'])));
-const Y = await import('./layers.js');
+const Y = await import('./site/layers.js');
 { // lumière accordée : le détail de la copie, le ton de l'ébauche, rien hors du trou
   const im = f => ({ width: 40, height: 30, data: Uint8ClampedArray.from({ length: 4800 }, (_, i) => (i % 4 === 3 ? 255 : f(i >> 2))) }), o = F.relight(im(() => 100), { copy: im(i => (i % 2 ? 210 : 190)), hole: Uint8Array.from({ length: 1200 }, (_, i) => +(i > 599)) }, 4), at = (20 * 40 + 20) * 4;
   assert.ok(Math.abs(o[at] - 90) < 4 && Math.abs(o[at + 4] - 110) < 4 && o[at + 3] === 255 && o[3] === 0 && o[0] === 100, String([o[at], o[at + 4]]));
@@ -136,7 +136,7 @@ for (const skin in Y.SKINS) for (const k in Y.LAYOUTS) for (const n of [1, 2, 3,
 { const { onRequestPost } = await import('./functions/api/report.js'), real = globalThis.fetch, sent = []; globalThis.fetch = async (u, o) => { sent.push([String(u), o]); return new Response('{}'); };
   const post = (b, env = { DISCORD_WEBHOOK: 'https://discord.invalid/hook' }) => onRequestPost({ env, request: new Request('https://x.invalid/api/report', { method: 'POST', body: typeof b === 'string' ? b : JSON.stringify(b) }) }).then(r => r.status);
   try {
-    assert.equal(await post({ kind: 'bug', message: 'Plantage @everyone', id: 'abc123', system: { version: '1' }, screenshot: 'data:image/png;base64,AAAA' }), 200); const f = sent[0][1].body, p = JSON.parse(f.get('payload_json')), { seal, unseal } = await import('./vbug.js'), bytes = async q => new Uint8Array(await q.get('files[1]').arrayBuffer()), { data: v, sealed } = await unseal(await bytes(f)); assert.ok(sealed && v.suspect); assert.match(JSON.stringify(p.embeds[0].fields), /Suspect/);
+    assert.equal(await post({ kind: 'bug', message: 'Plantage @everyone', id: 'abc123', system: { version: '1' }, screenshot: 'data:image/png;base64,AAAA' }), 200); const f = sent[0][1].body, p = JSON.parse(f.get('payload_json')), { seal, unseal } = await import('./site/vbug.js'), bytes = async q => new Uint8Array(await q.get('files[1]').arrayBuffer()), { data: v, sealed } = await unseal(await bytes(f)); assert.ok(sealed && v.suspect); assert.match(JSON.stringify(p.embeds[0].fields), /Suspect/);
     assert.deepEqual(p.allowed_mentions, { parse: [] }); assert.ok(!p.embeds[0].description.includes('@everyone')); assert.equal(f.get('files[1]').name, 'bug-abc123.vbug'); assert.equal(v.virage, 1); assert.equal(v.screenshot, 'data:image/png;base64,AAAA'); assert.equal(f.get('files[0]'), null); assert.equal(p.embeds[0].image, undefined); assert.match(JSON.stringify(p.embeds[0].fields), /Dans le fichier/); // capture d'un bug : seulement dans le .vbug
     assert.equal(await post({ kind: 'idea', message: 'bonjour', screenshot: 'data:image/png;base64,AAAA' }), 200); assert.equal(sent.pop()[1].body.get('files[0]').name, 'capture.png'); // une idée n'a pas de .vbug : l'image reste jointe
     assert.equal(await post({ kind: 'note', stars: 4, message: 'très bien' }), 200); for (const [b, c] of [['{', 400], [{ kind: 'note', stars: 4 }, 400], [{ kind: 'x' }, 400], [{ kind: 'note', stars: 9 }, 400], [{ kind: 'bug', message: 'a' }, 400], [{ kind: 'bug', message: 'x'.repeat(7e6) }, 413]]) assert.equal(await post(b), c); assert.equal(await post({ kind: 'idea', message: 'bonjour' }, {}), 503); assert.equal(sent.length, 2);
@@ -157,30 +157,30 @@ for (const skin in Y.SKINS) for (const k in Y.LAYOUTS) for (const n of [1, 2, 3,
     assert.equal((await tap(by('del_yes'))).type, 6); await later; assert.equal(sent.length, 1); assert.equal(sent[0][1].method, 'DELETE'); assert.ok(sent[0][0].endsWith('/app/jeton/messages/@original')); console.log('boutons Discord ok');
   } finally { globalThis.fetch = real; } }
 // ---------- shot.js : secouer, sans se tromper avec la marche ----------
-{ const { shaker } = await import('./shot.js'), run = (amp, hz, secs) => { let n = 0; const s = shaker(() => n++); for (let t = 0; t < secs * 1000; t += 16) s(amp * Math.sin(t / 1000 * hz * 2 * Math.PI), 1, 2, t); return n; };
+{ const { shaker } = await import('./site/shot.js'), run = (amp, hz, secs) => { let n = 0; const s = shaker(() => n++); for (let t = 0; t < secs * 1000; t += 16) s(amp * Math.sin(t / 1000 * hz * 2 * Math.PI), 1, 2, t); return n; };
   assert.ok(run(25, 4, 2) >= 1); assert.equal(run(6, 2, 30), 0); assert.equal(run(25, .7, 20), 0); assert.equal(run(40, 4, .3), 0); assert.ok(run(25, 4, 7) <= 3); }
 // ---------- masks.js, wheel.js ----------
-const K = await import('./masks.js'), dotMask = new Uint8Array(40 * 30); for (let y = 10; y < 20; y++) for (let x = 10; x < 20; x++) dotMask[y * 40 + x] = 255; dotMask[5 * 40 + 35] = 255;
+const K = await import('./site/masks.js'), dotMask = new Uint8Array(40 * 30); for (let y = 10; y < 20; y++) for (let x = 10; x < 20; x++) dotMask[y * 40 + x] = 255; dotMask[5 * 40 + 35] = 255;
 const count = a => a.reduce((t, v) => t + (v > 127), 0); assert.ok(count(K.grow(dotMask, 40, 30, 3, 0)) > 220 && count(K.grow(dotMask, 40, 30, -3, 0)) === 16); assert.equal(K.grow(dotMask, 40, 30, 0, 0), dotMask);
 assert.equal(count(K.part(dotMask, 40, 30, 12, 12)), 100); assert.equal(K.part(dotMask, 40, 30, 2, 2), null); assert.deepEqual(K.bounds(K.part(dotMask, 40, 30, 12, 12), 40, 30), [.25, 1 / 3, .5, 2 / 3]);
 const land = image(60, 40, (x, y) => (y < 20 ? [100 + y * 4, 160, 230] : [70, 110, 50])), up = K.sky(land); assert.ok(up[5 * 60 + 30] > 200 && up[30 * 60 + 30] < 10); assert.equal(K.sky(image(60, 40, () => [70, 110, 50])), null); // ciel, puis pas de ciel
 const leak = K.sky(image(60, 40, (x, y) => (x > 19 && x < 31 && y > 4 && y < 16 ? [222, 170, 140] : y === 10 && x > 9 && x < 20 ? [120 + (x - 9) * 10, 165, 230 - (x - 9) * 9] : [120, 160, 230]))); assert.ok(leak[10 * 60 + 25] < 10 && leak[30 * 60 + 30] > 200); // un bord flou ne laisse pas entrer le visage
 const spots = image(40, 30, (x, y) => ((x < 10 || x > 30) && y > 5 ? [200, 40, 40] : [30, 90, 200])), near1 = count(K.flood(spots, 4, 20, 20)), all1 = count(K.flood(spots, 4, 20, 20, false)); assert.ok(near1 > 200 && near1 < 290 && all1 > near1 * 1.6, `${near1} ${all1}`);
-const C = await import('./wheel.js'); for (const h of ['#ff0000', '#12ab7f', '#ffffff', '#000000', '#7a5cff']) assert.equal(C.fromHsv(...C.toHsv(h)), h); assert.equal(C.matching('#ff0000')[0], '#00ffff');
+const C = await import('./site/wheel.js'); for (const h of ['#ff0000', '#12ab7f', '#ffffff', '#000000', '#7a5cff']) assert.equal(C.fromHsv(...C.toHsv(h)), h); assert.equal(C.matching('#ff0000')[0], '#00ffff');
 for (const persV of [-100, 40, 100]) for (const persH of [-100, 0, 100]) for (const dist of [-100, 0, 100]) for (const p of [[0, 0], [1, 0], [0, 1], [1, 1], [.5, 0], [.3, .9]]) for (const q of M.warp({ persV, persH, dist }, p, 600, 400)) assert.ok(q > -1e-9 && q < 1 + 1e-9);
 M.warp({}, [.2, .7], 6, 4).forEach((q, i) => near(q, [.2, .7][i]));
 const box = { w: 4, h: 3, n: 1, d: Uint8Array.from([0, 0, 0, 0, 0, 9, 8, 0, 0, 0, 0, 0]) }; assert.deepEqual([...K.shift(box, 1, 1).d], [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 9, 8]); assert.deepEqual([...K.shift(box, -1, -1).d], [9, 8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]); assert.equal(K.bounds(K.shift(box, 9, 0).d, 4, 3), null);
 assert.deepEqual([...K.mix({ ...box, d: box.d.map(v => v && 255) }, { ...box, d: box.d.map((_, i) => (i === 5 ? 255 : 0)) }, 'cut').d], [0, 0, 0, 0, 0, 0, 255, 0, 0, 0, 0, 0]);
-{ const V = await import('./film.js'); assert.deepEqual(V.shape(4000, 3000, 0), [1440, 1080]); assert.deepEqual(V.shape(4000, 3000, 9 / 16), [1080, 1920]); for (const [w, h] of [[9000, 900], [333, 777], [1, 1]]) for (const v of V.shape(w, h, 0)) assert.ok(v % 2 === 0 && v >= 2 && v <= 1920); assert.ok(V.ease(-1) === 0 && V.ease(2) === 1);
+{ const V = await import('./site/film.js'); assert.deepEqual(V.shape(4000, 3000, 0), [1440, 1080]); assert.deepEqual(V.shape(4000, 3000, 9 / 16), [1080, 1920]); for (const [w, h] of [[9000, 900], [333, 777], [1, 1]]) for (const v of V.shape(w, h, 0)) assert.ok(v % 2 === 0 && v >= 2 && v <= 1920); assert.ok(V.ease(-1) === 0 && V.ease(2) === 1);
   for (const n of [2, 5, 12]) for (const kind of ['fade', 'cut']) { let was = 0; for (let t = 0; t <= 1; t += .001) { const q = V.turn(n, t, 8, kind); assert.ok(q.i >= was && q.i < n && q.k >= 0 && q.k <= 1 && q.now >= 0 && q.now <= 1.0001 && !(q.k && q.i === n - 1)); was = q.i; } assert.equal(was, n - 1); } // chaque photo passe, dans l'ordre
   assert.deepEqual(V.wrap({ measureText: s => ({ width: s.length }) }, 'un deux trois\nquatre', 8), ['un deux', 'trois', 'quatre']); }
-{ const { ARTS, artCode } = await import('./arts.js'), fs = await import('node:fs'); const code = fs.readFileSync('engine.js', 'utf8'); Object.keys(ARTS).forEach((k, i) => { assert.equal(artCode(k), i + 1); assert.ok(code.includes(`uArt==${i + 1}`) , k); }); assert.equal(artCode(''), 0); }
+{ const { ARTS, artCode } = await import('./site/arts.js'), fs = await import('node:fs'); const code = fs.readFileSync('site/engine.js', 'utf8'); Object.keys(ARTS).forEach((k, i) => { assert.equal(artCode(k), i + 1); assert.ok(code.includes(`uArt==${i + 1}`) , k); }); assert.equal(artCode(''), 0); }
 // Traduction : mêmes valeurs insérées des deux côtés.
-const marks = q => (q.match(/\{\d\}/g) ?? []).sort().join(); for (const [fr, en] of Object.entries((await import('./lang/en.js')).default)) { assert.equal(marks(en), marks(fr), fr); assert.ok(en.trim(), fr); }
+const marks = q => (q.match(/\{\d\}/g) ?? []).sort().join(); for (const [fr, en] of Object.entries((await import('./site/lang/en.js')).default)) { assert.equal(marks(en), marks(fr), fr); assert.ok(en.trim(), fr); }
 console.log('ok');
 
 { // fusion de photos : recalage à main levée, passants, bruit, HDR
-  const X = await import('./merge.js'), W = 420, H = 300, tex = (x, y) => 120 + 45 * Math.sin(x / 7 + Math.sin(y / 11) * 2) + 40 * Math.cos(y / 6 + x / 23) + 25 * Math.sin((x * y) / 900), shot = (f, g = v => v, extra) => { const data = new Uint8ClampedArray(W * H * 4); for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const v = g(tex(...f(x, y))), i = (y * W + x) * 4, p = extra?.(x, y); data[i] = data[i + 1] = data[i + 2] = p ?? v; data[i + 3] = 255; } return { data, w: W, h: H }; };
+  const X = await import('./site/merge.js'), W = 420, H = 300, tex = (x, y) => 120 + 45 * Math.sin(x / 7 + Math.sin(y / 11) * 2) + 40 * Math.cos(y / 6 + x / 23) + 25 * Math.sin((x * y) / 900), shot = (f, g = v => v, extra) => { const data = new Uint8ClampedArray(W * H * 4); for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const v = g(tex(...f(x, y))), i = (y * W + x) * 4, p = extra?.(x, y); data[i] = data[i + 1] = data[i + 2] = p ?? v; data[i + 3] = 255; } return { data, w: W, h: H }; };
   const A = shot((x, y) => [x, y]), r = .012, inv = (x, y) => { const X1 = x - 9.4, Y1 = y + 5.7; return [Math.cos(r) * X1 + Math.sin(r) * Y1, -Math.sin(r) * X1 + Math.cos(r) * Y1]; }; // B(T(p)) = A(p), T : rotation r puis décalage (9.4, -5.7)
   const T = X.align(A, shot(inv, v => v * .55, (x, y) => (x > 60 && x < 120 && y > 90 && y < 200 ? 20 : undefined))); near(T.x, 9.4, .4); near(T.y, -5.7, .4); near(T.b, r, .002); near(T.a, 1, .004);
   { // panorama : vues en vraie perspective, dans le désordre, plus une photo qui n'a rien à voir
@@ -194,14 +194,14 @@ console.log('ok');
   const same = await X.blend('hdr', 2, W, H, () => A.data, new Uint8ClampedArray(W * H * 4)); let worst = 0; for (let i = 0; i < same.length; i++) worst = Math.max(worst, Math.abs(same[i] - A.data[i])); assert.ok(worst <= 1, 'deux photos identiques redonnent la même : ' + worst);
 }
 { // infos de prise de vue : relues, réécrites, sans le lieu si on n'en veut pas
-  const E = await import('./exif.js'), str = s => new TextEncoder().encode(s + '\0'), info = { main: [[0x10f, 2, 6, str('Canon')], [0x110, 2, 3, str('R5')]], shot: [[0x8827, 3, 1, new Uint8Array([144, 1])], [0x9003, 2, 20, str('2026:12:23 10:00:00')]], gps: [[1, 2, 2, str('N')], [2, 5, 3, new Uint8Array(24).fill(1)]] };
+  const E = await import('./site/exif.js'), str = s => new TextEncoder().encode(s + '\0'), info = { main: [[0x10f, 2, 6, str('Canon')], [0x110, 2, 3, str('R5')]], shot: [[0x8827, 3, 1, new Uint8Array([144, 1])], [0x9003, 2, 20, str('2026:12:23 10:00:00')]], gps: [[1, 2, 2, str('N')], [2, 5, 3, new Uint8Array(24).fill(1)]] };
   const plain = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 4, 1, 1, 0xff, 0xda, 7]), all = E.writeExif(plain, info, true), no = E.writeExif(plain, info, false); assert.deepEqual(E.readExif(all), info); assert.deepEqual(E.readExif(no), { ...info, gps: [] }); assert.deepEqual([...all.slice(-3)], [0xff, 0xda, 7]); assert.deepEqual([...all.slice(0, 10)], [0xff, 0xd8, 0xff, 0xe0, 0, 4, 1, 1, 0xff, 0xe1]);
   assert.equal(E.readExif(plain), null); for (let i = 0; i < 300; i++) { const bad = all.slice(); for (let k = 0; k < 8; k++) bad[20 + (i * 37 + k * 53) % (bad.length - 20)] = (i * 91 + k * 17) & 255; E.readExif(bad); } // un fichier abîmé ne casse rien
 }
 console.log('fusion et infos ok');
 
 { // netteté, infos en clair, sans donnée absurde
-  const M = await import('./math.js'), E = await import('./exif.js'), W = 200, img = f => { const d = new Uint8ClampedArray(W * W * 4); for (let i = 0; i < W * W; i++) d[i * 4] = d[i * 4 + 1] = d[i * 4 + 2] = f(i % W, i / W | 0); return d; };
+  const M = await import('./site/math.js'), E = await import('./site/exif.js'), W = 200, img = f => { const d = new Uint8ClampedArray(W * W * 4); for (let i = 0; i < W * W; i++) d[i * 4] = d[i * 4 + 1] = d[i * 4 + 2] = f(i % W, i / W | 0); return d; };
   assert.ok(M.sharpness(img((x, y) => (x + y) % 8 < 4 ? 40 : 220), W, W) > 3 * M.sharpness(img((x, y) => 130 + 90 * Math.sin((x + y) / 6)), W, W)); const half = M.sharpness(img((x, y) => (x < 100 && (x + y) % 8 < 4 ? 40 : 220)), W, W); assert.ok(half > 100, 'un fond uni ne fait pas baisser la note');
   const r = (...v) => { const b = new Uint8Array(v.length * 4), d = new DataView(b.buffer); v.forEach((q, i) => d.setUint32(i * 4, q, true)); return b; }, s = t => new TextEncoder().encode(t + '\0'), q = E.facts({ main: [[0x10f, 2, 6, s('Canon')], [0x110, 2, 9, s('Canon R5')]], shot: [[0x829a, 5, 1, r(1, 250)], [0x829d, 5, 1, r(28, 10)], [0x8827, 3, 1, new Uint8Array([144, 1])], [0x9003, 2, 20, s('2026:12:23 10:05:00')], [0x920a, 5, 1, r(50, 0)]], gps: [[1, 2, 2, s('S')], [2, 5, 3, r(10, 1, 30, 1, 0, 1)], [3, 2, 2, s('E')], [4, 5, 3, r(2, 1, 0, 1, 0, 1)]] });
   assert.equal(q.camera, 'Canon R5'); assert.equal(q.speed, '1/250 s'); assert.equal(q.open, 'f/2.8'); assert.equal(q.iso, 'ISO 400'); assert.equal(q.zoom, undefined); assert.equal(q.date.getMinutes(), 5); near(q.lat, -10.5, 1e-9); near(q.lon, 2, 1e-9); assert.deepEqual(E.facts(null), {});
@@ -209,7 +209,7 @@ console.log('fusion et infos ok');
 console.log('tri ok');
 
 { // yeux rouges et couleurs précises
-  const T = await import('./tools.js'), M = await import('./math.js'), W = 120, face = (spots, bg = [214, 160, 138]) => { const d = new Uint8ClampedArray(W * W * 4); for (let i = 0; i < W * W; i++) { const x = i % W, y = i / W | 0, s = spots.find(([a, b, r]) => (x - a) ** 2 + (y - b) ** 2 < r * r); d.set([...(s ? (Math.hypot(x - s[0] - 2, y - s[1] + 2) < s[2] / 4 ? [250, 245, 240] : [205, 48, 52]) : bg), 255], i * 4); } return d; };
+  const T = await import('./site/tools.js'), M = await import('./site/math.js'), W = 120, face = (spots, bg = [214, 160, 138]) => { const d = new Uint8ClampedArray(W * W * 4); for (let i = 0; i < W * W; i++) { const x = i % W, y = i / W | 0, s = spots.find(([a, b, r]) => (x - a) ** 2 + (y - b) ** 2 < r * r); d.set([...(s ? (Math.hypot(x - s[0] - 2, y - s[1] + 2) < s[2] / 4 ? [250, 245, 240] : [205, 48, 52]) : bg), 255], i * 4); } return d; };
   const q = T.redSpot(face([[40, 60, 9], [90, 60, 9]]), W, W, 44, 57); near(q.x, 40.5, 1); near(q.y, 60.5, 1); near(q.r, 9, 1); assert.equal(T.redSpot(face([]), W, W, 60, 60), null, 'la peau n\'est pas un œil rouge'); assert.equal(T.redSpot(face([], [190, 30, 30]), W, W, 60, 60), null, 'un pull rouge non plus'); assert.equal(T.redSpot(face([[100, 100, 5]]), W, W, 20, 20), null, 'trop loin du doigt');
   const [L, a, b] = M.toLab('#ff0000'); near(L, .628, .002); near(a, .225, .002); near(b, .126, .002);
   const def = {}, c = T.cleanLook({ points: [{ c: '#12aB34', h: 500, s: 'x', w: 10 }, { c: 'red' }, null] }, def).points; assert.deepEqual(c, [{ c: '#12aB34', h: 100, s: 0, l: 0, w: 10 }]); assert.equal(T.cleanLook({ points: 'x' }, def).points, undefined); assert.equal(T.cleanLook({ points: Array(30).fill({ c: '#000000' }) }, def).points.length, 8);

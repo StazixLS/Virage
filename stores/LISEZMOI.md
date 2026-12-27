@@ -61,7 +61,7 @@ Dès cette étape, tout le monde peut installer Virage sans boutique, avec le bo
 >
 > Opens RAW, JPEG, PNG, HEIC, TIFF, WebP, AVIF and JPEG XL.
 
-**Images** : dossier `captures` (bannière Play Store 1024×500, PC 1920×1080, téléphone 1080×1920). Icône : `../icons/512.png`.
+**Images** : dossier `captures` (bannière Play Store 1024×500, PC 1920×1080, téléphone 1080×1920). Icône : `../site/icons/512.png`.
 
 **Questions sur les données** : les photos ne sont ni envoyées ni collectées. Seul « Ton avis » envoie quelque chose, si la personne le décide : message, note, contact facultatif, et pour un bug une capture et des infos techniques. Adresse à donner pour la vie privée : `confidentialite.html` (ou `privacy.html`).
 
