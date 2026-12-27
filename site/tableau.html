@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tableau de bord, Virage</title>
+<meta name="robots" content="noindex,nofollow">
+<link rel="icon" href="icons/logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="pages.css">
+<script>try { const m = JSON.parse(localStorage.theme); if (m === 'light' || m === 'dark') document.documentElement.dataset.theme = m; } catch {}</script>
+<style>
+main { max-width: 1080px; } h1 { font-size: clamp(32px, 6vw, 56px); } h2 { margin-bottom: 14px; } [hidden] { display: none !important; }
+button, input { font: inherit; color: inherit; background: none; border: 1px solid var(--line); border-radius: 8px; min-height: 44px; padding: 0 16px; } button { cursor: pointer; } button:hover { border-color: var(--text); }
+button[aria-pressed=true], .go { background: var(--accent); border-color: var(--accent); color: var(--bg); font-weight: 700; } #ranges, form div { display: flex; flex-wrap: wrap; gap: 8px; } label { display: block; margin-bottom: 8px; } #key { width: min(100%, 340px); }
+#big { display: flex; flex-wrap: wrap; gap: 20px clamp(32px, 7vw, 88px); margin: 32px 0 0; } #big div { display: flex; flex-direction: column; } #big dd { order: -1; margin: 0; font-size: clamp(40px, 8vw, 68px); line-height: 1.05; font-weight: 800; font-stretch: 115%; letter-spacing: -.02em; } #big dt { color: var(--dim); }
+#chart { position: relative; height: 220px; margin: 60px 0 26px 44px; display: flex; touch-action: pan-y; } #chart > i { position: absolute; left: 0; right: 0; border-top: 1px solid var(--line); } #chart > i b { position: absolute; right: 100%; translate: -8px -50%; font: 13px/1 Archivo, sans-serif; color: var(--dim); font-variant-numeric: tabular-nums; }
+.col { position: relative; flex: 1 1 0; min-width: 0; display: flex; align-items: flex-end; justify-content: center; } .col s { width: min(24px, calc(100% - 2px)); background: var(--accent); border-radius: 4px 4px 0 0; } .col.on s { background: var(--text); } .col span { position: absolute; top: calc(100% + 6px); font-size: 13px; line-height: 1; color: var(--dim); white-space: nowrap; }
+#tip { position: absolute; bottom: calc(100% + 6px); translate: -50% 0; background: var(--text); color: var(--bg); border-radius: 6px; padding: 6px 10px; font-size: 14px; line-height: 1.3; white-space: nowrap; pointer-events: none; } #tip b { display: block; font-size: 17px; }
+#parts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 0 56px; } .bar { margin: 0 0 14px; } .bar p { display: flex; justify-content: space-between; margin: 0 0 4px; } .bar b { font-variant-numeric: tabular-nums; } .bar i { display: block; height: 10px; border-radius: 0 4px 4px 0; background: var(--accent); min-width: 2px; }
+summary { cursor: pointer; padding: 10px 0; } td { font-variant-numeric: tabular-nums; } #msg { color: var(--text); }
+</style>
+</head>
+<body>
+<nav><a href="./"><img src="icons/logo.svg" alt="" width="28" height="28">Virage</a><button id="out" type="button" hidden>Se déconnecter</button></nav>
+<main>
+<h1>Tableau de bord</h1>
+<form id="login" hidden><label for="key">Ta clé</label><div><input id="key" type="password" autocomplete="current-password" required><button class="go">Entrer</button></div></form>
+<p id="msg" role="status">Chargement…</p>
+<div id="data" hidden>
+<div id="ranges" role="group" aria-label="Période"></div>
+<dl id="big"></dl>
+<h2 id="title"></h2>
+<div id="chart" role="img" tabindex="0"></div>
+<div id="parts"></div>
+<details><summary>Voir les chiffres en tableau</summary><div class="scroll"><table><thead><tr></tr></thead><tbody></tbody></table></div></details>
+<p class="dim">Un appareil compte une fois par jour au plus. Ceux qui ont coupé les statistiques, et ceux qui restent sans réseau, n'y sont pas.</p>
+</div>
+</main>
+<script type="module">
+const $ = q => document.querySelector(q), el = (tag, props, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; };
+const RANGES = { 7: '7 jours', 30: '30 jours', 365: '12 mois' }, OS = { android: 'Android', ios: 'iPhone et iPad', windows: 'Windows', mac: 'Mac', linux: 'Linux', autre: 'Autre' }, MODE = { appli: 'Appli installée', site: 'Dans le navigateur' }, BACK = { bug: 'Bugs', idea: 'Idées', note: 'Notes', lien: 'Liens de partage' };
+const s = n => (n > 1 ? 's' : ''), date = (d, o) => new Date(d + 'T00:00Z').toLocaleDateString('fr-FR', { timeZone: 'UTC', ...o }), num = n => n.toLocaleString('fr-FR'), many = n => `${num(n)} appareil${s(n)}`;
+let rows = [], today = '', range = 30;
+async function load(body = {}) {
+  let r, a; try { r = await fetch('api/stats', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }); a = await r.json(); } catch { $('#msg').textContent = 'Pas de réponse. Vérifie ta connexion, puis recharge la page.'; return; }
+  const ok = r.ok && !!a.rows; $('#data').hidden = $('#out').hidden = !ok; $('#login').hidden = ok || r.status === 503; $('#msg').textContent = ok ? '' : a.error ?? '';
+  if (ok) { ({ rows, today } = a); $('#key').value = ''; draw(); } else if (!$('#login').hidden) $('#key').focus();
+}
+const sum = (what, from, value) => rows.reduce((t, r) => t + (r.what === what && r.day >= from && (value === undefined || r.value === value) ? r.n : 0), 0);
+function days(n) { return Array.from({ length: n }, (_, i) => new Date(Date.parse(today) - (n - 1 - i) * 864e5).toISOString().slice(0, 10)); }
+function months() { const [y, m] = today.split('-').map(Number); return Array.from({ length: 12 }, (_, i) => new Date(Date.UTC(y, m - 12 + i, 1)).toISOString().slice(0, 7)); }
+function draw() {
+  const year = range === 365, keys = year ? months() : days(range), from = year ? keys[0] + '-01' : keys[0], of = (k, what) => rows.reduce((t, r) => t + (r.what === what && r.day.startsWith(k) ? r.n : 0), 0), vals = keys.map(k => of(k, year ? 'mois' : 'ouverture'));
+  $('#ranges').replaceChildren(...Object.entries(RANGES).map(([k, t]) => { const b = el('button', { type: 'button', textContent: t, onclick: () => { range = +k; draw(); $('#ranges [aria-pressed=true]').focus(); } }); b.setAttribute('aria-pressed', +k === range); return b; }));
+  $('#msg').textContent = rows.some(r => r.what === 'ouverture') ? '' : "Aucune ouverture comptée pour l'instant. Les visites d'avant la mise en place du compteur n'y sont pas.";
+  $('#big').replaceChildren(...[[sum('ouverture', today), n => `appareil${s(n)} aujourd'hui`], [sum('mois', today.slice(0, 7)), n => `appareil${s(n)} ce mois-ci`], [sum('nouveau', from), n => `${n > 1 ? 'nouveaux' : 'nouveau'} en ${RANGES[range]}`]].map(([n, t]) => el('div', {}, el('dt', { textContent: t(n) }), el('dd', { textContent: num(n) }))));
+  // Graphique : une seule série, donc une seule couleur et pas de légende.
+  const top = Math.max(...vals, 1), step = 10 ** Math.floor(Math.log10(top)), max = Math.max(2, [1, 2, 4, 6, 8, 10].map(k => k * step).find(k => k >= top)), chart = $('#chart'), name = k => year ? date(k + '-01', { month: 'long', year: 'numeric' }) : date(k, { weekday: 'long', day: 'numeric', month: 'long' });
+  $('#title').textContent = year ? 'Appareils par mois' : 'Appareils par jour'; chart.setAttribute('aria-label', `${$('#title').textContent}, ${RANGES[range]}. Le plus haut : ${many(Math.max(...vals))}. Flèches gauche et droite pour lire chaque ${year ? 'mois' : 'jour'}.`);
+  const every = Math.ceil(keys.length / (innerWidth < 600 ? 4 : 8)), last = keys.length - 1, cols = keys.map((k, i) => el('div', { className: 'col', onpointerenter: () => show(i), onpointerdown: () => show(i) }, el('s', { style: `height:${vals[i] / max * 100}%` }), ...((last - i) % every ? [] : [el('span', { textContent: year ? date(k + '-01', { month: 'short' }) : date(k, { day: 'numeric', month: 'short' }) })])));
+  chart.replaceChildren(...[0, max / 2, max].map(v => el('i', { style: `bottom:${v / max * 100}%` }, el('b', { textContent: num(v) }))), ...cols);
+  let at = -1; const hide = () => { cols[at]?.classList.remove('on'); $('#tip')?.remove(); at = -1; };
+  function show(i) { hide(); at = i; cols[i].classList.add('on'); const tip = el('div', { id: 'tip' }, el('b', { textContent: many(vals[i]) }), name(keys[i])); tip.setAttribute('role', 'status'); chart.append(tip); const w = tip.offsetWidth / 2, x = (i + .5) / keys.length * chart.clientWidth; tip.style.left = Math.min(Math.max(x, w - 40), chart.clientWidth - w) + 'px'; }
+  chart.onpointerleave = chart.onblur = hide; chart.onkeydown = ev => { const d = { ArrowLeft: -1, ArrowRight: 1 }[ev.key]; if (d) { ev.preventDefault(); show(at < 0 ? last : Math.min(last, Math.max(0, at + d))); } };
+  const part = (title, names, what, unit) => { const l = Object.entries(names).map(([k, t]) => [t, what === 'back' ? sum(k, from) : sum(what, from, k)]), all = l.reduce((t, q) => t + q[1], 0), most = Math.max(...l.map(q => q[1]), 1), list = unit ? l.filter(q => q[1]).sort((a, b) => b[1] - a[1]) : l; return el('section', {}, el('h2', { textContent: title }), ...(list.length ? list.map(([t, n]) => el('div', { className: 'bar' }, el('p', {}, t, el('b', { textContent: unit ? Math.round(n / all * 100) + ' %' : num(n) })), el('i', { style: `width:${n / most * 100}%`, hidden: !n }))) : [el('p', { className: 'dim', textContent: 'Rien sur cette période.' })])); };
+  const stars = [1, 2, 3, 4, 5].map(s => sum('etoiles', from, String(s))), voted = stars.reduce((a, b) => a + b, 0), back = part('Retours et liens', BACK, 'back'); back.append(el('p', { className: 'dim', textContent: voted ? `Note moyenne : ${(stars.reduce((t, n, i) => t + n * (i + 1), 0) / voted).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} sur 5` : 'Pas encore de note sur cette période.' }));
+  $('#parts').replaceChildren(part('Sur quel appareil', OS, 'os', true), part('Comment', MODE, 'mode', true), back);
+  const heads = [year ? 'Mois' : 'Jour', 'Appareils', 'Nouveaux', 'Bugs', 'Idées', 'Notes']; $('thead tr').replaceChildren(...heads.map(t => { const h = el('th', { textContent: t }); h.scope = 'col'; return h; }));
+  $('tbody').replaceChildren(...keys.map((k, i) => el('tr', {}, ...[name(k), num(vals[i]), ...['nouveau', 'bug', 'idea', 'note'].map(w => num(of(k, w)))].map(t => el('td', { textContent: t })))).reverse());
+}
+$('#login').onsubmit = ev => { ev.preventDefault(); load({ key: $('#key').value }); }; $('#out').onclick = () => load({ out: true }).then(() => { rows = []; $('#login').hidden = false; $('#key').focus(); });
+addEventListener('visibilitychange', () => { if (!document.hidden && !$('#data').hidden) load(); }); load();
+</script>
+</body>
+</html>

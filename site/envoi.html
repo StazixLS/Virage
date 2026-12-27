@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Des photos pour toi, Virage</title>
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Virage">
+<meta property="og:title" content="Des photos pour toi">
+<meta property="og:description" content="Ouvre le lien pour les voir et les télécharger. Il s'efface au bout de 7 jours.">
+<meta property="og:image" content="https://virage-photo.pages.dev/icons/apercu.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="icons/logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="pages.css">
+<script>try { const m = JSON.parse(localStorage.theme); if (m === 'light' || m === 'dark') document.documentElement.dataset.theme = m; } catch {}</script>
+<style>
+[hidden] { display: none !important; } main { max-width: 1240px; } button { font: inherit; color: inherit; background: none; border: 1px solid var(--line); border-radius: 8px; min-height: 46px; padding: 0 18px; cursor: pointer; } button:hover { border-color: var(--text); } button:disabled { opacity: .5; cursor: default; } .go { background: var(--accent); border-color: var(--accent); color: var(--bg); font-weight: 750; }
+/* Bande de pellicule : le titre est sur le film, entre les perforations. */
+.film { --hole: linear-gradient(90deg, transparent 9px, var(--bg) 0 23px, transparent 0) 0 0/32px 14px repeat-x; background: #0d0d0d; color: #f2f2f2; padding: 12px 0; } .film::before, .film::after { content: ''; display: block; height: 14px; background: var(--hole); } .film > div { max-width: 1240px; margin: auto; padding: 26px clamp(16px, 5vw, 64px); display: flex; flex-wrap: wrap; align-items: end; gap: 18px 40px; } .film h1 { margin: 0 0 8px; font-size: clamp(38px, 8vw, 84px); } .film p { margin: 0; color: #c9c9c9; } .film .go { margin-left: auto; background: #b79dff; border-color: #b79dff; color: #171717; }
+main { padding-top: 0; margin: auto; overflow-x: clip; }
+#wall { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr)); gap: 34px 30px; padding: 48px 0 24px; list-style: none; margin: 0; } #wall li { margin: 0; }
+.pola { display: block; width: 100%; padding: 12px 12px 0; border: 0; border-radius: 3px; background: #fafafa; color: #171717; box-shadow: 0 1px 2px #0005, 0 12px 26px #0004; rotate: var(--turn); transition: rotate .2s, scale .2s; text-align: left; } .pola:hover, .pola:focus-visible { rotate: 0deg; scale: 1.02; }
+.pola div { aspect-ratio: 1; background: #26221f; display: grid; place-items: center; color: #d9d9d9; font-weight: 700; overflow: hidden; } .pola img { width: 100%; height: 100%; object-fit: cover; animation: develop 2.6s ease-out both; } .pola span { display: block; padding: 13px 2px 17px; font-size: 14px; line-height: 1.3; color: #4d4d4d; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@keyframes develop { from { filter: brightness(.25) sepia(1) blur(5px); opacity: .2; } 45% { filter: brightness(.75) sepia(.7) blur(1px); opacity: 1; } to { filter: none; } }
+dialog { border: 0; padding: 0; margin: 0; width: 100vw; height: 100dvh; max-width: none; max-height: none; background: #111; color: #f2f2f2; } dialog[open] { display: grid; grid-template-rows: minmax(0, 1fr) auto; } dialog::backdrop { background: #111; } #big { width: 100%; height: 100%; object-fit: contain; } dialog menu { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin: 0; padding: 12px 12px calc(12px + env(safe-area-inset-bottom)); } dialog button { border-color: #666; }
+textarea { display: block; width: min(100%, 520px); min-height: 90px; margin: 8px 0; padding: 10px; font: inherit; color: inherit; background: none; border: 1px solid var(--line); border-radius: 8px; } summary { cursor: pointer; padding: 10px 0; } footer { margin-top: 40px; }
+@media (max-width: 560px) { #wall { grid-template-columns: 1fr 1fr; gap: 20px 14px; padding-top: 30px; } .pola { padding: 7px 7px 0; } .pola span { font-size: 13px; padding: 9px 1px 12px; } .film .go { margin: 0; width: 100%; } }
+@media (prefers-reduced-motion: reduce) { .pola img { animation: none; } .pola { transition: none; } }
+</style>
+</head>
+<body>
+<nav><a href="./"><img src="icons/logo.svg" alt="" width="28" height="28">Virage</a><a href="./" data-t="Retoucher mes photos">Retoucher mes photos</a><a href="confidentialite.html" data-t="Vie privée">Vie privée</a></nav>
+<header class="film"><div><div><h1 id="title" data-t="Chargement…">Chargement…</h1><p id="sub" role="status"></p></div><button class="go" id="all" hidden data-t="Tout télécharger">Tout télécharger</button></div></header>
+<main>
+<ul id="wall"></ul>
+<footer id="foot" hidden><p class="dim" data-t="Ces photos sont chiffrées : Virage ne peut pas les voir. Seules les personnes qui ont le lien le peuvent.">Ces photos sont chiffrées : Virage ne peut pas les voir. Seules les personnes qui ont le lien le peuvent.</p>
+<details><summary data-t="Signaler cet envoi">Signaler cet envoi</summary><form id="flag"><label for="why" data-t="Qu'est-ce qui ne va pas ? L'éditeur de Virage reçoit ton message et le numéro de l'envoi, pas les photos.">Qu'est-ce qui ne va pas ? L'éditeur de Virage reçoit ton message et le numéro de l'envoi, pas les photos.</label><textarea id="why" required minlength="5" maxlength="1000"></textarea><button data-t="Envoyer">Envoyer</button> <span id="said" role="status"></span></form></details></footer>
+</main>
+<dialog id="look"><img id="big" alt=""><menu><button id="prev" data-t="Précédente">Précédente</button><button id="next" data-t="Suivante">Suivante</button><button id="edit" data-t="Retoucher">Retoucher</button><button class="go" id="one" data-t="Télécharger">Télécharger</button><button id="shut" data-t="Fermer">Fermer</button></menu></dialog>
+<script type="module">
+import { openLink } from './envoi.js';
+import { zip } from './zip.js';
+import { seal } from './vbug.js';
+const $ = q => document.querySelector(q), fr = (navigator.language || 'fr').startsWith('fr'), EN = { 'Retoucher mes photos': 'Edit my photos', 'Vie privée': 'Privacy', 'Chargement…': 'Loading…', 'Tout télécharger': 'Download all', 'Signaler cet envoi': 'Report this link', 'Envoyer': 'Send', 'Précédente': 'Previous', 'Suivante': 'Next', 'Télécharger': 'Download', 'Retoucher': 'Edit', 'Fermer': 'Close',
+  'Ces photos sont chiffrées : Virage ne peut pas les voir. Seules les personnes qui ont le lien le peuvent.': 'These photos are encrypted: Virage cannot see them. Only people who have the link can.', "Qu'est-ce qui ne va pas ? L'éditeur de Virage reçoit ton message et le numéro de l'envoi, pas les photos.": "What is wrong? Virage's publisher receives your message and the link's number, not the photos.",
+  'Une photo pour toi': 'A photo for you', '# photos pour toi': '# photos for you', "Jusqu'au # : pense à les télécharger.": 'Until #: remember to download them.', 'Lien effacé': 'Link gone', "Ce lien n'existe pas, ou ses 7 jours sont passés. Demande à la personne de t'en refaire un.": 'This link does not exist, or its 7 days are over. Ask the person for a new one.', 'Ça coince': 'Something is stuck', 'Vérifie ta connexion, puis recharge la page.': 'Check your connection, then reload the page.', 'Préparation…': 'Preparing…', 'Illisible ici': "Can't show here", 'Merci, le message est parti.': 'Thank you, your message was sent.', "Le message n'est pas parti. Réessaie plus tard.": 'Your message was not sent. Try again later.' };
+const t = (s, v) => (fr ? s : EN[s] ?? s).replace('#', v); if (!fr) { document.documentElement.lang = 'en'; for (const n of document.querySelectorAll('[data-t]')) n.textContent = t(n.dataset.t); document.title = 'Photos for you, Virage'; $('nav a:last-child').href = 'privacy.html'; }
+// Le nom et le type viennent d'un inconnu : on n'accepte que les formats que Virage écrit.
+const MIME = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', avif: 'image/avif', bmp: 'image/bmp', jxl: 'image/jxl', tif: 'image/tiff', pdf: 'application/pdf', virage: 'application/x-virage' };
+const clean = n => { const s = String(n).replace(/[\\/:*?"<>|\x00-\x1f\u202a-\u202e\u2066-\u2069]/g, '_').slice(-120), x = /\.(\w+)$/.exec(s)?.[1].toLowerCase(); return Object.hasOwn(MIME, x ?? '') ? [s, x] : [s + '.bin', 'bin']; };
+const save = f => { const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(f), download: f.name }); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); };
+let box = null, shots = [], at = 0;
+const file = i => (shots[i].file ??= box.get(i).then(d => new File([d], shots[i].name, { type: MIME[shots[i].ext] ?? 'application/octet-stream' })).catch(err => { shots[i].file = null; throw err; })), seen = i => (shots[i].src ??= file(i).then(f => URL.createObjectURL(f)));
+const SHOWN = ['jpg', 'jpeg', 'png', 'webp', 'avif', 'bmp'];
+function stop(title, text) { $('#title').textContent = t(title); $('#sub').textContent = t(text); }
+async function show(i) { at = (i + shots.length) % shots.length; const now = at, can = SHOWN.includes(shots[at].ext); $('#big').removeAttribute('src'); $('#big').alt = can ? shots[at].name : t('Illisible ici') + ', ' + shots[at].name; $('#prev').hidden = $('#next').hidden = shots.length < 2; $('#edit').hidden = !self.caches || ['pdf', 'bin'].includes(shots[at].ext); if (!$('#look').open) $('#look').showModal(); if (can) try { const s = await seen(at); if (now === at) $('#big').src = s; } catch (err) { console.warn(err); } }
+async function start() {
+  try { box = await openLink(location.hash.slice(1)); } catch (err) { console.warn(err); return err.status === 404 || err.message === 'gone' || err.name === 'OperationError' ? stop('Lien effacé', "Ce lien n'existe pas, ou ses 7 jours sont passés. Demande à la personne de t'en refaire un.") : stop('Ça coince', 'Vérifie ta connexion, puis recharge la page.'); }
+  shots = box.files.map(f => { const [name, ext] = clean(f.name); return { name, ext }; }); $('#title').textContent = shots.length > 1 ? t('# photos pour toi', shots.length) : t('Une photo pour toi'); $('#sub').textContent = t("Jusqu'au # : pense à les télécharger.", new Date(box.until).toLocaleDateString(fr ? 'fr-FR' : 'en-GB', { day: 'numeric', month: 'long' })); $('#all').hidden = $('#foot').hidden = false; if (shots.length < 2) $('#all').textContent = t('Télécharger');
+  const io = new IntersectionObserver(l => l.forEach(e => { if (!e.isIntersecting) return; io.unobserve(e.target); const i = +e.target.dataset.i, hole = e.target.querySelector('div'); if (SHOWN.includes(shots[i].ext)) seen(i).then(async src => { const im = Object.assign(new Image(), { src, alt: '' }); await im.decode(); hole.replaceChildren(im); }).catch(err => { console.warn(err); hole.textContent = t('Illisible ici'); }); }), { rootMargin: '300px' });
+  $('#wall').replaceChildren(...shots.map((s, i) => { const li = document.createElement('li'), b = Object.assign(document.createElement('button'), { type: 'button', className: 'pola', onclick: () => show(i) }), d = document.createElement('div'), c = document.createElement('span'); d.textContent = SHOWN.includes(s.ext) ? '' : s.ext.toUpperCase(); c.textContent = s.name.replace(/\.\w+$/, ''); b.style.setProperty('--turn', [-1.6, 1.1, -.6, 1.8, -1.2, .7][i % 6] + 'deg'); b.dataset.i = i; b.append(d, c); li.append(b); io.observe(b); return li; }));
+}
+const working = (b, f) => async () => { const was = b.textContent; b.disabled = true; b.textContent = t('Préparation…'); try { await f(b); } catch (err) { console.warn(err); $('#sub').textContent = t('Vérifie ta connexion, puis recharge la page.'); } b.disabled = false; b.textContent = was; };
+$('#all').onclick = working($('#all'), async b => { if (shots.length < 2) return save(await file(0)); const l = []; for (let i = 0; i < shots.length; i++) { b.textContent = `${i + 1} / ${shots.length}`; l.push(await file(i)); } save(await zip(l, 'photos-virage.zip')); });
+$('#one').onclick = working($('#one'), async () => save(await file(at))); $('#edit').onclick = working($('#edit'), async () => { // déposée au même endroit que les photos reçues par « Partager » (sw.js) : l'app l'y reprend
+  const f = await file(at); await caches.delete('virage-partage'); await (await caches.open('virage-partage')).put(new URL('partage/0', location.href.split('#')[0]).href, new Response(f, { headers: { 'content-type': f.type, 'x-nom': encodeURIComponent(f.name) } })); location.href = './#partage';
+}); $('#prev').onclick = () => show(at - 1); $('#next').onclick = () => show(at + 1); $('#shut').onclick = () => $('#look').close(); $('#look').onkeydown = ev => { const d = { ArrowLeft: -1, ArrowRight: 1 }[ev.key]; if (d) show(at + d); };
+$('#flag').onsubmit = async ev => { ev.preventDefault(); try { const r = await fetch('api/report', { method: 'POST', body: await seal({ kind: 'bug', message: `Envoi signalé : ${box.id}\n${$('#why').value}`, at: new Date().toISOString(), system: { onglet: 'Lien de partage' } }) }); if (!r.ok) throw r.status; $('#why').value = ''; $('#said').textContent = t('Merci, le message est parti.'); } catch (err) { console.warn(err); $('#said').textContent = t("Le message n'est pas parti. Réessaie plus tard."); } };
+addEventListener('hashchange', () => location.reload()); start();
+</script>
+</body>
+</html>

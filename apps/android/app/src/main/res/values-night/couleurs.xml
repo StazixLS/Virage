@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <color name="w_fond">#2b2b2b</color>
+  <color name="w_touche">#3a3a3a</color>
+  <color name="w_texte">#f2f2f2</color>
+  <color name="w_accent">#b79dff</color>
+  <color name="w_sur_accent">#170b33</color>
+  <color name="w_appui">#40ffffff</color>
+  <color name="r_scene">#4b5563</color><color name="r_aide">#b4b4b4</color>
+  <style name="Reglages" parent="@android:style/Theme.Material.NoActionBar"><item name="android:windowBackground">@color/w_fond</item><item name="android:colorAccent">@color/w_accent</item><item name="android:statusBarColor">@color/w_fond</item></style>
+</resources>

@@ -1,0 +1,36 @@
+<!-- Rempli par Widget.java. Les quatre boutons écrits ici servent d'aperçu dans la liste des widgets. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@android:id/background" android:layout_width="match_parent" android:layout_height="match_parent">
+<ImageView android:id="@+id/fond" android:layout_width="match_parent" android:layout_height="match_parent" android:src="@drawable/w_fond" android:importantForAccessibility="no" />
+<LinearLayout android:id="@+id/lignes" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:padding="5dp">
+<LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:baselineAligned="false">
+<FrameLayout style="@style/WBouton">
+  <ImageView android:layout_width="match_parent" android:layout_height="match_parent" android:src="@drawable/w_touche_forte" android:importantForAccessibility="no" />
+  <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:gravity="center" android:background="@drawable/w_appui">
+    <ImageView style="@style/WIcone" android:tint="@color/w_sur_accent" android:src="@drawable/w_ouvrir" />
+    <TextView style="@style/WNom" android:textColor="@color/w_sur_accent" android:text="@string/w_ouvrir" />
+  </LinearLayout>
+</FrameLayout>
+<FrameLayout style="@style/WBouton">
+  <ImageView android:layout_width="match_parent" android:layout_height="match_parent" android:src="@drawable/w_touche" android:importantForAccessibility="no" />
+  <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:gravity="center" android:background="@drawable/w_appui">
+    <ImageView style="@style/WIcone" android:tint="@color/w_texte" android:src="@drawable/w_creer" />
+    <TextView style="@style/WNom" android:textColor="@color/w_texte" android:text="@string/w_creer" />
+  </LinearLayout>
+</FrameLayout>
+<FrameLayout style="@style/WBouton">
+  <ImageView android:layout_width="match_parent" android:layout_height="match_parent" android:src="@drawable/w_touche" android:importantForAccessibility="no" />
+  <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:gravity="center" android:background="@drawable/w_appui">
+    <ImageView style="@style/WIcone" android:tint="@color/w_texte" android:src="@drawable/w_montage" />
+    <TextView style="@style/WNom" android:textColor="@color/w_texte" android:text="@string/w_montage" />
+  </LinearLayout>
+</FrameLayout>
+<FrameLayout style="@style/WBouton">
+  <ImageView android:layout_width="match_parent" android:layout_height="match_parent" android:src="@drawable/w_touche" android:importantForAccessibility="no" />
+  <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:gravity="center" android:background="@drawable/w_appui">
+    <ImageView style="@style/WIcone" android:tint="@color/w_texte" android:src="@drawable/w_detourer" />
+    <TextView style="@style/WNom" android:textColor="@color/w_texte" android:text="@string/w_detourer" />
+  </LinearLayout>
+</FrameLayout>
+</LinearLayout>
+</LinearLayout>
+</FrameLayout>

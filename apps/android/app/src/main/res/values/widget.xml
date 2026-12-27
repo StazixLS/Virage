@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <!-- Les couleurs de style.css, thème clair ; le sombre est dans values-night. -->
+  <color name="w_fond">#f1f1f1</color>
+  <color name="w_touche">#dadada</color>
+  <color name="w_texte">#171717</color>
+  <color name="w_accent">#6a3ddb</color>
+  <color name="w_sur_accent">#ffffff</color>
+  <color name="w_appui">#30000000</color>
+  <color name="r_scene">#8f9aa8</color><color name="r_aide">#555555</color>
+  <dimen name="w_rond">22dp</dimen><dimen name="w_rond_touche">17dp</dimen>
+  <style name="WBouton"><item name="android:layout_width">0dp</item><item name="android:layout_height">match_parent</item><item name="android:layout_weight">1</item><item name="android:layout_margin">3dp</item></style>
+  <style name="WIcone"><item name="android:layout_width">24dp</item><item name="android:layout_height">24dp</item><item name="android:importantForAccessibility">no</item></style>
+  <style name="WNom"><item name="android:layout_width">wrap_content</item><item name="android:layout_height">wrap_content</item><item name="android:layout_marginTop">3dp</item><item name="android:maxLines">1</item><item name="android:ellipsize">end</item><item name="android:textSize">12sp</item><item name="android:fontFamily">sans-serif-medium</item></style>
+  <style name="Reglages" parent="@android:style/Theme.Material.Light.NoActionBar"><item name="android:windowBackground">@color/w_fond</item><item name="android:colorAccent">@color/w_accent</item><item name="android:statusBarColor">@color/w_fond</item><item name="android:windowLightStatusBar">true</item></style>
+</resources>

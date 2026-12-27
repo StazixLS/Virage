@@ -14,12 +14,13 @@ export function disc({ name, get, set, done, ring, zero = () => set(get()[0], 0)
   const dot = el('b'), n = el('div', { className: 'disc', tabIndex: 0 }, dot); n.setAttribute('role', 'slider'); n.setAttribute('aria-label', say(name)); n.setAttribute('aria-valuemin', 0); n.setAttribute('aria-valuemax', 360); if (ring) n.style.setProperty('--ring', ring);
   const sync = () => { const [h, s] = get(), a = h * Math.PI / 180; dot.style.left = 50 + 50 * s * Math.cos(a) + '%'; dot.style.top = 50 - 50 * s * Math.sin(a) + '%'; n.setAttribute('aria-valuenow', Math.round(h)); n.setAttribute('aria-valuetext', tr`teinte ${Math.round(h)} degrés, force ${Math.round(s * 100)} %`); };
   const put = (h, s) => { set((h + 360) % 360, clamp(s, 0, 1)); sync(); };
-  let from = null;
+  let from = null, tap = null; // tap : doigt posé loin de la pastille, qui va peut-être faire défiler le panneau
   const at = ev => { const r = n.getBoundingClientRect(), x = (ev.clientX - r.left) / r.width * 2 - 1, y = 1 - (ev.clientY - r.top) / r.height * 2, s = Math.hypot(x, y); put(Math.atan2(y, x) * 180 / Math.PI, s < .06 ? 0 : s); };
-  n.onpointerdown = ev => { if (ev.button) return; ev.preventDefault(); n.focus({ preventScroll: true, focusVisible: false }); n.setPointerCapture(ev.pointerId); from = get(); at(ev); };
+  n.onpointerdown = ev => { if (ev.button || !ev.isPrimary) return; const r = dot.getBoundingClientRect(); if (ev.pointerType === 'touch' && Math.hypot(ev.clientX - r.left - r.width / 2, ev.clientY - r.top - r.height / 2) > 28) { tap = [ev.clientX, ev.clientY]; return; } ev.preventDefault(); n.focus({ preventScroll: true, focusVisible: false }); n.setPointerCapture(ev.pointerId); from = get(); at(ev); };
   n.onpointermove = ev => { if (from) at(ev); };
-  n.onpointerup = () => { if (from) { from = null; done(); } };
-  n.onpointercancel = () => { if (from) { put(...from); from = null; } };
+  n.addEventListener('touchmove', ev => { if (from) ev.preventDefault(); }, { passive: false });
+  n.onpointerup = ev => { if (tap && Math.hypot(ev.clientX - tap[0], ev.clientY - tap[1]) < 10) from = get(), at(ev); tap = null; if (from) { from = null; done(); } };
+  n.onpointercancel = () => { tap = null; if (from) { put(...from); from = null; } };
   n.ondblclick = () => { zero(); sync(); done(); };
   n.onkeydown = ev => { const [h, s] = get(), k = { ArrowLeft: [5, 0], ArrowRight: [-5, 0], ArrowUp: [0, .04], ArrowDown: [0, -.04] }[ev.key]; if (!k) return; ev.preventDefault(); ev.stopPropagation(); put(h + k[0], s + k[1]); };
   n.onkeyup = ev => { if (ev.key.startsWith('Arrow')) done(); };

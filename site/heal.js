@@ -9,6 +9,17 @@ export async function keep({ off, ...at }, gw, gh) {
 }
 // Morceau repeint par l'IA : x, y, w, h en part de la photo ; ses pixels sont rangés avec les masques.
 export async function keepPatch(at, img) { const { id, ok } = await K.keep({ ...img, n: 4 }); return { heal: { id, ai: 1, ...at }, kept: ok }; }
+// Cache un endroit : gros carrés de couleur moyenne, ou noir. hole : zone peinte à la taille grid ; image : la photo à cette même taille. Renvoie de quoi appeler keepPatch.
+// La zone est élargie de trois points : le bord du morceau est un peu flou, il ne doit rien laisser voir. Une rangée transparente autour, de la bonne couleur, évite un liseré noir.
+export function cover(hole, image, gw, gh, black) {
+  const wide = K.grow(Uint8Array.from(hole, v => (v ? 255 : 0)), gw, gh, 3, 0).map(v => (v > 127 ? 255 : 0)), b = K.bounds(wide, gw, gh); if (!b) return null;
+  const X0 = Math.round(b[0] * gw), Y0 = Math.round(b[1] * gh), W = Math.round(b[2] * gw) - X0, H = Math.round(b[3] * gh) - Y0, s = black ? 1 : Math.max(6, Math.ceil(Math.min(W, H) / 5)), x0 = X0 - s, y0 = Y0 - s, w = (Math.ceil(W / s) + 2) * s, h = (Math.ceil(H / s) + 2) * s, d = new Uint8ClampedArray(w * h * 4);
+  for (let Y = 0; Y < h; Y += s) for (let X = 0; X < w; X += s) {
+    let n = 0, on = false; const c = [0, 0, 0]; for (let y = Y; y < Y + s; y++) for (let x = X; x < X + s; x++) if (x0 + x >= 0 && y0 + y >= 0 && x0 + x < gw && y0 + y < gh) { const i = (y0 + y) * gw + x0 + x; on ||= wide[i] > 0; n++; if (!black) for (let q = 0; q < 3; q++) c[q] += image.data[i * 4 + q]; }
+    for (let y = Y; y < Y + s; y++) for (let x = X; x < X + s; x++) d.set([...c.map(v => v / Math.max(1, n)), on ? 255 : 0], (y * w + x) * 4);
+  }
+  return [{ x: x0 / gw, y: y0 / gh, w: w / gw, h: h / gh, cov: 1 }, { w, h, d }];
+}
 export async function load(list) { let lost = await K.load(list.filter(q => q.ai).map(q => q.id)); for (const { id, ai } of list) if (!ai && !maps.has(id)) { const m = await disk.get('h:' + id).catch(() => null); m ? maps.set(id, m) : lost++; } return lost; }
 export const mapOf = id => maps.get(id);
 // Réunit les retouches. Si l'une recopie un endroit déjà retouché, on remonte jusqu'à la vraie source.

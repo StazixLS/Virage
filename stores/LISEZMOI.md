@@ -63,7 +63,7 @@ Dès cette étape, tout le monde peut installer Virage sans boutique, avec le bo
 
 **Images** : dossier `captures` (bannière Play Store 1024×500, PC 1920×1080, téléphone 1080×1920). Icône : `../site/icons/512.png`.
 
-**Questions sur les données** : les photos ne sont ni envoyées ni collectées. Seul « Ton avis » envoie quelque chose, si la personne le décide : message, note, contact facultatif, et pour un bug une capture et des infos techniques. Adresse à donner pour la vie privée : `confidentialite.html` (ou `privacy.html`).
+**Questions sur les données** : les photos ne partent que si la personne crée un « Lien Virage » : chiffrées, illisibles pour l'éditeur, effacées après 7 jours. « Ton avis » envoie, si la personne le décide : message, note, contact facultatif, et pour un bug une capture et des infos techniques. Une fois par jour au plus, l'app envoie aussi une statistique anonyme (système, appli installée ou non, première ouverture), qu'on peut désactiver : à déclarer comme « interactions avec l'app », non liées à l'utilisateur. Adresse à donner pour la vie privée : `confidentialite.html` (ou `privacy.html`).
 
 **Apple** : ces captures et cette icône sont prévues pour Windows et Android. App Store Connect demande ses propres tailles : images à refaire à ce moment-là.
 

@@ -5,7 +5,7 @@ new File(System.getenv('VIRAGE_CLE') ?: "${System.getProperty('user.home')}/Docu
 android {
   namespace 'com.stazixls.virage'
   compileSdk 35
-  defaultConfig { applicationId 'com.stazixls.virage'; minSdk 26; targetSdk 35; versionCode 2; versionName '1.0.1' }
+  defaultConfig { applicationId 'com.stazixls.virage'; minSdk 26; targetSdk 35; versionCode 4; versionName '1.0.3' }
   signingConfigs { release { storeFile file(key.storeFile); storePassword key.password; keyAlias 'virage'; keyPassword key.password } }
   buildTypes { release { signingConfig signingConfigs.release; minifyEnabled true; shrinkResources true; proguardFiles getDefaultProguardFile('proguard-android-optimize.txt') } }
   compileOptions { sourceCompatibility 17; targetCompatibility 17 }

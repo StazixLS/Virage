@@ -3,8 +3,8 @@ import * as M from './math.js';
 import { tr } from './i18n.js';
 import { remote } from './formats.js';
 import { fonts, stamp } from './layers.js';
-import { pack } from './project.js';
-import { readExif, writeExif } from './exif.js';
+import { pack, wrap } from './project.js';
+import { readExif, writeExif, mark, packet } from './exif.js';
 
 export const FORMATS = {
   jpg: { name: 'JPEG', mime: 'image/jpeg', lossy: true, about: 'Lisible partout.' },
@@ -29,15 +29,16 @@ export function layout(w, h, { size = 0, frame = 0, margin = 0, up = 0 }) {
 
 // ---------- Formats écrits à la main ----------
 // strips : tableaux Uint16 RVB, chacun de `rows` lignes (sauf le dernier).
-export function tiff(w, h, rows, strips) {
-  const n = strips.length, tags = 12, at = 8 + 2 + tags * 12 + 4, bits = at, res = at + 8, offs = at + 16, lens = offs + 4 * n, head = new DataView(new ArrayBuffer(lens + 4 * n));
+export function tiff(w, h, rows, strips, note) { // note : texte XMP, facultatif
+  const n = strips.length, tags = note ? 13 : 12, at = 8 + 2 + tags * 12 + 4, bits = at, res = at + 8, offs = at + 16, lens = offs + 4 * n, said = lens + 4 * n, head = new DataView(new ArrayBuffer(said + (note ? note.length + 3 & ~3 : 0)));
   head.setUint32(0, 0x49492a00); head.setUint32(4, 8, true); head.setUint16(8, tags, true);
   [[256, 4, 1, w], [257, 4, 1, h], [258, 3, 3, bits], [259, 3, 1, 1], [262, 3, 1, 2], [273, 4, n, n > 1 ? offs : head.byteLength], [277, 3, 1, 3], [278, 4, 1, rows],
-    [279, 4, n, n > 1 ? lens : strips[0].byteLength], [282, 5, 1, res], [283, 5, 1, res], [296, 3, 1, 2]].forEach(([t, ty, c, v], i) => {
+    [279, 4, n, n > 1 ? lens : strips[0].byteLength], [282, 5, 1, res], [283, 5, 1, res], [296, 3, 1, 2], ...(note ? [[700, 1, note.length, said]] : [])].forEach(([t, ty, c, v], i) => {
     const o = 10 + i * 12; head.setUint16(o, t, true); head.setUint16(o + 2, ty, true); head.setUint32(o + 4, c, true); head.setUint32(o + 8, v, true);
   });
   for (let i = 0; i < 3; i++) head.setUint16(bits + 2 * i, 16, true);
   head.setUint32(res, 300, true); head.setUint32(res + 4, 1, true);
+  if (note) new Uint8Array(head.buffer).set(note, said);
   let pos = head.byteLength;
   strips.forEach((s, i) => { head.setUint32(offs + 4 * i, pos, true); head.setUint32(lens + 4 * i, s.byteLength, true); pos += s.byteLength; });
   return new Blob([head, ...strips], { type: 'image/tiff' });
@@ -49,15 +50,18 @@ export function bmp({ data, width: w, height: h }) {
   for (let y = 0; y < h; y++) for (let x = 0, o = 54 + (h - 1 - y) * line, i = y * w * 4; x < w; x++, o += 3, i += 4) { b[o] = data[i + 2]; b[o + 1] = data[i + 1]; b[o + 2] = data[i]; }
   return new Blob([b], { type: 'image/bmp' });
 }
-export function pdf(jpeg, w, h, dpi = 300) {
-  const [pw, ph] = [w, h].map(v => +(v * 72 / dpi).toFixed(2)), draw = `q ${pw} 0 0 ${ph} 0 0 cm /I Do Q`, enc = s => new TextEncoder().encode(s);
-  const parts = [enc('%PDF-1.4\n')], at = []; let pos = parts[0].length;
+export function pdf(pages, dpi = 300) { // pages : [{ jpeg, w, h }]
+  const enc = s => new TextEncoder().encode(s), parts = [enc('%PDF-1.4\n')], at = []; let pos = parts[0].length;
   const put = (...p) => { for (const q of p) { parts.push(q); pos += q.length; } };
-  [[`<</Type/Catalog/Pages 2 0 R>>`], [`<</Type/Pages/Kids[3 0 R]/Count 1>>`], [`<</Type/Page/Parent 2 0 R/MediaBox[0 0 ${pw} ${ph}]/Resources<</XObject<</I 4 0 R>>>>/Contents 5 0 R>>`],
-    [`<</Type/XObject/Subtype/Image/Width ${w}/Height ${h}/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode/Length ${jpeg.length}>>stream\n`, jpeg, '\nendstream'],
-    [`<</Length ${draw.length}>>stream\n${draw}\nendstream`]].forEach((o, i) => { at.push(pos); put(enc(`${i + 1} 0 obj`), ...o.map(q => (typeof q === 'string' ? enc(q) : q)), enc('\nendobj\n')); });
-  const xref = pos;
-  put(enc(`xref\n0 6\n0000000000 65535 f \n${at.map(o => String(o).padStart(10, '0') + ' 00000 n \n').join('')}trailer<</Size 6/Root 1 0 R>>\nstartxref\n${xref}\n%%EOF`));
+  const objects = [[`<</Type/Catalog/Pages 2 0 R>>`], [`<</Type/Pages/Kids[${pages.map((_, i) => 3 + i * 3 + ' 0 R').join(' ')}]/Count ${pages.length}>>`], ...pages.flatMap(({ jpeg, w, h }, i) => {
+    const a4 = dpi === 300 && Math.abs(Math.max(w, h) / Math.min(w, h) - Math.SQRT2) < .006, [pw, ph] = [w, h].map(v => +(a4 ? v / Math.max(w, h) * 841.89 : v * 72 / dpi).toFixed(2)), // aux proportions d'un A4, la page est un A4, même en qualité réduite
+      draw = `q ${pw} 0 0 ${ph} 0 0 cm /I Do Q`, n = 3 + i * 3;
+    return [[`<</Type/Page/Parent 2 0 R/MediaBox[0 0 ${pw} ${ph}]/Resources<</XObject<</I ${n + 1} 0 R>>>>/Contents ${n + 2} 0 R>>`],
+      [`<</Type/XObject/Subtype/Image/Width ${w}/Height ${h}/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode/Length ${jpeg.length}>>stream\n`, jpeg, '\nendstream'],
+      [`<</Length ${draw.length}>>stream\n${draw}\nendstream`]]; })];
+  objects.forEach((o, i) => { at.push(pos); put(enc(`${i + 1} 0 obj`), ...o.map(q => (typeof q === 'string' ? enc(q) : q)), enc('\nendobj\n')); });
+  const xref = pos, n = at.length + 1;
+  put(enc(`xref\n0 ${n}\n0000000000 65535 f \n${at.map(o => String(o).padStart(10, '0') + ' 00000 n \n').join('')}trailer<</Size ${n}/Root 1 0 R>>\nstartxref\n${xref}\n%%EOF`));
   return new Blob(parts, { type: 'application/pdf' });
 }
 
@@ -66,7 +70,7 @@ const codec = remote(() => new Worker(new URL('codec.worker.js', import.meta.url
 const breathe = () => new Promise(r => setTimeout(r)); // laisse respirer l'interface
 const rgb = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
 
-async function deepTiff(engine, e, { W, H, TW, TH, x, y }, back, tick) {
+async function deepTiff(engine, e, { W, H, TW, TH, x, y }, back, tick, note) {
   const rows = 256, strips = [];
   for (let top = 0; top < TH; top += rows) {
     const h = Math.min(rows, TH - top), s = new Uint16Array(TW * h * 3);
@@ -86,7 +90,7 @@ async function deepTiff(engine, e, { W, H, TW, TH, x, y }, back, tick) {
     strips.push(s); await breathe(); tick(top / TH);
     if (engine.lost()) throw new Error("Le GPU a lâché pendant l'export. Réessaie avec une taille plus petite.");
   }
-  return tiff(TW, TH, rows, strips);
+  return tiff(TW, TH, rows, strips, note);
 }
 
 // Planche de 8 photos d'identité (35 × 45 mm) sur une feuille 10 × 15 cm, à 600 points par pouce, avec un trait de coupe.
@@ -98,10 +102,13 @@ export function sheet(photo, k = 1) {
 }
 // tick(part faite, 0 à 1) est appelé entre deux morceaux ; s'il lève une erreur, l'export s'arrête.
 export async function renderFile(engine, p, opt, tick = () => {}) {
-  if (opt.type === 'virage') return new File([await pack(p, Object.fromEntries(fonts))], p.file.name.replace(/\.[^.]*$/, '') + '.virage', { type: FORMATS.virage.mime });
+  if (opt.type === 'virage') {
+    const all = await pack(p, Object.fromEntries(fonts)), name = p.file.name.replace(/\.[^.]*$/, '') + '.virage'; if (!opt.inPhoto) return new File([all], name, { type: FORMATS.virage.mime });
+    return new File([wrap(await renderFile(engine, p, { type: 'jpg', quality: 92, size: 0, up: 0, frame: 0, margin: 0, color: '#ffffff', meta: opt.meta, ai: opt.ai, who: opt.who }, tick), all)], name + '.jpg', { type: 'image/jpeg' });
+  }
   const { type } = opt, form = FORMATS[type], L = layout(...M.cropSize(p.e.crop, ...engine.size), opt), { W, H, TW, TH } = L, back = rgb(opt.color), framed = TW !== W || TH !== H;
   const file = blob => new File([blob], p.file.name.replace(/\.[^.]*$/, '') + '-virage.' + type, { type: form.mime });
-  if (type === 'tif') return file(await deepTiff(engine, p.e, L, back, tick));
+  if (type === 'tif') return file(await deepTiff(engine, p.e, L, back, tick, packet(opt.ai, opt.who)));
   const c = Object.assign(document.createElement('canvas'), { width: TW, height: TH }), x = c.getContext('2d');
   const fail = () => new Error(tr`${TW} × ${TH} px, c'est trop grand pour cet appareil. Choisis une taille plus petite.`);
   if (!x) throw fail();
@@ -116,13 +123,13 @@ export async function renderFile(engine, p, opt, tick = () => {}) {
   if (engine.region(p.e, W, H, W - 1, H - 1, 1, 1).data[3] && !x.getImageData(L.x + W - 1, L.y + H - 1, 1, 1).data[3]) throw fail();
   if (opt.sheet) { const k = sheet(c); c.width = k.width; c.height = k.height; x.globalCompositeOperation = 'source-over'; x.drawImage(k, 0, 0); k.width = 0; }
   const info = type === 'jpg' && opt.meta ? readExif(new Uint8Array(await p.file.slice(0, 4e6).arrayBuffer())) : null; // l'en-tête suffit
-  const encode = async (q, k = c) => {
+  const plain = async (q, k = c) => {
     const { width: TW, height: TH } = k, x = k.getContext('2d');
     if (type === 'bmp') return bmp(x.getImageData(0, 0, TW, TH));
     const mime = type === 'pdf' ? 'image/jpeg' : form.mime;
     if (type !== 'avif' && type !== 'jxl') {
       const b = await new Promise(r => k.toBlob(r, mime, q / 100)); if (!b) throw fail();
-      if (type === 'pdf') return pdf(new Uint8Array(await b.arrayBuffer()), TW, TH, opt.sheet ? 600 : 300);
+      if (type === 'pdf') return pdf([{ jpeg: new Uint8Array(await b.arrayBuffer()), w: TW, h: TH }], opt.sheet ? 600 : 300);
       if (opt.sheet && b.type === 'image/jpeg') { const j = new Uint8Array(await b.arrayBuffer()); if (j[3] === 0xe0) j.set([1, 600 >> 8, 600 & 255, 600 >> 8, 600 & 255], 13); return new Blob([j], { type: mime }); } // 600 ppp écrits dans le fichier : il s'imprime à la vraie taille
       if (info && b.type === 'image/jpeg') return new Blob([writeExif(new Uint8Array(await b.arrayBuffer()), info, opt.meta === 'all')], { type: mime });
       if (b.type === mime) return b; // Safari ne sait pas écrire le WebP et rend un PNG à la place
@@ -130,6 +137,7 @@ export async function renderFile(engine, p, opt, tick = () => {}) {
     const { data } = x.getImageData(0, 0, TW, TH);
     return new Blob([await codec({ kind: type, data, width: TW, height: TH, quality: q }, [data.buffer])], { type: mime });
   };
+  const encode = async (q, k) => { const b = await plain(q, k); return opt.ai && !['bmp', 'pdf'].includes(type) ? new Blob([mark(new Uint8Array(await b.arrayBuffer()), opt.ai, opt.who)], { type: b.type }) : b; };
   if (opt.cut && type !== 'pdf') { // morceaux pour Instagram. Grille : le numéro 1 se publie en premier et finit en bas à droite. Carrousel : de gauche à droite.
     const { x: nx, y: ny, row } = opt.cut, out = [], at = (i, n, t) => Math.round(i * t / n), n = nx * ny;
     for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {

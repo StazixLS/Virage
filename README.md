@@ -1,7 +1,7 @@
 <a href="https://virage-photo.pages.dev"><img src=".github/assets/banner.svg" alt="Virage, the complete photo editor that runs in your browser" width="100%"></a>
 
 <p align="center">
-  Free, no account, no watermark. Your photos never leave your device.
+  Free, no account, no watermark. Your photos stay on your device unless you choose to share them.
 </p>
 
 <h3 align="center">
@@ -39,6 +39,13 @@ There are 44 built-in styles, previewed on your own photo. Set the strength, the
 ## AI that stays on your device
 
 Tap a person to cut them out. Blur or replace the background, erase a passer-by, or colourise a black and white photo. Each model downloads the first time you use it, then works offline.
+
+## Beyond editing
+
+- **Share by link.** Photos are encrypted on your device before they go out, and the link expires after 7 days.
+- **Check an image.** See whether a picture carries traces of AI or editing.
+- **Scan a document** and save several pages as one PDF.
+- **Make a QR code** in your colours, with your logo, as a layer on your photo.
 
 ## The same editor on your phone
 
