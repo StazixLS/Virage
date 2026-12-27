@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Défi photo, Virage</title>
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Virage">
+<meta property="og:title" content="Défi photo : à toi de jouer">
+<meta property="og:description" content="Retouche la même photo que tes amis, puis votez pour la meilleure.">
+<meta property="og:image" content="https://virage-photo.pages.dev/icons/apercu.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="icons/logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="pages.css">
+<link rel="stylesheet" href="pola.css">
+<script>try { const m = JSON.parse(localStorage.theme); if (m === 'light' || m === 'dark') document.documentElement.dataset.theme = m; } catch {}</script>
+<style>
+/* Les trois étapes sont trois vues de la pellicule. */
+#steps { display: flex; gap: 6px; flex: 1 1 100%; list-style: none; margin: 0; padding: 0; } #steps li { flex: 1; margin: 0; padding: 9px 12px; border-radius: 4px; background: #262626; color: #9d9d9d; font-weight: 650; } #steps [aria-current] { background: #b79dff; color: #171717; }
+.film .go { order: 1; } .film h1 { overflow-wrap: anywhere; } #wall li { display: grid; gap: 14px; align-content: start; } #wall .tag { font-weight: 700; color: #171717; } .vote[aria-pressed=true] { background: var(--accent); border-color: var(--accent); color: var(--bg); font-weight: 750; }
+#wall.solo { grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 560px)); } .solo .pola div { aspect-ratio: auto; min-height: 180px; } #wall .win { grid-column: span 2; grid-row: span 2; } .win .pola span { font-size: 22px; font-weight: 750; color: #171717; }
+.bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 0 0 14px; } #none form { display: flex; flex-wrap: wrap; gap: 10px; max-width: 620px; } #none input { flex: 1 1 260px; min-height: 46px; padding: 0 12px; font: inherit; color: inherit; background: none; border: 1px solid var(--line); border-radius: 8px; } #none { padding-top: 28px; }
+@media (max-width: 560px) { #wall.solo { grid-template-columns: 1fr; } #steps li { padding: 8px; font-size: 15px; text-align: center; } .vote { padding: 0 8px; } }
+</style>
+</head>
+<body>
+<nav><a href="./"><img src="icons/logo.svg" alt="" width="28" height="28">Virage</a><a href="defi" id="all" data-t="Mes défis">Mes défis</a><a href="confidentialite.html" data-t="Vie privée">Vie privée</a></nav>
+<header class="film"><div><div><h1 id="title" data-t="Chargement…">Chargement…</h1><p id="sub" role="status"></p></div><button class="go" id="play" hidden data-t="Retoucher cette photo">Retoucher cette photo</button>
+<ol id="steps" hidden><li data-t="Retouches">Retouches</li><li data-t="Vote">Vote</li><li data-t="Résultat">Résultat</li></ol></div></header>
+<main>
+<section id="none" hidden><form id="paste"><input id="link" required data-p="Colle ici le lien d'un défi" placeholder="Colle ici le lien d'un défi" aria-label="Colle ici le lien d'un défi"><button class="go" data-t="Ouvrir">Ouvrir</button></form>
+<ul id="mine"></ul><p class="dim" data-t="Pour en créer un : ouvre une photo dans Virage, puis Exporter, Partager, Défi photo.">Pour en créer un : ouvre une photo dans Virage, puis Exporter, Partager, Défi photo.</p></section>
+<ul id="wall"></ul>
+<footer id="foot" hidden><div class="bar"><button id="copy" data-t="Copier le lien">Copier le lien</button><button id="quit" hidden data-t="Retirer ma retouche">Retirer ma retouche</button><button id="step" class="go" hidden></button><button id="drop" hidden data-t="Effacer le défi">Effacer le défi</button><span id="told" role="status"></span></div>
+<p class="dim" data-t="Ces photos sont chiffrées : Virage ne peut pas les voir. Seules les personnes qui ont le lien le peuvent.">Ces photos sont chiffrées : Virage ne peut pas les voir. Seules les personnes qui ont le lien le peuvent.</p>
+<details><summary data-t="Signaler ce défi">Signaler ce défi</summary><form id="flag"><label for="why" data-t="Qu'est-ce qui ne va pas ? L'éditeur de Virage reçoit ton message et le numéro du défi, pas les photos.">Qu'est-ce qui ne va pas ? L'éditeur de Virage reçoit ton message et le numéro du défi, pas les photos.</label><textarea id="why" required minlength="5" maxlength="1000"></textarea><button data-t="Envoyer">Envoyer</button> <span id="said" role="status"></span></form></details></footer>
+</main>
+<dialog id="look"><img id="big" alt=""><menu><button id="prev" data-t="Précédente">Précédente</button><button id="next" data-t="Suivante">Suivante</button><button id="base" aria-pressed="false" data-t="Photo de départ">Photo de départ</button><button id="save" data-t="Télécharger">Télécharger</button><button class="vote" id="pick"></button><button id="shut" data-t="Fermer">Fermer</button></menu></dialog>
+<script type="module">
+import { openLink, dropLink } from './envoi.js';
+import * as D from './defi.js';
+import { hash } from './math.js';
+import { seal } from './vbug.js';
+const $ = q => document.querySelector(q), fr = (navigator.language || 'fr').startsWith('fr'), EN = { 'Mes défis': 'My challenges', 'Vie privée': 'Privacy', 'Chargement…': 'Loading…', 'Retoucher cette photo': 'Edit this photo', 'Retouches': 'Edits', 'Vote': 'Vote', 'Résultat': 'Result', "Colle ici le lien d'un défi": 'Paste a challenge link here', 'Ouvrir': 'Open', 'Pour en créer un : ouvre une photo dans Virage, puis Exporter, Partager, Défi photo.': 'To create one: open a photo in Virage, then Export, Share, Photo challenge.',
+  'Copier le lien': 'Copy the link', 'Retirer ma retouche': 'Remove my edit', 'Effacer le défi': 'Delete the challenge', 'Signaler ce défi': 'Report this challenge', 'Envoyer': 'Send', 'Précédente': 'Previous', 'Suivante': 'Next', 'Photo de départ': 'Starting photo', 'Télécharger': 'Download', 'Fermer': 'Close', 'Ces photos sont chiffrées : Virage ne peut pas les voir. Seules les personnes qui ont le lien le peuvent.': 'These photos are encrypted: Virage cannot see them. Only people who have the link can.',
+  "Qu'est-ce qui ne va pas ? L'éditeur de Virage reçoit ton message et le numéro du défi, pas les photos.": "What is wrong? Virage's publisher receives your message and the challenge's number, not the photos.", 'Défis photo': 'Photo challenges', 'Tout le monde retouche la même photo, puis on vote.': 'Everyone edits the same photo, then you vote.', 'Défi effacé': 'Challenge gone', "Ce défi n'existe pas, ou ses 7 jours sont passés.": 'This challenge does not exist, or its 7 days are over.', 'Ça coince': 'Something is stuck', 'Vérifie ta connexion, puis recharge la page.': 'Check your connection, then reload the page.',
+  'Aucune retouche pour le moment.': 'No edits yet.', 'Une retouche reçue.': 'One edit received.', '# retouches reçues.': '# edits received.', 'Elles restent cachées jusqu\'au vote.': 'They stay hidden until the vote.', 'Le vote ouvre au plus tard # .': 'Voting opens by # .', 'Choisis ta préférée. Les prénoms arrivent avec le résultat.': 'Pick your favorite. Names appear with the result.', 'Résultat au plus tard # .': 'Result by # .', 'Un vote.': 'One vote.', '# votes.': '# votes.', 'La refaire': 'Edit it again', 'Ta retouche': 'Your edit', 'Voter': 'Vote', 'Ton vote': 'Your vote', 'Illisible ici': "Can't show here",
+  '# gagne !': '# wins!', 'Égalité : #': "It's a tie: #", 'Personne n\'a voté.': 'Nobody voted.', "Personne n'a envoyé de retouche.": 'Nobody sent an edit.', "Tout s'efface # .": 'Everything is erased # .', 'une voix': 'one vote', '# voix': '# votes', 'Ouvrir le vote': 'Open the vote', 'Donner le résultat': 'Show the result', 'Il faut au moins deux retouches': 'At least two edits needed', 'Ouvrir le vote ? Plus personne ne pourra envoyer de retouche.': 'Open the vote? Nobody will be able to send an edit anymore.', 'Donner le résultat ? Plus personne ne pourra voter.': 'Show the result? Nobody will be able to vote anymore.',
+  'Effacer ce défi pour tout le monde ? Toutes les photos disparaissent.': 'Delete this challenge for everyone? All photos disappear.', 'Retirer ta retouche du défi ?': 'Remove your edit from the challenge?', 'Lien copié.': 'Link copied.', 'Merci, le message est parti.': 'Thank you, your message was sent.', "Le message n'est pas parti. Réessaie plus tard.": 'Your message was not sent. Try again later.', "Ce navigateur bloque le stockage : impossible de participer.": 'This browser blocks storage: you cannot take part.',
+  "Le vote n'est pas ouvert.": 'Voting is not open.', 'Il faut au moins deux retouches pour voter.': 'At least two edits are needed to vote.', 'Trop de votes depuis cette connexion. Réessaie demain.': 'Too many votes from this connection. Try again tomorrow.', 'Trop de demandes. Réessaie dans une heure.': 'Too many requests. Try again in an hour.' };
+const t = (s, v) => (fr ? s : EN[s] ?? s).replace('#', () => v).replace(' .', '.'), when = n => new Date(n).toLocaleString(fr ? 'fr-FR' : 'en-GB', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }); if (!fr) { document.documentElement.lang = 'en'; for (const n of document.querySelectorAll('[data-t]')) n.textContent = t(n.dataset.t); $('#link').placeholder = t($('#link').dataset.p); $('#link').ariaLabel = $('#link').placeholder; document.title = 'Photo challenge, Virage'; $('nav a:last-child').href = 'privacy.html'; }
+const make = (tag, o, ...k) => { const n = Object.assign(document.createElement(tag), o); n.append(...k); return n; }, code = location.hash.slice(1), stop = (title, text) => { $('#title').textContent = t(title); $('#sub').textContent = t(text); };
+let me = null, s = null, last = '', at = 0, tiles = []; const boxes = new Map();
+// Toujours lue comme un JPEG : le type annoncé vient d'un inconnu.
+function open(id) { if (!boxes.has(id)) { const b = openLink(id + code.slice(16)).then(async box => { const file = new File([await box.get(0)], D.nameOf(box).replace(/[\\/:*?"<>|]/g, '_') + '.jpg', { type: 'image/jpeg' }); return { file, name: D.nameOf(box), until: box.until, src: URL.createObjectURL(file) }; }); b.catch(() => boxes.delete(id)); boxes.set(id, b); } return boxes.get(id); }
+function tile({ id, text, tag, win }, i) {
+  const hole = make('div', {}), n = make('button', { type: 'button', className: 'pola', onclick: () => show(i) }, hole, make('span', { className: tag ? 'tag' : '', textContent: text || '\u00a0' })); n.style.setProperty('--turn', [-1.6, 1.1, -.6, 1.8, -1.2, .7][i % 6] + 'deg'); if (!text) n.ariaLabel = `${t('Retouches')} ${i}`;
+  open(id).then(async b => { const im = Object.assign(new Image(), { src: b.src, alt: '' }); await im.decode(); hole.replaceChildren(im); }).catch(err => { console.warn(err); hole.textContent = t('Illisible ici'); }); return make('li', { className: win ? 'win' : '' }, n, ...(s.step === 1 && id !== base() && id !== s.mine ? [voteBtn(id)] : []));
+}
+const base = () => code.slice(0, 16), voteBtn = id => make('button', { type: 'button', className: 'vote', textContent: t(s.vote === id ? 'Ton vote' : 'Voter'), ariaPressed: String(s.vote === id), onclick: () => cast(id) });
+const act = f => async () => { try { await f(); await look(); } catch (err) { console.warn(err); $('#told').textContent = err.status && err.message !== 'gone' ? t(err.message) : t('Vérifie ta connexion, puis recharge la page.'); } }, cast = id => act(() => D.vote(me, id))();
+async function show(i) { at = (i + tiles.length) % tiles.length; const now = at, id = tiles[at].id; $('#base').ariaPressed = 'false'; $('#base').hidden = id === base(); $('#big').alt = tiles[at].text || t('Retouches'); $('#prev').hidden = $('#next').hidden = tiles.length < 2; $('#pick').hidden = s.step !== 1 || id === base() || id === s.mine; $('#pick').textContent = t(s.vote === id ? 'Ton vote' : 'Voter'); $('#pick').ariaPressed = String(s.vote === id); if (!$('#look').open) $('#look').showModal(); const b = await open(id).catch(() => null); if (now === at && b) $('#big').src = b.src; }
+async function draw() {
+  const { step, count, mine, list } = s; $('#steps').hidden = $('#foot').hidden = false; [...$('#steps').children].forEach((n, i) => (i === step ? n.setAttribute('aria-current', 'step') : n.removeAttribute('aria-current')));
+  $('#play').hidden = step > 0; $('#play').textContent = t(mine ? 'La refaire' : 'Retoucher cette photo'); $('#quit').hidden = step > 0 || !mine || me.essai?.id !== mine; $('#copy').hidden = step > 1; $('#drop').hidden = !me.token; const go = $('#step'); go.hidden = !me.token || step > 1; go.disabled = !step && count < 2; go.textContent = t(step ? 'Donner le résultat' : count < 2 ? 'Il faut au moins deux retouches' : 'Ouvrir le vote');
+  const first = { id: base(), text: t('Photo de départ') }; let names = {};
+  if (step > 1) names = Object.fromEntries(await Promise.all(list.map(async q => [q.id, await open(q.id).then(b => b.name, () => '?')])));
+  const top = Math.max(0, ...list.map(q => q.n ?? 0)), won = step > 1 && top ? list.filter(q => q.n === top) : [], voices = n => (n === 1 ? t('une voix') : t('# voix', n));
+  $('#sub').textContent = (step === 0 ? [count ? count === 1 ? t('Une retouche reçue.') : t('# retouches reçues.', count) : t('Aucune retouche pour le moment.'), count ? t("Elles restent cachées jusqu'au vote.") : '', t('Le vote ouvre au plus tard # .', when(s.next))] : step === 1 ? list.length ? [t('Choisis ta préférée. Les prénoms arrivent avec le résultat.'), s.voters ? s.voters === 1 ? t('Un vote.') : t('# votes.', s.voters) : '', t('Résultat au plus tard # .', when(s.next))] : [t("Personne n'a envoyé de retouche."), t("Tout s'efface # .", when(s.until))]
+    : [!list.length ? t("Personne n'a envoyé de retouche.") : !won.length ? t("Personne n'a voté.") : won.length > 1 ? t('Égalité : #', won.map(q => names[q.id]).join(', ')) : t('# gagne !', names[won[0].id]), t("Tout s'efface # .", when(s.until))]).filter(Boolean).join(' ');
+  tiles = step === 0 ? [first, ...(mine ? [{ id: mine, text: t('Ta retouche'), tag: 1 }] : [])] : step === 1 ? [first, ...list.map(q => ({ id: q.id, text: q.id === mine ? t('Ta retouche') : '', tag: q.id === mine }))] : [...[...list].sort((a, b) => b.n - a.n).map(q => ({ id: q.id, text: `${names[q.id]}, ${voices(q.n)}`, win: won.includes(q) })), first];
+  $('#wall').className = step ? '' : 'solo'; const held = document.activeElement?.closest('#wall li'), k = held ? [...$('#wall').children].indexOf(held) : -1, cls = document.activeElement?.className; $('#wall').replaceChildren(...tiles.map(tile)); if (k >= 0) $('#wall').children[k]?.querySelector('.' + (cls === 'vote' ? 'vote' : 'pola'))?.focus(); if ($('#look').open) show(at);
+}
+async function look() { const got = await D.status(me), now = JSON.stringify(got); if (now === last) return; s = got; last = now; await draw(); }
+async function start() {
+  if (!code) { stop('Défis photo', 'Tout le monde retouche la même photo, puis on vote.'); $('#none').hidden = false; $('#mine').replaceChildren(...D.mine().map(d => make('li', {}, make('a', { href: 'defi#' + d.code, textContent: d.title })))); return; }
+  try { const b = await (/^[\w-]{38}$/.test(code) ? open(base()) : Promise.reject(new Error('gone'))); try { me = D.keep({ code, title: b.name, until: b.until }); } catch { return stop('Ça coince', 'Ce navigateur bloque le stockage : impossible de participer.'); } $('#title').textContent = b.name; await look(); } catch (err) { console.warn(err); if (err.status === 404 || err.message === 'gone' || err.name === 'OperationError') { try { D.forget(code); } catch { /* stockage bloqué */ } return stop('Défi effacé', "Ce défi n'existe pas, ou ses 7 jours sont passés."); } return stop('Ça coince', 'Vérifie ta connexion, puis recharge la page.'); }
+  const again = () => { if (!document.hidden && s.step < 2) look().catch(err => { if (err.status === 404) location.reload(); }); }; setInterval(again, 15000); document.addEventListener('visibilitychange', again);
+}
+$('#play').onclick = act(async () => { // déposée au même endroit que les photos reçues par « Partager » (sw.js) ; la clé dit à l'app que c'est la photo du défi
+  const { file } = await open(base()); me = D.keep({ code, key: 'e:' + file.size + '-' + hash(new Uint8Array(await file.slice(0, 65536).arrayBuffer())) }); await caches.delete('virage-partage'); await (await caches.open('virage-partage')).put(new URL('partage/0', location.href.split('#')[0]).href, new Response(file, { headers: { 'content-type': file.type, 'x-nom': encodeURIComponent(file.name) } })); location.href = './#partage';
+});
+$('#copy').onclick = () => navigator.clipboard.writeText(location.href).then(() => { $('#told').textContent = t('Lien copié.'); }, () => prompt(t('Copier le lien'), location.href));
+$('#step').onclick = () => { const k = s.step + 1; if (confirm(t(k === 1 ? 'Ouvrir le vote ? Plus personne ne pourra envoyer de retouche.' : 'Donner le résultat ? Plus personne ne pourra voter.'))) act(() => D.next(me, k))(); };
+$('#quit').onclick = () => { if (confirm(t('Retirer ta retouche du défi ?'))) act(() => dropLink(me.essai.id, me.essai.token))(); };
+$('#drop').onclick = () => { if (confirm(t('Effacer ce défi pour tout le monde ? Toutes les photos disparaissent.'))) act(async () => { await D.drop(me); D.forget(code); location.href = 'defi'; })(); };
+$('#paste').onsubmit = ev => { ev.preventDefault(); const got = $('#link').value.trim().match(/[\w-]{38}$/)?.[0]; if (got) location.hash = got; else stop('Défi effacé', "Ce défi n'existe pas, ou ses 7 jours sont passés."); };
+$('#prev').onclick = () => show(at - 1); $('#next').onclick = () => show(at + 1); $('#shut').onclick = () => $('#look').close(); $('#look').onkeydown = ev => { const d = { ArrowLeft: -1, ArrowRight: 1 }[ev.key]; if (d) show(at + d); }; $('#pick').onclick = () => cast(tiles[at].id);
+$('#base').onclick = async () => { const on = $('#base').ariaPressed !== 'true'; $('#base').ariaPressed = String(on); $('#big').src = (await open(on ? base() : tiles[at].id)).src; }; $('#save').onclick = async () => { const { file, src } = await open(tiles[at].id), a = make('a', { href: src, download: s.step < 2 && tiles[at].id !== base() ? 'retouche.jpg' : file.name }); document.body.append(a); a.click(); a.remove(); };
+$('#flag').onsubmit = async ev => { ev.preventDefault(); try { const r = await fetch('api/report', { method: 'POST', body: await seal({ kind: 'bug', message: `Défi signalé : ${base()}\n${$('#why').value}`, at: new Date().toISOString(), system: { onglet: 'Défi photo' } }) }); if (!r.ok) throw r.status; $('#why').value = ''; $('#said').textContent = t('Merci, le message est parti.'); } catch (err) { console.warn(err); $('#said').textContent = t("Le message n'est pas parti. Réessaie plus tard."); } };
+addEventListener('hashchange', () => location.reload()); start();
+</script>
+</body>
+</html>
