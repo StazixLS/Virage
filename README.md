@@ -58,7 +58,7 @@ Save your work as a `.virage` project and pick it up on another device. When you
 
 ## Install
 
-Virage updates itself, and works offline once it has been opened. AI models download the first time you use them.
+Both apps are also in the [latest release](https://github.com/StazixLS/virage/releases/latest). Virage updates itself, and works offline once it has been opened. AI models download the first time you use them.
 
 | Device | How |
 |---|---|
